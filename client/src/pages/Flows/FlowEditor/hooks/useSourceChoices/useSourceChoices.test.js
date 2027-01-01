@@ -29,7 +29,7 @@ describe('useSourceChoices', () => {
     expect(onChange).toHaveBeenCalledWith([SHOPIFY])
   })
 
-  it('stores every source as none picked, and never turns off the last one', () => {
+  it('stores turning every source back on as the empty list that means all, and never turns off the last one', () => {
     const integrations = [
       { id: 'shopify', name: 'Shopify', selectable: true },
       { id: 'notion', name: 'Notion', selectable: true },

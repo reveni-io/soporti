@@ -20,6 +20,7 @@ const STOP_TEST_ROUTE = `DELETE ${TESTS_PATH}`
 const CHECK_TEST_ROUTE = `GET ${TEST_RUN_PATH}`
 const AUTH_HEADERS = { Authorization: 'Bearer tok' }
 const SAVE_FAILED = 'Failed to save the flow.'
+const STOPPED = 'You stopped the test.'
 
 const onLogout = vi.fn()
 const flush = vi.fn()
@@ -150,7 +151,7 @@ describe('useFlowTest', () => {
       [START_TEST_ROUTE]: respond({ run: { ...run, status: FLOW_RUN_WAITING } }),
       [STOP_TEST_ROUTE]: respond({ ok: true }),
       [CHECK_TEST_ROUTE]: respond({
-        run: { ...run, status: FLOW_RUN_STOPPED, error: 'You stopped the test.' },
+        run: { ...run, status: FLOW_RUN_STOPPED, error: STOPPED },
         ask: null,
       }),
     })
@@ -165,7 +166,7 @@ describe('useFlowTest', () => {
     expect(stops).toHaveLength(1)
     expect(stops[0][0]).toBe(TESTS_PATH)
     expect(stops[0][1]).toMatchObject({ method: 'DELETE', headers: AUTH_HEADERS })
-    expect(result.current.test.run.error).toBe('You stopped the test.')
+    expect(result.current.test.run.error).toBe(STOPPED)
     expect(result.current.isBusy).toBe(false)
   })
 

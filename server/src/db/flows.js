@@ -79,7 +79,13 @@ function setWhenSwitched(column, { enabled, value }) {
   return sql`case when ${flows.enabled} = ${enabled} then ${column} else ${value} end`
 }
 
-export async function setFlowEnabled(id, userId, enabled) {
+function enablesFlow(id, userId, checkedGraph) {
+  if (!checkedGraph) return ownedFlow(id, userId)
+
+  return and(ownedFlow(id, userId), eq(flows.graph, checkedGraph))
+}
+
+export async function setFlowEnabled(id, userId, { enabled, checkedGraph }) {
   const now = new Date()
   const switched = { enabled, value: now }
 
@@ -91,7 +97,7 @@ export async function setFlowEnabled(id, userId, enabled) {
       watchedSince: setWhenSwitched(flows.watchedSince, switched),
       updatedAt: now,
     })
-    .where(ownedFlow(id, userId))
+    .where(enablesFlow(id, userId, checkedGraph))
     .returning(FLOW_COLUMNS)
 
   return row ?? null

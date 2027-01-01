@@ -41,6 +41,8 @@ import { TicketReferenceError } from '../zendesk/client.js'
 const SAMPLE_FIELDS = ['subject', 'customer', 'body']
 
 const INVALID_TEST_ID = 'Invalid test ID.'
+const TEST_NOT_FOUND = 'Test not found.'
+const FLOW_CHANGED = 'The flow changed while it was being turned on. Turn it on again.'
 
 const ALREADY_WENT_ON = 'This run already went on from that block: open the newer run.'
 const FLOW_BUSY = `This flow already has ${FLOW_MAX_RUNNING} runs at work. Run it again when one of them ends.`
@@ -287,15 +289,17 @@ router.patch('/:id', refuseWhileImpersonating, async (req, res) => {
   if (error) return res.status(400).json({ error })
 
   try {
-    const { refusal } = await findFlow(req, { mustRun: enabled })
+    const { flow, refusal } = await findFlow(req, { mustRun: enabled })
 
     if (refusal) return res.status(refusal.status).json({ error: refusal.error })
 
-    const updated = await setFlowEnabled(req.flowId, req.user.id, enabled)
+    const checkedGraph = enabled ? flow.graph : null
+    const updated = await setFlowEnabled(req.flowId, req.user.id, { enabled, checkedGraph })
 
-    if (!updated) return res.status(404).json({ error: FLOW_NOT_FOUND })
+    if (updated) return res.json({ flow: updated })
+    if (checkedGraph && (await getFlow(req.flowId, req.user.id))) return res.status(409).json({ error: FLOW_CHANGED })
 
-    res.json({ flow: updated })
+    res.status(404).json({ error: FLOW_NOT_FOUND })
   } catch (err) {
     console.error('Failed to turn a flow on or off:', err)
     res.status(500).json({ error: 'Failed to update the flow.' })
@@ -408,7 +412,7 @@ router.get('/:id/tests/:runId', async (req, res) => {
   try {
     const run = await getFlowRun(runId, { flowId: req.flowId, userId: req.user.id, isTest: true })
 
-    if (!run) return res.status(404).json({ error: 'Test not found.' })
+    if (!run) return res.status(404).json({ error: TEST_NOT_FOUND })
 
     const ask = run.status === FLOW_RUN_WAITING ? await findOpenFlowAsk(run.id, req.user.id) : null
 

@@ -25,6 +25,7 @@ const TESTING = 'Testing…'
 const FAILED = 'Failed:'
 const NOT_SENT = 'Not sent, this is a test.'
 const NO_WAIT = 'A test doesn’t wait. For real:'
+const ANSWER_TO_GO_ON = 'Answer on the right to go on.'
 
 export function isTestLive(test) {
   return Boolean(test?.run) && FLOW_LIVE_RUN_STATUSES.has(test.run.status)
@@ -54,7 +55,7 @@ export function describeTestStep(step, block) {
 
 export function describeTest(test) {
   if (!test) return IDLE
-  if (test.ask) return `Waiting at “${test.ask.title}”. Answer on the right to go on.`
+  if (test.ask) return `Waiting at “${test.ask.title}”. ${ANSWER_TO_GO_ON}`
   if (isTestLive(test)) return TESTING
   if (test.run.status === FLOW_RUN_DONE) return REACHED_END
 

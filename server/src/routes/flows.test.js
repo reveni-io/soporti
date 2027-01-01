@@ -493,7 +493,7 @@ describe('flows routes', () => {
       expect(setFlowEnabled).not.toHaveBeenCalled()
     })
 
-    it('turns on a flow that can run', async () => {
+    it('turns on a flow that can run, only while it still has the graph that was checked', async () => {
       const readyGraph = {
         blocks: [
           {
@@ -518,7 +518,25 @@ describe('flows routes', () => {
       expect(res.status).toBe(200)
       expect(res.body.flow.enabled).toBe(true)
       expect(setFlowEnabled).toHaveBeenCalledTimes(1)
-      expect(setFlowEnabled).toHaveBeenCalledWith(3, 1, true)
+      expect(setFlowEnabled).toHaveBeenCalledWith(3, 1, { enabled: true, checkedGraph: readyGraph })
+
+      setFlowEnabled.mockResolvedValue(null)
+
+      const changed = await request(app).patch('/3').send({ enabled: true })
+
+      expect(changed.status).toBe(409)
+      expect(changed.body).toEqual({ error: 'The flow changed while it was being turned on. Turn it on again.' })
+      expect(getFlow.mock.calls.slice(-2)).toEqual([
+        [3, 1],
+        [3, 1],
+      ])
+
+      getFlow.mockResolvedValueOnce({ ...flow, graph: readyGraph }).mockResolvedValueOnce(null)
+
+      const gone = await request(app).patch('/3').send({ enabled: true })
+
+      expect(gone.status).toBe(404)
+      expect(gone.body).toEqual({ error: FLOW_NOT_FOUND })
     })
 
     it('turns off a flow that cannot run', async () => {
@@ -531,7 +549,7 @@ describe('flows routes', () => {
 
       expect(res.status).toBe(200)
       expect(setFlowEnabled).toHaveBeenCalledTimes(1)
-      expect(setFlowEnabled).toHaveBeenCalledWith(3, 1, false)
+      expect(setFlowEnabled).toHaveBeenCalledWith(3, 1, { enabled: false, checkedGraph: null })
     })
 
     it('returns 500 when the DB fails', async () => {

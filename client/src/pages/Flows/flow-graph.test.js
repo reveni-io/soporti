@@ -26,9 +26,13 @@ import {
   FLOW_ZENDESK_TICKETS_BLOCK,
 } from '../../constants.js'
 
+const CHECK_TITLE = 'Holds?'
+const START_TITLE = 'New tickets'
+const AGENT_TITLE = 'Agent'
+
 describe('toGraph', () => {
   it('turns the canvas back into blocks with rounded positions and lines', () => {
-    const agent = { id: 'b', type: FLOW_AGENT_BLOCK, title: 'Agent', ref: 'agent', x: 328, y: 200, values: {} }
+    const agent = { id: 'b', type: FLOW_AGENT_BLOCK, title: AGENT_TITLE, ref: 'agent', x: 328, y: 200, values: {} }
     const forward = [
       { from: 'a', port: FLOW_OUT_PORT, to: 'b', max: null },
       { from: 'b', port: FLOW_OUT_PORT, to: 'c', max: null },
@@ -65,18 +69,18 @@ describe('createBlock', () => {
     const start = {
       id: 'a',
       type: FLOW_ZENDESK_TICKETS_BLOCK,
-      title: 'New tickets',
+      title: START_TITLE,
       ref: 'ticket',
       x: 48,
       y: 200,
       values: {},
     }
-    const agent = { id: 'b', type: FLOW_AGENT_BLOCK, title: 'Agent', ref: 'agent', x: 328, y: 200, values: {} }
+    const agent = { id: 'b', type: FLOW_AGENT_BLOCK, title: AGENT_TITLE, ref: 'agent', x: 328, y: 200, values: {} }
 
     expect(createBlock(FLOW_AGENT_BLOCK, { blocks: [start, agent], lines: [] })).toEqual({
       id: 'b2',
       type: FLOW_AGENT_BLOCK,
-      title: 'Agent',
+      title: AGENT_TITLE,
       ref: 'agent2',
       x: 608,
       y: 200,
@@ -94,13 +98,13 @@ describe('createBlock', () => {
     const start = {
       id: 'a',
       type: FLOW_ZENDESK_TICKETS_BLOCK,
-      title: 'New tickets',
+      title: START_TITLE,
       ref: 'ticket',
       x: 48,
       y: 200,
       values: {},
     }
-    const check = { id: 'c', type: FLOW_CONDITION_BLOCK, title: 'Holds?', ref: 'check', x: 608, y: 200, values: {} }
+    const check = { id: 'c', type: FLOW_CONDITION_BLOCK, title: CHECK_TITLE, ref: 'check', x: 608, y: 200, values: {} }
     const graph = { blocks: [start, check], lines: [] }
 
     expect(createBlock(FLOW_SLACK_MESSAGE_BLOCK, graph, { from: 'c', port: FLOW_YES_PORT })).toMatchObject({
@@ -118,14 +122,14 @@ describe('createBlock', () => {
     const start = {
       id: 'a',
       type: FLOW_ZENDESK_TICKETS_BLOCK,
-      title: 'New tickets',
+      title: START_TITLE,
       ref: 'ticket',
       x: 48,
       y: 200,
       values: {},
     }
-    const agent = { id: 'b', type: FLOW_AGENT_BLOCK, title: 'Agent', ref: 'agent', x: 328, y: 200, values: {} }
-    const check = { id: 'c', type: FLOW_CONDITION_BLOCK, title: 'Holds?', ref: 'check', x: 608, y: 200, values: {} }
+    const agent = { id: 'b', type: FLOW_AGENT_BLOCK, title: AGENT_TITLE, ref: 'agent', x: 328, y: 200, values: {} }
+    const check = { id: 'c', type: FLOW_CONDITION_BLOCK, title: CHECK_TITLE, ref: 'check', x: 608, y: 200, values: {} }
     const triage = { ...agent, values: { outputs: ['urgency'] } }
     const graph = {
       blocks: [start, triage, check],
@@ -201,14 +205,14 @@ describe('canConnect', () => {
     const start = {
       id: 'a',
       type: FLOW_ZENDESK_TICKETS_BLOCK,
-      title: 'New tickets',
+      title: START_TITLE,
       ref: 'ticket',
       x: 48,
       y: 200,
       values: {},
     }
-    const agent = { id: 'b', type: FLOW_AGENT_BLOCK, title: 'Agent', ref: 'agent', x: 328, y: 200, values: {} }
-    const check = { id: 'c', type: FLOW_CONDITION_BLOCK, title: 'Holds?', ref: 'check', x: 608, y: 200, values: {} }
+    const agent = { id: 'b', type: FLOW_AGENT_BLOCK, title: AGENT_TITLE, ref: 'agent', x: 328, y: 200, values: {} }
+    const check = { id: 'c', type: FLOW_CONDITION_BLOCK, title: CHECK_TITLE, ref: 'check', x: 608, y: 200, values: {} }
     const forward = [
       { from: 'a', port: FLOW_OUT_PORT, to: 'b', max: null },
       { from: 'b', port: FLOW_OUT_PORT, to: 'c', max: null },
@@ -226,14 +230,14 @@ describe('canConnect', () => {
     const start = {
       id: 'a',
       type: FLOW_ZENDESK_TICKETS_BLOCK,
-      title: 'New tickets',
+      title: START_TITLE,
       ref: 'ticket',
       x: 48,
       y: 200,
       values: {},
     }
-    const agent = { id: 'b', type: FLOW_AGENT_BLOCK, title: 'Agent', ref: 'agent', x: 328, y: 200, values: {} }
-    const check = { id: 'c', type: FLOW_CONDITION_BLOCK, title: 'Holds?', ref: 'check', x: 608, y: 200, values: {} }
+    const agent = { id: 'b', type: FLOW_AGENT_BLOCK, title: AGENT_TITLE, ref: 'agent', x: 328, y: 200, values: {} }
+    const check = { id: 'c', type: FLOW_CONDITION_BLOCK, title: CHECK_TITLE, ref: 'check', x: 608, y: 200, values: {} }
     const forward = [
       { from: 'a', port: FLOW_OUT_PORT, to: 'b', max: null },
       { from: 'b', port: FLOW_OUT_PORT, to: 'c', max: null },
@@ -252,14 +256,14 @@ describe('nextTargets', () => {
     const start = {
       id: 'a',
       type: FLOW_ZENDESK_TICKETS_BLOCK,
-      title: 'New tickets',
+      title: START_TITLE,
       ref: 'ticket',
       x: 48,
       y: 200,
       values: {},
     }
-    const agent = { id: 'b', type: FLOW_AGENT_BLOCK, title: 'Agent', ref: 'agent', x: 328, y: 200, values: {} }
-    const check = { id: 'c', type: FLOW_CONDITION_BLOCK, title: 'Holds?', ref: 'check', x: 608, y: 200, values: {} }
+    const agent = { id: 'b', type: FLOW_AGENT_BLOCK, title: AGENT_TITLE, ref: 'agent', x: 328, y: 200, values: {} }
+    const check = { id: 'c', type: FLOW_CONDITION_BLOCK, title: CHECK_TITLE, ref: 'check', x: 608, y: 200, values: {} }
     const forward = [
       { from: 'a', port: FLOW_OUT_PORT, to: 'b', max: null },
       { from: 'b', port: FLOW_OUT_PORT, to: 'c', max: null },
@@ -277,14 +281,14 @@ describe('linesOutOf', () => {
     const start = {
       id: 'a',
       type: FLOW_ZENDESK_TICKETS_BLOCK,
-      title: 'New tickets',
+      title: START_TITLE,
       ref: 'ticket',
       x: 48,
       y: 200,
       values: {},
     }
-    const agent = { id: 'b', type: FLOW_AGENT_BLOCK, title: 'Agent', ref: 'agent', x: 328, y: 200, values: {} }
-    const check = { id: 'c', type: FLOW_CONDITION_BLOCK, title: 'Holds?', ref: 'check', x: 608, y: 200, values: {} }
+    const agent = { id: 'b', type: FLOW_AGENT_BLOCK, title: AGENT_TITLE, ref: 'agent', x: 328, y: 200, values: {} }
+    const check = { id: 'c', type: FLOW_CONDITION_BLOCK, title: CHECK_TITLE, ref: 'check', x: 608, y: 200, values: {} }
     const forward = [
       { from: 'a', port: FLOW_OUT_PORT, to: 'b', max: null },
       { from: 'b', port: FLOW_OUT_PORT, to: 'c', max: null },
@@ -295,13 +299,13 @@ describe('linesOutOf', () => {
     expect(linesOutOf(check, graph)).toEqual({
       ports: [
         { id: FLOW_YES_PORT, label: 'Yes', leaving: [] },
-        { id: FLOW_NO_PORT, label: 'No', leaving: [{ line: back, title: 'Agent' }] },
+        { id: FLOW_NO_PORT, label: 'No', leaving: [{ line: back, title: AGENT_TITLE }] },
       ],
       back,
       spent: { id: FLOW_SPENT_PORT, label: 'After 3', leaving: [] },
     })
     expect(linesOutOf(agent, graph)).toEqual({
-      ports: [{ id: FLOW_OUT_PORT, label: '', leaving: [{ line: forward[1], title: 'Holds?' }] }],
+      ports: [{ id: FLOW_OUT_PORT, label: '', leaving: [{ line: forward[1], title: CHECK_TITLE }] }],
       back: null,
       spent: null,
     })
@@ -310,7 +314,7 @@ describe('linesOutOf', () => {
 
 describe('portsOf', () => {
   it('labels the ways out of a block that decides', () => {
-    const check = { id: 'c', type: FLOW_CONDITION_BLOCK, title: 'Holds?', ref: 'check', x: 608, y: 200, values: {} }
+    const check = { id: 'c', type: FLOW_CONDITION_BLOCK, title: CHECK_TITLE, ref: 'check', x: 608, y: 200, values: {} }
     const forward = [
       { from: 'a', port: FLOW_OUT_PORT, to: 'b', max: null },
       { from: 'b', port: FLOW_OUT_PORT, to: 'c', max: null },
@@ -323,7 +327,7 @@ describe('portsOf', () => {
   })
 
   it('shows the way out after the tries only when the block is picked or something is joined to it', () => {
-    const check = { id: 'c', type: FLOW_CONDITION_BLOCK, title: 'Holds?', ref: 'check', x: 608, y: 200, values: {} }
+    const check = { id: 'c', type: FLOW_CONDITION_BLOCK, title: CHECK_TITLE, ref: 'check', x: 608, y: 200, values: {} }
     const forward = [
       { from: 'a', port: FLOW_OUT_PORT, to: 'b', max: null },
       { from: 'b', port: FLOW_OUT_PORT, to: 'c', max: null },

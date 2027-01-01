@@ -5,6 +5,8 @@ import { ROUTES } from '../../../../../router/constants.js'
 import { useFlowActions } from './useFlowActions.js'
 
 const FLOW_URL_RE = /\/api\/flows\/3$/
+const AUTHORIZATION = 'Bearer tok'
+const NO_START = 'Add a block that starts the flow.'
 
 function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
@@ -46,7 +48,7 @@ describe('useFlowActions', () => {
     expect(order).toEqual(['flush', 'patch'])
     expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(global.fetch.mock.calls[0][0]).toMatch(FLOW_URL_RE)
-    expect(global.fetch.mock.calls[0][1].headers.Authorization).toBe('Bearer tok')
+    expect(global.fetch.mock.calls[0][1].headers.Authorization).toBe(AUTHORIZATION)
     expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ enabled: true })
     expect(result.current.enabled).toBe(true)
     expect(result.current.notice).toBeNull()
@@ -59,7 +61,7 @@ describe('useFlowActions', () => {
 
     global.fetch = vi
       .fn()
-      .mockResolvedValueOnce(respond({ error: 'Add a block that starts the flow.' }, 422))
+      .mockResolvedValueOnce(respond({ error: NO_START }, 422))
       .mockResolvedValueOnce(respond({ error: 'Unauthorized' }, 401))
 
     const { result } = renderHook(() => useFlowActions({ flow, token: 'tok', onLogout }), {
@@ -68,13 +70,13 @@ describe('useFlowActions', () => {
 
     await act(() => result.current.handleToggle(flush))
 
-    expect(result.current.notice).toBe('Add a block that starts the flow.')
+    expect(result.current.notice).toBe(NO_START)
 
     await act(() => result.current.handleToggle(flush))
 
     const turnOn = {
       method: 'PATCH',
-      headers: { Authorization: 'Bearer tok', 'Content-Type': 'application/json' },
+      headers: { Authorization: AUTHORIZATION, 'Content-Type': 'application/json' },
       body: JSON.stringify({ enabled: true }),
     }
 
@@ -132,7 +134,7 @@ describe('useFlowActions', () => {
     expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(global.fetch).toHaveBeenCalledWith(expect.stringMatching(FLOW_URL_RE), {
       method: 'DELETE',
-      headers: { Authorization: 'Bearer tok' },
+      headers: { Authorization: AUTHORIZATION },
     })
     expect(result.current.path).toBe(ROUTES.FLOWS)
     expect(result.current.isDeleting).toBe(false)

@@ -12,6 +12,9 @@ import {
   FLOW_ZENDESK_TICKETS_BLOCK,
 } from '../../../../../constants.js'
 
+const VIEW_TITLE = 'Escalations'
+const VIEW_ID = 360001
+
 function fieldOf(type, key) {
   return fieldsOf(type).find(field => field.key === key)
 }
@@ -20,21 +23,21 @@ describe('PickedInput', () => {
   it('picks a Zendesk view by name and keeps its id', async () => {
     const onChange = vi.fn()
     const show = vi.fn()
-    const picks = { lists: { view: { config: { views: [{ id: 360001, title: 'Escalations' }] }, error: null } }, show }
+    const picks = { lists: { view: { config: { views: [{ id: VIEW_ID, title: VIEW_TITLE }] }, error: null } }, show }
 
     render(<PickedInput field={fieldOf(FLOW_ZENDESK_TICKETS_BLOCK, 'view')} picks={picks} onChange={onChange} />)
 
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'View' }), 'Escalations')
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'View' }), VIEW_TITLE)
 
     expect(show).toHaveBeenCalledTimes(1)
     expect(show).toHaveBeenCalledWith(FLOW_VIEW_FIELD)
     expect(onChange).toHaveBeenCalledTimes(1)
-    expect(onChange).toHaveBeenCalledWith({ id: '360001', title: 'Escalations' })
+    expect(onChange).toHaveBeenCalledWith({ id: String(VIEW_ID), title: VIEW_TITLE })
   })
 
   it('shows the view the block holds when it is no longer in Zendesk, not another one', () => {
     const picks = {
-      lists: { view: { config: { views: [{ id: 360001, title: 'Escalations' }] }, error: null } },
+      lists: { view: { config: { views: [{ id: VIEW_ID, title: VIEW_TITLE }] }, error: null } },
       show: vi.fn(),
     }
 
@@ -48,7 +51,7 @@ describe('PickedInput', () => {
     )
 
     expect(screen.getByRole('combobox', { name: 'View' })).toHaveDisplayValue('Old queue (no longer available)')
-    expect(screen.getByRole('option', { name: 'Escalations' }).selected).toBe(false)
+    expect(screen.getByRole('option', { name: VIEW_TITLE }).selected).toBe(false)
   })
 
   it('picks one of the guards that can check a text', async () => {

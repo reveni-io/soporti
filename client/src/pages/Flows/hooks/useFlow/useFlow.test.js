@@ -4,6 +4,7 @@ import { useFlow } from './useFlow.js'
 
 const FIRST_FLOW_URL_RE = /\/api\/flows\/3$/
 const SECOND_FLOW_URL_RE = /\/api\/flows\/4$/
+const GET_OPTIONS = { method: 'GET', headers: { Authorization: 'Bearer tok' } }
 
 describe('useFlow', () => {
   it('loads one flow, and logs out when the session is gone', async () => {
@@ -24,13 +25,7 @@ describe('useFlow', () => {
     await waitFor(() => expect(onLogout).toHaveBeenCalledTimes(1))
     expect(onLogout).toHaveBeenCalledWith()
     expect(global.fetch).toHaveBeenCalledTimes(2)
-    expect(global.fetch).toHaveBeenNthCalledWith(1, expect.stringMatching(FIRST_FLOW_URL_RE), {
-      method: 'GET',
-      headers: { Authorization: 'Bearer tok' },
-    })
-    expect(global.fetch).toHaveBeenNthCalledWith(2, expect.stringMatching(SECOND_FLOW_URL_RE), {
-      method: 'GET',
-      headers: { Authorization: 'Bearer tok' },
-    })
+    expect(global.fetch).toHaveBeenNthCalledWith(1, expect.stringMatching(FIRST_FLOW_URL_RE), GET_OPTIONS)
+    expect(global.fetch).toHaveBeenNthCalledWith(2, expect.stringMatching(SECOND_FLOW_URL_RE), GET_OPTIONS)
   })
 })

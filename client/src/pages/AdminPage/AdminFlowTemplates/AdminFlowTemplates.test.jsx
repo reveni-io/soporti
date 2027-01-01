@@ -8,11 +8,15 @@ const TEST_ORIGIN = 'http://localhost'
 const FLOWS_PATH = '/api/flows'
 const FLOW_TEMPLATES_PATH = '/api/flows/templates'
 const ADMIN_FLOW_TEMPLATES_PATH = '/api/admin/flow-templates'
+
+const TOKEN = 'tok'
 const TEMPLATE_NAME = 'Legal replies'
 const TEMPLATE_USE = 'Answers legal emails.'
 const OTHER_FLOW = 'Ops digest'
 const OTHER_USE = 'Sums up the day.'
-const AUTH_HEADERS = { Authorization: 'Bearer tok' }
+const AUTH_HEADERS = { Authorization: `Bearer ${TOKEN}` }
+const FLOWS_FAILED = 'Failed to list your flows.'
+const TEMPLATES_FAILED = 'Failed to list the templates.'
 
 function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
@@ -61,7 +65,7 @@ describe('AdminFlowTemplates', () => {
       },
     })
 
-    render(<AdminFlowTemplates token="tok" onLogout={vi.fn()} />)
+    render(<AdminFlowTemplates token={TOKEN} onLogout={vi.fn()} />)
 
     expect(await screen.findByRole('cell', { name: TEMPLATE_USE })).toBeInTheDocument()
     expect(screen.getByRole('cell', { name: '2' })).toBeInTheDocument()
@@ -107,7 +111,7 @@ describe('AdminFlowTemplates', () => {
       [`POST ${ADMIN_FLOW_TEMPLATES_PATH}`]: respond({ error: 'Flow not found.' }, 404),
     })
 
-    render(<AdminFlowTemplates token="tok" onLogout={vi.fn()} />)
+    render(<AdminFlowTemplates token={TOKEN} onLogout={vi.fn()} />)
 
     await userEvent.click(await screen.findByRole('button', { name: 'Delete' }))
 
@@ -118,6 +122,7 @@ describe('AdminFlowTemplates', () => {
     expect(await screen.findByText('Nothing shared yet.')).toBeInTheDocument()
     expect(screen.queryByRole('cell', { name: TEMPLATE_USE })).not.toBeInTheDocument()
     expect(callsTo('GET', FLOW_TEMPLATES_PATH)).toHaveLength(2)
+    expect(callsTo('GET', FLOW_TEMPLATES_PATH)[1][1]).toEqual({ method: 'GET', headers: AUTH_HEADERS })
 
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Flow to share' }), OTHER_FLOW)
     await userEvent.type(screen.getByRole('textbox', { name: 'What it does' }), OTHER_USE)
@@ -134,7 +139,7 @@ describe('AdminFlowTemplates', () => {
       [`GET ${FLOWS_PATH}`]: respond({ flows: [] }),
     })
 
-    const { unmount } = render(<AdminFlowTemplates token="tok" onLogout={vi.fn()} />)
+    const { unmount } = render(<AdminFlowTemplates token={TOKEN} onLogout={vi.fn()} />)
 
     expect(await screen.findByText('Nothing shared yet.')).toBeInTheDocument()
     expect(screen.getByText('Draw a flow in Flows to share it here.')).toBeInTheDocument()
@@ -142,13 +147,13 @@ describe('AdminFlowTemplates', () => {
     unmount()
 
     mockApi({
-      [`GET ${FLOW_TEMPLATES_PATH}`]: respond({ error: 'Failed to list the templates.' }, 500),
+      [`GET ${FLOW_TEMPLATES_PATH}`]: respond({ error: TEMPLATES_FAILED }, 500),
       [`GET ${FLOWS_PATH}`]: respond({ flows: [] }),
     })
 
-    render(<AdminFlowTemplates token="tok" onLogout={vi.fn()} />)
+    render(<AdminFlowTemplates token={TOKEN} onLogout={vi.fn()} />)
 
-    expect(await screen.findByText('Failed to list the templates.')).toBeInTheDocument()
+    expect(await screen.findByText(TEMPLATES_FAILED)).toBeInTheDocument()
   })
 
   it('keeps the shared flows and their Delete when your own flows cannot be loaded, and says so where you share', async () => {
@@ -161,14 +166,14 @@ describe('AdminFlowTemplates', () => {
 
     mockApi({
       [`GET ${FLOW_TEMPLATES_PATH}`]: respond({ templates: [template] }),
-      [`GET ${FLOWS_PATH}`]: respond({ error: 'Failed to list your flows.' }, 500),
+      [`GET ${FLOWS_PATH}`]: respond({ error: FLOWS_FAILED }, 500),
     })
 
-    render(<AdminFlowTemplates token="tok" onLogout={vi.fn()} />)
+    render(<AdminFlowTemplates token={TOKEN} onLogout={vi.fn()} />)
 
     expect(await screen.findByRole('cell', { name: TEMPLATE_USE })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument()
-    expect(screen.getByText('Failed to list your flows.')).toBeInTheDocument()
+    expect(screen.getByText(FLOWS_FAILED)).toBeInTheDocument()
     expect(screen.queryByRole('combobox', { name: 'Flow to share' })).not.toBeInTheDocument()
     expect(callsTo('GET', FLOWS_PATH)).toHaveLength(1)
     expect(callsTo('GET', FLOWS_PATH)[0][1].headers).toEqual(AUTH_HEADERS)

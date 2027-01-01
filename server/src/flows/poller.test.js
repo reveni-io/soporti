@@ -46,6 +46,8 @@ const {
 } = await import('./poller.js')
 
 const CHECKED_AT = new Date('2026-12-21T09:00:00Z')
+const CANNOT_CHECK =
+  'Soporti failed to check it 3 times in a row, so no run started meanwhile. It keeps trying and catches up once a check works. The last error was: '
 const FLOW = {
   id: 3,
   userId: 7,
@@ -317,14 +319,8 @@ describe('runFlowPollOnce', () => {
 
     expect(notifyFlowCannotCheck).toHaveBeenCalledTimes(2)
     expect(notifyFlowCannotCheck.mock.calls).toEqual([
-      [
-        FLOW,
-        'Soporti failed to check it 3 times in a row, so no run started meanwhile. It keeps trying and catches up once a check works. The last error was: Zendesk is down',
-      ],
-      [
-        other,
-        'Soporti failed to check it 3 times in a row, so no run started meanwhile. It keeps trying and catches up once a check works. The last error was: Zendesk is down',
-      ],
+      [FLOW, `${CANNOT_CHECK}Zendesk is down`],
+      [other, `${CANNOT_CHECK}Zendesk is down`],
     ])
 
     findItems.mockClear()
@@ -943,10 +939,7 @@ describe('runFlowPollOnce', () => {
 
     expect(notifyFlowCannotCheck).toHaveBeenCalledTimes(2)
     expect(notifyFlowCannotCheck.mock.calls).toEqual(
-      Array(2).fill([
-        expect.objectContaining({ id: 3 }),
-        'Soporti failed to check it 3 times in a row, so no run started meanwhile. It keeps trying and catches up once a check works. The last error was: Zendesk is not connected.',
-      ])
+      Array(2).fill([expect.objectContaining({ id: 3 }), `${CANNOT_CHECK}Zendesk is not connected.`])
     )
     expect(consoleError).toHaveBeenCalledTimes(7)
     expect(consoleError.mock.calls).toEqual(

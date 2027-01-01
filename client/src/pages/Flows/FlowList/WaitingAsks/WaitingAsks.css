@@ -12,6 +12,11 @@
   font-size: var(--fs-lg);
 }
 
+.waiting-asks__error {
+  color: var(--warning-text);
+  font-size: var(--fs-md);
+}
+
 .waiting-asks__list {
   display: flex;
   flex-direction: column;

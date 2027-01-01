@@ -5,6 +5,10 @@ import SendBack from './SendBack.jsx'
 import { FLOW_AGAIN_PORT, FLOW_ASK_APPROVAL } from '../../../../constants.js'
 
 const ANSWER_URL_RE = /\/api\/flow-asks\/5\/answer$/
+const NOTE = 'Shorter.'
+const ANSWERED = 'This question already has an answer.'
+const ASK_TITLE = 'Send this reply?'
+const SEND_BACK = 'Or send it back with a note'
 
 function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
@@ -15,12 +19,12 @@ describe('SendBack', () => {
     const ask = {
       id: 5,
       kind: FLOW_ASK_APPROVAL,
-      title: 'Send this reply?',
+      title: ASK_TITLE,
       text: 'Hi',
       isEditable: true,
       canDraftAgain: true,
     }
-    const answered = { ...ask, answer: { port: FLOW_AGAIN_PORT, note: 'Shorter.' } }
+    const answered = { ...ask, answer: { port: FLOW_AGAIN_PORT, note: NOTE } }
 
     global.fetch = vi.fn().mockResolvedValue(respond({ ask: answered }))
 
@@ -32,7 +36,7 @@ describe('SendBack', () => {
 
     expect(again).toBeDisabled()
 
-    await userEvent.type(screen.getByRole('textbox', { name: 'Or send it back with a note' }), 'Shorter.')
+    await userEvent.type(screen.getByRole('textbox', { name: SEND_BACK }), NOTE)
     await userEvent.click(again)
 
     expect(onAnswered).toHaveBeenCalledTimes(1)
@@ -40,25 +44,25 @@ describe('SendBack', () => {
     expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(global.fetch.mock.calls[0][0]).toMatch(ANSWER_URL_RE)
     expect(global.fetch.mock.calls[0][1].headers.Authorization).toBe('Bearer tok')
-    expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ answer: FLOW_AGAIN_PORT, note: 'Shorter.' })
+    expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ answer: FLOW_AGAIN_PORT, note: NOTE })
   })
 
   it('says why the draft could not go back', async () => {
     const ask = {
       id: 5,
       kind: FLOW_ASK_APPROVAL,
-      title: 'Send this reply?',
+      title: ASK_TITLE,
       text: 'Hi',
       isEditable: true,
       canDraftAgain: true,
     }
 
-    global.fetch = vi.fn().mockResolvedValue(respond({ error: 'This question already has an answer.' }, 409))
+    global.fetch = vi.fn().mockResolvedValue(respond({ error: ANSWERED }, 409))
 
     render(<SendBack ask={ask} token="tok" onLogout={vi.fn()} onAnswered={vi.fn()} />)
 
-    await userEvent.type(screen.getByRole('textbox', { name: 'Or send it back with a note' }), 'Shorter.{Enter}')
+    await userEvent.type(screen.getByRole('textbox', { name: SEND_BACK }), 'Shorter.{Enter}')
 
-    expect(await screen.findByText('This question already has an answer.')).toBeInTheDocument()
+    expect(await screen.findByText(ANSWERED)).toBeInTheDocument()
   })
 })

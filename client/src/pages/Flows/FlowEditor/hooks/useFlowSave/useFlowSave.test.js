@@ -6,6 +6,8 @@ import { useFlowSave } from './useFlowSave.js'
 
 const FLOW_URL_RE = /\/api\/flows\/3$/
 const OVER_KEEPALIVE_LIMIT = FLOW_KEEPALIVE_MAX_BYTES + 1
+const TOKEN = 'tok'
+const AUTHORIZATION = `Bearer ${TOKEN}`
 
 function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
@@ -25,7 +27,7 @@ describe('useFlowSave', () => {
 
     global.fetch = vi.fn().mockResolvedValue(respond({ flow: { id: 3, enabled: false } }))
 
-    const { result, rerender } = renderHook(({ draft }) => useFlowSave({ token: 'tok', flowId: 3, draft, onSaved }), {
+    const { result, rerender } = renderHook(({ draft }) => useFlowSave({ token: TOKEN, flowId: 3, draft, onSaved }), {
       initialProps: { draft: { name: 'Triage', graph: { blocks: [], lines: [] } } },
     })
 
@@ -41,7 +43,7 @@ describe('useFlowSave', () => {
     expect(global.fetch.mock.calls[0][0]).toMatch(FLOW_URL_RE)
     expect(global.fetch.mock.calls[0][1]).toMatchObject({
       method: 'PUT',
-      headers: { Authorization: 'Bearer tok' },
+      headers: { Authorization: AUTHORIZATION },
       body: JSON.stringify({ name: 'Triage tickets', graph: { blocks: [], lines: [] } }),
     })
     expect(onSaved).toHaveBeenCalledTimes(1)
@@ -53,7 +55,7 @@ describe('useFlowSave', () => {
     global.fetch = vi.fn()
 
     const { result, rerender } = renderHook(
-      ({ draft }) => useFlowSave({ token: 'tok', flowId: 3, draft, onSaved: vi.fn() }),
+      ({ draft }) => useFlowSave({ token: TOKEN, flowId: 3, draft, onSaved: vi.fn() }),
       { initialProps: { draft: { name: 'Triage', graph: { blocks: [], lines: [] } } } }
     )
 
@@ -75,7 +77,7 @@ describe('useFlowSave', () => {
       .mockImplementationOnce(() => new Promise(resolve => (release = resolve)))
       .mockImplementation(async (_url, options) => respond({ flow: { id: 3, name: JSON.parse(options.body).name } }))
 
-    const { result, rerender } = renderHook(({ draft }) => useFlowSave({ token: 'tok', flowId: 3, draft, onSaved }), {
+    const { result, rerender } = renderHook(({ draft }) => useFlowSave({ token: TOKEN, flowId: 3, draft, onSaved }), {
       initialProps: { draft: { name: 'Triage', graph: { blocks: [], lines: [] } } },
     })
 
@@ -109,7 +111,7 @@ describe('useFlowSave', () => {
       .mockImplementationOnce(() => new Promise(resolve => (release = resolve)))
       .mockResolvedValueOnce(respond({ error: 'Failed to update the flow.' }, 500))
 
-    const { rerender } = renderHook(({ draft }) => useFlowSave({ token: 'tok', flowId: 3, draft, onSaved }), {
+    const { rerender } = renderHook(({ draft }) => useFlowSave({ token: TOKEN, flowId: 3, draft, onSaved }), {
       initialProps: { draft: { name: 'Triage', graph: { blocks: [], lines: [] } } },
     })
 
@@ -142,7 +144,7 @@ describe('useFlowSave', () => {
       .mockImplementationOnce(() => new Promise(resolve => (release = resolve)))
       .mockImplementationOnce(() => new Promise(resolve => (releaseThird = resolve)))
 
-    const { result, rerender } = renderHook(({ draft }) => useFlowSave({ token: 'tok', flowId: 3, draft }), {
+    const { result, rerender } = renderHook(({ draft }) => useFlowSave({ token: TOKEN, flowId: 3, draft }), {
       initialProps: { draft: { name: 'Triage', graph: { blocks: [], lines: [] } } },
     })
 
@@ -170,7 +172,7 @@ describe('useFlowSave', () => {
     global.fetch = vi.fn().mockResolvedValue(respond({ flow: { id: 3, enabled: false } }))
 
     const { result, rerender } = renderHook(
-      ({ draft }) => useFlowSave({ token: 'tok', flowId: 3, draft, onSaved: vi.fn() }),
+      ({ draft }) => useFlowSave({ token: TOKEN, flowId: 3, draft, onSaved: vi.fn() }),
       { initialProps: { draft: { name: 'Triage', graph: { blocks: [], lines: [] } } } }
     )
 
@@ -191,7 +193,7 @@ describe('useFlowSave', () => {
       .mockResolvedValueOnce(respond({ flow: { id: 3, name: 'Triage tickets' } }))
 
     const { result, rerender } = renderHook(
-      ({ draft }) => useFlowSave({ token: 'tok', flowId: 3, draft, onSaved: vi.fn() }),
+      ({ draft }) => useFlowSave({ token: TOKEN, flowId: 3, draft, onSaved: vi.fn() }),
       { initialProps: { draft: { name: 'Triage', graph: { blocks: [], lines: [] } } } }
     )
 
@@ -219,7 +221,7 @@ describe('useFlowSave', () => {
       .mockResolvedValueOnce(respond({ error: 'Unauthorized' }, 401))
 
     const { result, rerender } = renderHook(
-      ({ draft }) => useFlowSave({ token: 'tok', flowId: 3, draft, onSaved: vi.fn(), onLogout }),
+      ({ draft }) => useFlowSave({ token: TOKEN, flowId: 3, draft, onSaved: vi.fn(), onLogout }),
       { initialProps: { draft: { name: 'Triage', graph: { blocks: [], lines: [] } } } }
     )
 
@@ -241,7 +243,7 @@ describe('useFlowSave', () => {
     global.fetch = vi.fn().mockResolvedValue(respond({ flow: { id: 3 } }))
 
     const { rerender, unmount } = renderHook(
-      ({ draft }) => useFlowSave({ token: 'tok', flowId: 3, draft, onSaved: vi.fn() }),
+      ({ draft }) => useFlowSave({ token: TOKEN, flowId: 3, draft, onSaved: vi.fn() }),
       { initialProps: { draft: { name: 'Triage', graph: { blocks: [], lines: [] } } } }
     )
 
@@ -258,7 +260,7 @@ describe('useFlowSave', () => {
   it('saves the change still waiting for the pause with a request that outlives the page when the tab closes', async () => {
     global.fetch = vi.fn().mockResolvedValue(respond({ flow: { id: 3 } }))
 
-    const { rerender } = renderHook(({ draft }) => useFlowSave({ token: 'tok', flowId: 3, draft, onSaved: vi.fn() }), {
+    const { rerender } = renderHook(({ draft }) => useFlowSave({ token: TOKEN, flowId: 3, draft, onSaved: vi.fn() }), {
       initialProps: { draft: { name: 'Triage', graph: { blocks: [], lines: [] } } },
     })
 
@@ -276,7 +278,7 @@ describe('useFlowSave', () => {
     expect(global.fetch.mock.calls[0][1]).toMatchObject({
       method: 'PUT',
       keepalive: true,
-      headers: { Authorization: 'Bearer tok' },
+      headers: { Authorization: AUTHORIZATION },
       body: JSON.stringify({ name: 'Triage tickets', graph: { blocks: [], lines: [] } }),
     })
   })
@@ -286,7 +288,7 @@ describe('useFlowSave', () => {
 
     global.fetch = vi.fn().mockResolvedValue(respond({ flow: { id: 3, enabled: false }, turnedOff: true }))
 
-    const { rerender } = renderHook(({ draft }) => useFlowSave({ token: 'tok', flowId: 3, draft, onSaved }), {
+    const { rerender } = renderHook(({ draft }) => useFlowSave({ token: TOKEN, flowId: 3, draft, onSaved }), {
       initialProps: { draft: { name: 'Triage', graph: { blocks: [], lines: [] } } },
     })
 
@@ -308,7 +310,7 @@ describe('useFlowSave', () => {
     global.fetch = vi.fn().mockResolvedValue(respond({ error: 'Unauthorized' }, 401))
 
     const { rerender } = renderHook(
-      ({ draft }) => useFlowSave({ token: 'tok', flowId: 3, draft, onSaved: vi.fn(), onLogout }),
+      ({ draft }) => useFlowSave({ token: TOKEN, flowId: 3, draft, onSaved: vi.fn(), onLogout }),
       { initialProps: { draft: { name: 'Triage', graph: { blocks: [], lines: [] } } } }
     )
 
@@ -332,7 +334,7 @@ describe('useFlowSave', () => {
 
     global.fetch = vi.fn().mockResolvedValue(respond({ flow: { id: 3 } }))
 
-    const { rerender } = renderHook(({ draft }) => useFlowSave({ token: 'tok', flowId: 3, draft, onSaved: vi.fn() }), {
+    const { rerender } = renderHook(({ draft }) => useFlowSave({ token: TOKEN, flowId: 3, draft, onSaved: vi.fn() }), {
       initialProps: { draft: { name: 'Triage', graph: { blocks: [], lines: [] } } },
     })
 
@@ -360,7 +362,7 @@ describe('useFlowSave', () => {
       .mockResolvedValue(respond({ flow: { id: 3 } }))
 
     const { rerender, unmount } = renderHook(
-      ({ draft }) => useFlowSave({ token: 'tok', flowId: 3, draft, onSaved: vi.fn(), onLogout }),
+      ({ draft }) => useFlowSave({ token: TOKEN, flowId: 3, draft, onSaved: vi.fn(), onLogout }),
       { initialProps: { draft: { name: 'Triage', graph: { blocks: [], lines: [] } } } }
     )
 
@@ -384,7 +386,7 @@ describe('useFlowSave', () => {
 
     global.fetch = vi.fn().mockResolvedValue(respond({ error: 'The server is down.' }, 500))
 
-    const closing = renderHook(({ draft }) => useFlowSave({ token: 'tok', flowId: 3, draft, onSaved: vi.fn() }), {
+    const closing = renderHook(({ draft }) => useFlowSave({ token: TOKEN, flowId: 3, draft, onSaved: vi.fn() }), {
       initialProps: { draft: before },
     })
 
@@ -395,7 +397,7 @@ describe('useFlowSave', () => {
 
     global.fetch = vi.fn().mockResolvedValue(respond({ flow: { id: 3 } }))
 
-    renderHook(() => useFlowSave({ token: 'tok', flowId: 3, draft: after, isUnsaved: true, onSaved: vi.fn() }))
+    renderHook(() => useFlowSave({ token: TOKEN, flowId: 3, draft: after, isUnsaved: true, onSaved: vi.fn() }))
 
     await act(() => vi.advanceTimersByTimeAsync(FLOW_SAVE_DELAY_MS))
 
@@ -410,7 +412,7 @@ describe('useFlowSave', () => {
 
     global.fetch = vi.fn().mockResolvedValue(respond({ error: 'Read-only while you act as someone else.' }, 403))
 
-    const closing = renderHook(({ draft }) => useFlowSave({ token: 'tok', flowId: 3, draft, onSaved: vi.fn() }), {
+    const closing = renderHook(({ draft }) => useFlowSave({ token: TOKEN, flowId: 3, draft, onSaved: vi.fn() }), {
       initialProps: { draft: { name: 'Triage', graph: { blocks: [], lines: [] } } },
     })
 
@@ -432,7 +434,7 @@ describe('useFlowSave', () => {
     global.fetch = vi.fn().mockResolvedValue(respond({ error: 'Unauthorized' }, 401))
 
     const { rerender, unmount } = renderHook(
-      ({ draft }) => useFlowSave({ token: 'tok', flowId: 3, draft, onSaved: vi.fn(), onLogout }),
+      ({ draft }) => useFlowSave({ token: TOKEN, flowId: 3, draft, onSaved: vi.fn(), onLogout }),
       { initialProps: { draft: { name: 'Triage', graph: { blocks: [], lines: [] } } } }
     )
 
@@ -444,6 +446,6 @@ describe('useFlowSave', () => {
     expect(onLogout).toHaveBeenCalledWith()
     expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(global.fetch.mock.calls[0][0]).toMatch(FLOW_URL_RE)
-    expect(global.fetch.mock.calls[0][1].headers.Authorization).toBe('Bearer tok')
+    expect(global.fetch.mock.calls[0][1].headers.Authorization).toBe(AUTHORIZATION)
   })
 })

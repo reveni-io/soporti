@@ -59,4 +59,24 @@ describe('WaitingAsks', () => {
     expect(screen.queryByRole('region', { name: HEADING })).toBeNull()
     expect(screen.queryByText(LOAD_ERROR)).toBeNull()
   })
+
+  it('keeps the list it already shows when a refresh fails, and says so', () => {
+    const question = {
+      id: 6,
+      kind: FLOW_ASK_QUESTION,
+      title: 'Ask',
+      text: 'Do we refund?',
+      flowName: 'Refunds',
+      createdAt: CREATED_AT,
+    }
+
+    render(
+      <MemoryRouter>
+        <WaitingAsks asks={[question]} error={LOAD_ERROR} token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+
+    expect(screen.getByRole('link', { name: 'Do we refund?' })).toHaveAttribute('href', flowAskPath(6))
+    expect(screen.getByText(LOAD_ERROR)).toBeInTheDocument()
+  })
 })

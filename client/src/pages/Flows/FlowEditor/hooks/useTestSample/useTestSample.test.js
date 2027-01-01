@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
 import {
+  FLOW_BODY_FIELD,
   FLOW_CUSTOMER_FIELD,
   FLOW_GMAIL_EMAILS_BLOCK,
   FLOW_SCHEDULE_BLOCK,
@@ -19,9 +20,9 @@ describe('useTestSample', () => {
     act(() => result.current.handleSampleChange(FLOW_SUBJECT_FIELD, 'Wrong size'))
 
     expect(result.current.trigger).toEqual({
-      subject: 'Wrong size',
+      [FLOW_SUBJECT_FIELD]: 'Wrong size',
       [FLOW_CUSTOMER_FIELD]: 'Alex Kim',
-      body: 'The box was crushed and the mug inside is broken. Can you send me a new one?',
+      [FLOW_BODY_FIELD]: 'The box was crushed and the mug inside is broken. Can you send me a new one?',
     })
   })
 

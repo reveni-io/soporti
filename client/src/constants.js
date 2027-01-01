@@ -403,6 +403,7 @@ export const WRAPPED_SEEN_KEY = 'soporti_wrapped_seen'
 export const WRAPPED_BANNER_DISMISSED_KEY = 'soporti_wrapped_banner_dismissed'
 
 export const FLOW_MIN_ZOOM = 0.25
+
 export const FLOW_NODE_TYPE = 'block'
 export const FLOW_CANVAS_FIRST_X = 48
 export const FLOW_CANVAS_FIRST_Y = 200

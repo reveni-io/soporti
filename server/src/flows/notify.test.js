@@ -29,6 +29,10 @@ const RUNS_PATH = `${FLOW_PATH}/runs`
 const FLOW_NAME = 'Urgent tickets'
 const OWNER_SLACK_ID = 'U7'
 const OWNER_EMAIL = 'owner@example.com'
+const BASE_URL = 'https://soporti.example.com'
+const ASK_TITLE = 'You say yes'
+const ASK_TEXT = 'Send it?'
+const FAKE_TOKEN = 'ghp_abcdefghijklmnopqrstuvwxyz123456'
 
 describe('notifyFlowAsk', () => {
   beforeEach(() => {
@@ -39,7 +43,7 @@ describe('notifyFlowAsk', () => {
 
   it('tells who has to answer on Slack and with a notification, with a link to answer', async () => {
     const flow = { id: 3, name: FLOW_NAME }
-    const ask = { id: 21, userId: 9, kind: FLOW_APPROVAL_BLOCK, title: 'You say yes', text: 'Send it?' }
+    const ask = { id: 21, userId: 9, kind: FLOW_APPROVAL_BLOCK, title: ASK_TITLE, text: ASK_TEXT }
 
     await notifyFlowAsk(flow, ask)
 
@@ -48,25 +52,25 @@ describe('notifyFlowAsk', () => {
     expect(postDirectBlocks).toHaveBeenCalledTimes(1)
     expect(postDirectBlocks).toHaveBeenCalledWith(
       { slackId: 'U9', email: 'lead@example.com' },
-      { text: 'Send it?', blocks: [] }
+      { text: ASK_TEXT, blocks: [] }
     )
     expect(notifyUser).toHaveBeenCalledTimes(1)
     expect(notifyUser).toHaveBeenCalledWith(9, {
       title: FLOW_NAME,
-      body: 'Send it?',
+      body: ASK_TEXT,
       url: ASK_PATH,
       tag: 'flow-ask-21',
     })
   })
 
   it('redacts credential-shaped strings in the title and the text of the notification', async () => {
-    const flow = { id: 3, name: 'Urgent ghp_abcdefghijklmnopqrstuvwxyz123456' }
+    const flow = { id: 3, name: `Urgent ${FAKE_TOKEN}` }
     const ask = {
       id: 21,
       userId: 9,
       kind: FLOW_APPROVAL_BLOCK,
-      title: 'You say yes',
-      text: 'Send the key ghp_abcdefghijklmnopqrstuvwxyz123456?',
+      title: ASK_TITLE,
+      text: `Send the key ${FAKE_TOKEN}?`,
     }
 
     await notifyFlowAsk(flow, ask)
@@ -86,14 +90,14 @@ describe('notifyFlowAsk', () => {
     isSlackConfigured.mockResolvedValueOnce(false)
     findUserById.mockResolvedValueOnce({ id: 9, slackId: null, email: null })
 
-    await notifyFlowAsk(flow, { id: 21, userId: 9, kind: FLOW_QUESTION_BLOCK, title: 'You say yes', text: 'Send it?' })
-    await notifyFlowAsk(flow, { id: 21, userId: 9, kind: FLOW_QUESTION_BLOCK, title: 'You say yes', text: 'Send it?' })
+    await notifyFlowAsk(flow, { id: 21, userId: 9, kind: FLOW_QUESTION_BLOCK, title: ASK_TITLE, text: ASK_TEXT })
+    await notifyFlowAsk(flow, { id: 21, userId: 9, kind: FLOW_QUESTION_BLOCK, title: ASK_TITLE, text: ASK_TEXT })
 
     expect(postDirectBlocks).not.toHaveBeenCalled()
     expect(notifyUser).toHaveBeenCalledTimes(2)
     expect(notifyUser).toHaveBeenCalledWith(9, {
       title: FLOW_NAME,
-      body: 'Send it?',
+      body: ASK_TEXT,
       url: ASK_PATH,
       tag: 'flow-ask-21',
     })
@@ -103,7 +107,7 @@ describe('notifyFlowAsk', () => {
     const consoleLog = vi.spyOn(console, 'log').mockImplementation(() => {})
 
     const flow = { id: 3, name: FLOW_NAME }
-    const ask = { id: 21, userId: 9, kind: FLOW_APPROVAL_BLOCK, title: 'You say yes', text: 'Send it?' }
+    const ask = { id: 21, userId: 9, kind: FLOW_APPROVAL_BLOCK, title: ASK_TITLE, text: ASK_TEXT }
 
     postDirectBlocks.mockRejectedValueOnce(new Error('user_not_found'))
 
@@ -114,7 +118,7 @@ describe('notifyFlowAsk', () => {
     expect(notifyUser).toHaveBeenCalledTimes(1)
     expect(notifyUser).toHaveBeenCalledWith(9, {
       title: FLOW_NAME,
-      body: 'Send it?',
+      body: ASK_TEXT,
       url: ASK_PATH,
       tag: 'flow-ask-21',
     })
@@ -140,7 +144,7 @@ describe('notifyFlowEnded', () => {
     expect(postDirectMessage).toHaveBeenCalledTimes(1)
     expect(postDirectMessage).toHaveBeenCalledWith(
       { slackId: OWNER_SLACK_ID, email: OWNER_EMAIL },
-      `*${FLOW_NAME}* stopped. ${reason}\nhttps://soporti.example.com${RUNS_PATH}`
+      `*${FLOW_NAME}* stopped. ${reason}\n${BASE_URL}${RUNS_PATH}`
     )
     expect(notifyUser).toHaveBeenCalledTimes(1)
     expect(notifyUser).toHaveBeenCalledWith(7, {
@@ -152,14 +156,14 @@ describe('notifyFlowEnded', () => {
   })
 
   it('redacts credential-shaped strings in the reason on Slack and in the notification', async () => {
-    const reason = '"Look it up" failed: ghp_abcdefghijklmnopqrstuvwxyz123456 was refused.'
+    const reason = `"Look it up" failed: ${FAKE_TOKEN} was refused.`
 
     await notifyFlowEnded({ id: 3, name: FLOW_NAME, userId: 7 }, { runId: 11, status: FLOW_RUN_FAILED, reason })
 
     expect(postDirectMessage).toHaveBeenCalledTimes(1)
     expect(postDirectMessage).toHaveBeenCalledWith(
       { slackId: OWNER_SLACK_ID, email: OWNER_EMAIL },
-      `*${FLOW_NAME}* failed. "Look it up" failed: [redacted] was refused.\nhttps://soporti.example.com${RUNS_PATH}`
+      `*${FLOW_NAME}* failed. "Look it up" failed: [redacted] was refused.\n${BASE_URL}${RUNS_PATH}`
     )
     expect(notifyUser).toHaveBeenCalledTimes(1)
     expect(notifyUser).toHaveBeenCalledWith(7, {
@@ -171,14 +175,14 @@ describe('notifyFlowEnded', () => {
   })
 
   it('redacts credential-shaped strings in the name of the flow on Slack and in the title of the notification', async () => {
-    const flow = { id: 3, name: 'Urgent ghp_abcdefghijklmnopqrstuvwxyz123456', userId: 7 }
+    const flow = { id: 3, name: `Urgent ${FAKE_TOKEN}`, userId: 7 }
 
     await notifyFlowEnded(flow, { runId: 11, status: FLOW_RUN_FAILED, reason: 'Zendesk is down.' })
 
     expect(postDirectMessage).toHaveBeenCalledTimes(1)
     expect(postDirectMessage).toHaveBeenCalledWith(
       { slackId: OWNER_SLACK_ID, email: OWNER_EMAIL },
-      `*Urgent [redacted]* failed. Zendesk is down.\nhttps://soporti.example.com${RUNS_PATH}`
+      `*Urgent [redacted]* failed. Zendesk is down.\n${BASE_URL}${RUNS_PATH}`
     )
     expect(notifyUser).toHaveBeenCalledTimes(1)
     expect(notifyUser).toHaveBeenCalledWith(7, {
@@ -200,7 +204,7 @@ describe('notifyFlowEnded', () => {
     expect(postDirectMessage).toHaveBeenCalledTimes(1)
     expect(postDirectMessage).toHaveBeenCalledWith(
       { slackId: OWNER_SLACK_ID, email: OWNER_EMAIL },
-      `*Urgent (https://evil.example)* failed. "File it" failed: "Open the ticket (https://evil.example)" is not a Shortcut story.\nhttps://soporti.example.com${RUNS_PATH}`
+      `*Urgent (https://evil.example)* failed. "File it" failed: "Open the ticket (https://evil.example)" is not a Shortcut story.\n${BASE_URL}${RUNS_PATH}`
     )
   })
 
@@ -243,7 +247,7 @@ describe('notifyFlowTurnedOff', () => {
     expect(postDirectMessage).toHaveBeenCalledTimes(1)
     expect(postDirectMessage).toHaveBeenCalledWith(
       { slackId: OWNER_SLACK_ID, email: OWNER_EMAIL },
-      `*${FLOW_NAME}* is off. ${reason}\nhttps://soporti.example.com${FLOW_PATH}`
+      `*${FLOW_NAME}* is off. ${reason}\n${BASE_URL}${FLOW_PATH}`
     )
     expect(notifyUser).toHaveBeenCalledTimes(1)
     expect(notifyUser).toHaveBeenCalledWith(7, {
@@ -270,7 +274,7 @@ describe('notifyFlowMissed', () => {
     expect(postDirectMessage).toHaveBeenCalledTimes(1)
     expect(postDirectMessage).toHaveBeenCalledWith(
       { slackId: OWNER_SLACK_ID, email: OWNER_EMAIL },
-      `*${FLOW_NAME}* may have missed messages. ${reason}\nhttps://soporti.example.com${FLOW_PATH}`
+      `*${FLOW_NAME}* may have missed messages. ${reason}\n${BASE_URL}${FLOW_PATH}`
     )
     expect(notifyUser).toHaveBeenCalledTimes(1)
     expect(notifyUser).toHaveBeenCalledWith(7, {
@@ -297,7 +301,7 @@ describe('notifyFlowCannotCheck', () => {
     expect(postDirectMessage).toHaveBeenCalledTimes(1)
     expect(postDirectMessage).toHaveBeenCalledWith(
       { slackId: OWNER_SLACK_ID, email: OWNER_EMAIL },
-      `*${FLOW_NAME}* cannot check what starts it. ${reason}\nhttps://soporti.example.com${FLOW_PATH}`
+      `*${FLOW_NAME}* cannot check what starts it. ${reason}\n${BASE_URL}${FLOW_PATH}`
     )
     expect(notifyUser).toHaveBeenCalledTimes(1)
     expect(notifyUser).toHaveBeenCalledWith(7, {

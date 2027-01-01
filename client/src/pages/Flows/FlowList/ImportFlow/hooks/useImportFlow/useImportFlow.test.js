@@ -2,6 +2,8 @@ import { describe, it, expect, vi } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
 import { useImportFlow } from './useImportFlow.js'
 
+const FLOW_NAME = 'Legal replies'
+
 describe('useImportFlow', () => {
   it('says what is wrong with the text and imports nothing', () => {
     const onImport = vi.fn()
@@ -15,7 +17,7 @@ describe('useImportFlow', () => {
     expect(result.current.error).toBe('That is not valid JSON.')
     expect(result.current.isOpen).toBe(true)
 
-    act(() => result.current.setText('{ "name": "Legal replies", "graph": { "blocks": [] } }'))
+    act(() => result.current.setText(JSON.stringify({ name: FLOW_NAME, graph: { blocks: [] } })))
     act(() => result.current.handleImport())
 
     expect(result.current.error).toBe('The JSON needs a graph with "blocks" and "lines".')
@@ -28,11 +30,11 @@ describe('useImportFlow', () => {
     const { result } = renderHook(() => useImportFlow({ onImport }))
 
     act(() => result.current.handleOpen())
-    act(() => result.current.setText('{ "name": "  Legal replies ", "graph": { "blocks": [], "lines": [] } }'))
+    act(() => result.current.setText(JSON.stringify({ name: `  ${FLOW_NAME} `, graph: { blocks: [], lines: [] } })))
     act(() => result.current.handleImport())
 
     expect(onImport).toHaveBeenCalledTimes(1)
-    expect(onImport).toHaveBeenCalledWith({ name: 'Legal replies', graph: { blocks: [], lines: [] } })
+    expect(onImport).toHaveBeenCalledWith({ name: FLOW_NAME, graph: { blocks: [], lines: [] } })
     expect(result.current.isOpen).toBe(false)
     expect(result.current.error).toBeNull()
   })

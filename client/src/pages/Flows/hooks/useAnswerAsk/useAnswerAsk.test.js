@@ -6,6 +6,7 @@ import { FLOW_ASK_APPROVAL, FLOW_NO_PORT, FLOW_YES_PORT } from '../../../../cons
 const ASK_ID = 21
 const ANSWER_URL = `/api/flow-asks/${ASK_ID}/answer`
 const ANSWER_TEXT = 'Done within 30 days.'
+const TOKEN = 'tok'
 
 function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
@@ -19,7 +20,7 @@ describe('useAnswerAsk', () => {
 
     const onAnswered = vi.fn()
 
-    const { result } = renderHook(() => useAnswerAsk({ token: 'tok', onLogout: vi.fn(), onAnswered }))
+    const { result } = renderHook(() => useAnswerAsk({ token: TOKEN, onLogout: vi.fn(), onAnswered }))
 
     await act(() => result.current.answer(ASK_ID, { port: FLOW_YES_PORT, text: ANSWER_TEXT }))
 
@@ -40,7 +41,7 @@ describe('useAnswerAsk', () => {
 
     global.fetch = vi.fn().mockResolvedValue(respond({ ask }))
 
-    const { result } = renderHook(() => useAnswerAsk({ token: 'tok', onLogout: vi.fn(), onAnswered: vi.fn() }))
+    const { result } = renderHook(() => useAnswerAsk({ token: TOKEN, onLogout: vi.fn(), onAnswered: vi.fn() }))
 
     await act(() => result.current.answer(ASK_ID, { port: FLOW_YES_PORT }))
 
@@ -52,7 +53,7 @@ describe('useAnswerAsk', () => {
 
     global.fetch = vi.fn().mockResolvedValue(respond({ ask }))
 
-    const { result } = renderHook(() => useAnswerAsk({ token: 'tok', onLogout: vi.fn(), onAnswered: vi.fn() }))
+    const { result } = renderHook(() => useAnswerAsk({ token: TOKEN, onLogout: vi.fn(), onAnswered: vi.fn() }))
 
     await act(() => {
       return result.current.answer(ASK_ID, { port: FLOW_NO_PORT, text: ANSWER_TEXT, isEditable: false })
@@ -67,7 +68,7 @@ describe('useAnswerAsk', () => {
 
     const onAnswered = vi.fn()
 
-    const { result } = renderHook(() => useAnswerAsk({ token: 'tok', onLogout: vi.fn(), onAnswered }))
+    const { result } = renderHook(() => useAnswerAsk({ token: TOKEN, onLogout: vi.fn(), onAnswered }))
 
     await act(() => result.current.answer(ASK_ID, { port: FLOW_YES_PORT }))
 
@@ -85,7 +86,7 @@ describe('useAnswerAsk', () => {
 
     const onAnswered = vi.fn()
 
-    const { result } = renderHook(() => useAnswerAsk({ token: 'tok', onLogout: vi.fn(), onAnswered }))
+    const { result } = renderHook(() => useAnswerAsk({ token: TOKEN, onLogout: vi.fn(), onAnswered }))
 
     await act(() => result.current.answer(ASK_ID, { port: FLOW_YES_PORT }))
     await act(() => result.current.answer(ASK_ID, { port: FLOW_YES_PORT }))
@@ -100,7 +101,7 @@ describe('useAnswerAsk', () => {
 
     const onLogout = vi.fn()
 
-    const { result } = renderHook(() => useAnswerAsk({ token: 'tok', onLogout, onAnswered: vi.fn() }))
+    const { result } = renderHook(() => useAnswerAsk({ token: TOKEN, onLogout, onAnswered: vi.fn() }))
 
     await act(() => result.current.answer(ASK_ID, { port: FLOW_YES_PORT }))
 

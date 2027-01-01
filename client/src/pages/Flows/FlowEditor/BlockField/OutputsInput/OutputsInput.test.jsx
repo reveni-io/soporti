@@ -5,6 +5,7 @@ import OutputsInput from './OutputsInput.jsx'
 
 const IT_KEEPS_RE = /It keeps/
 const FIELD_NAME = 'Field name'
+const ADD_FIELD = 'Add field'
 
 describe('OutputsInput', () => {
   it('names up to three fields the agent gives back', async () => {
@@ -12,14 +13,14 @@ describe('OutputsInput', () => {
 
     const { rerender } = render(<OutputsInput onChange={onChange} />)
 
-    await userEvent.click(screen.getByRole('button', { name: 'Add field' }))
+    await userEvent.click(screen.getByRole('button', { name: ADD_FIELD }))
 
     expect(onChange).toHaveBeenCalledTimes(1)
     expect(onChange).toHaveBeenLastCalledWith(['field_1'])
 
     rerender(<OutputsInput value={['field_2']} onChange={onChange} />)
 
-    await userEvent.click(screen.getByRole('button', { name: 'Add field' }))
+    await userEvent.click(screen.getByRole('button', { name: ADD_FIELD }))
 
     expect(onChange).toHaveBeenCalledTimes(2)
     expect(onChange).toHaveBeenLastCalledWith(['field_2', 'field_1'])
@@ -36,7 +37,7 @@ describe('OutputsInput', () => {
 
     expect(onChange).toHaveBeenCalledTimes(4)
     expect(onChange).toHaveBeenLastCalledWith(['b', 'c'])
-    expect(screen.getByRole('button', { name: 'Add field' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: ADD_FIELD })).toBeDisabled()
   })
 
   it('keeps a field name the server would refuse out of the flow and says why', async () => {

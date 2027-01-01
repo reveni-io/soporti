@@ -69,6 +69,7 @@ const CHECKED_AT_UNCHANGED_SQL = '("flows"."id" = $1 and "flows"."trigger_checke
 const OWNER_SQL = '"flows"."user_id" = $1'
 const FLOW_ID_SQL = '"flows"."id" = $1'
 const WATCHED_SINCE_ON_SQL = 'case when "flows"."enabled" = $1 then "flows"."watched_since" else $2 end'
+const FLOW_NAME = 'Urgent tickets to Slack'
 
 beforeEach(() => {
   queue = []
@@ -78,7 +79,7 @@ beforeEach(() => {
 describe('listFlows', () => {
   it('returns the flows of the user', async () => {
     const graph = { blocks: [], lines: [] }
-    const row = { id: 3, name: 'Urgent tickets to Slack', enabled: false, graph }
+    const row = { id: 3, name: FLOW_NAME, enabled: false, graph }
 
     queue = [[row]]
 
@@ -94,7 +95,7 @@ describe('listFlows', () => {
 describe('getFlow', () => {
   it('returns the flow only when the user owns it, or null', async () => {
     const graph = { blocks: [], lines: [] }
-    const row = { id: 3, name: 'Urgent tickets to Slack', enabled: false, graph }
+    const row = { id: 3, name: FLOW_NAME, enabled: false, graph }
 
     queue = [[row], []]
 
@@ -115,7 +116,7 @@ describe('getFlow', () => {
 describe('createFlow', () => {
   it('inserts the flow for an owner one under the limit, counting their flows under a lock on the owner', async () => {
     const graph = { blocks: [], lines: [] }
-    const row = { id: 3, name: 'Urgent tickets to Slack', enabled: false, graph }
+    const row = { id: 3, name: FLOW_NAME, enabled: false, graph }
 
     queue = [[{ id: 7 }], [{ total: FLOW_MAX_PER_USER - 1 }], [row]]
 
@@ -135,7 +136,7 @@ describe('createFlow', () => {
 
     queue = [[{ id: 7 }], [{ total: FLOW_MAX_PER_USER }]]
 
-    expect(await createFlow(7, { name: 'Urgent tickets to Slack', graph })).toEqual({ limitReached: true })
+    expect(await createFlow(7, { name: FLOW_NAME, graph })).toEqual({ limitReached: true })
     expect(calls.map(call => call.op)).toEqual(['tx.select', 'tx.select'])
   })
 })
@@ -143,7 +144,7 @@ describe('createFlow', () => {
 describe('updateFlow', () => {
   it('saves the flow and leaves it on or off when it can run', async () => {
     const graph = { blocks: [], lines: [] }
-    const row = { id: 3, name: 'Urgent tickets to Slack', enabled: false, graph }
+    const row = { id: 3, name: FLOW_NAME, enabled: false, graph }
 
     queue = [[row]]
 
@@ -158,7 +159,7 @@ describe('updateFlow', () => {
 
   it('turns the flow off when it cannot run', async () => {
     const graph = { blocks: [], lines: [] }
-    const row = { id: 3, name: 'Urgent tickets to Slack', enabled: false, graph }
+    const row = { id: 3, name: FLOW_NAME, enabled: false, graph }
 
     queue = [[row]]
 
@@ -174,7 +175,7 @@ describe('updateFlow', () => {
 
   it('starts watching again from now when the start of the flow changed', async () => {
     const graph = { blocks: [], lines: [] }
-    const row = { id: 3, name: 'Urgent tickets to Slack', enabled: false, graph }
+    const row = { id: 3, name: FLOW_NAME, enabled: false, graph }
 
     queue = [[row]]
 
@@ -197,11 +198,11 @@ describe('updateFlow', () => {
 describe('setFlowEnabled', () => {
   it('turns the flow on and starts looking for what starts it from now, unless it was on already', async () => {
     const graph = { blocks: [], lines: [] }
-    const row = { id: 3, name: 'Urgent tickets to Slack', enabled: false, graph }
+    const row = { id: 3, name: FLOW_NAME, enabled: false, graph }
 
     queue = [[{ ...row, enabled: true }]]
 
-    expect(await setFlowEnabled(3, 7, true)).toEqual({ ...row, enabled: true })
+    expect(await setFlowEnabled(3, 7, { enabled: true, checkedGraph: graph })).toEqual({ ...row, enabled: true })
     expect(calls.map(call => call.op)).toEqual(['update'])
 
     const { triggerCheckedAt, watchedSince, updatedAt } = calls[0].steps.set
@@ -220,18 +221,18 @@ describe('setFlowEnabled', () => {
       typings: expect.anything(),
     })
     expect(new PgDialect().sqlToQuery(calls[0].steps.where)).toMatchObject({
-      sql: OWNED_FLOW_SQL,
-      params: [3, 7],
+      sql: `(${OWNED_FLOW_SQL} and "flows"."graph" = $3)`,
+      params: [3, 7, JSON.stringify(graph)],
     })
   })
 
   it('forgets where the checks were when turning off, and moves the watch mark only when the flow was on', async () => {
     const graph = { blocks: [], lines: [] }
-    const row = { id: 3, name: 'Urgent tickets to Slack', enabled: false, graph }
+    const row = { id: 3, name: FLOW_NAME, enabled: false, graph }
 
     queue = [[row]]
 
-    await setFlowEnabled(3, 7, false)
+    await setFlowEnabled(3, 7, { enabled: false, checkedGraph: null })
 
     const { triggerCheckedAt, watchedSince, updatedAt } = calls[0].steps.set
 
@@ -271,7 +272,7 @@ describe('listEnabledFlows', () => {
     const row = {
       id: 3,
       userId: 7,
-      name: 'Urgent tickets to Slack',
+      name: FLOW_NAME,
       graph: { blocks: [], lines: [] },
       triggerCheckedAt: null,
       watchedSince: new Date('2026-12-20T18:00:00Z'),
@@ -290,7 +291,7 @@ describe('findEnabledFlow', () => {
     const row = {
       id: 3,
       userId: 7,
-      name: 'Urgent tickets to Slack',
+      name: FLOW_NAME,
       graph: { blocks: [], lines: [] },
       triggerCheckedAt: null,
       watchedSince: new Date('2026-12-20T18:00:00Z'),

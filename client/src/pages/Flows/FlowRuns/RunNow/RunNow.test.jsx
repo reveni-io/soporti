@@ -6,6 +6,7 @@ import { FLOW_RUN_RUNNING, FLOW_SCHEDULE_BLOCK, FLOW_ZENDESK_TICKETS_BLOCK } fro
 
 const RUNS_URL_RE = /\/api\/flows\/3\/runs$/
 const SCHEDULED_RUNS_URL_RE = /\/api\/flows\/4\/runs$/
+const AUTHORIZATION = 'Bearer tok'
 
 function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
@@ -31,7 +32,7 @@ describe('RunNow', () => {
 
     expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(global.fetch.mock.calls[0][0]).toMatch(RUNS_URL_RE)
-    expect(global.fetch.mock.calls[0][1].headers.Authorization).toBe('Bearer tok')
+    expect(global.fetch.mock.calls[0][1].headers.Authorization).toBe(AUTHORIZATION)
     expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ ticket: '48213' })
     expect(onStarted).toHaveBeenCalledTimes(1)
     expect(onStarted).toHaveBeenCalledWith({ id: 7, status: FLOW_RUN_RUNNING })
@@ -52,7 +53,7 @@ describe('RunNow', () => {
     expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(global.fetch).toHaveBeenCalledWith(expect.stringMatching(SCHEDULED_RUNS_URL_RE), {
       method: 'POST',
-      headers: { Authorization: 'Bearer tok', 'Content-Type': 'application/json' },
+      headers: { Authorization: AUTHORIZATION, 'Content-Type': 'application/json' },
       body: JSON.stringify({ ticket: '' }),
     })
   })
@@ -74,6 +75,6 @@ describe('RunNow', () => {
     expect(screen.queryByText('Unauthorized')).toBeNull()
     expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(global.fetch.mock.calls[0][0]).toMatch(SCHEDULED_RUNS_URL_RE)
-    expect(global.fetch.mock.calls[0][1].headers.Authorization).toBe('Bearer tok')
+    expect(global.fetch.mock.calls[0][1].headers.Authorization).toBe(AUTHORIZATION)
   })
 })
