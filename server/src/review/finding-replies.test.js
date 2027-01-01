@@ -19,6 +19,7 @@ function replyPayload(action = 'created', overrides = {}) {
       id: 4224005530,
       in_reply_to_id: 4224005529,
       user: { login: 'dev' },
+      author_association: 'MEMBER',
       body: 'Fixed in the next commit.',
       html_url: 'https://github.com/acme/shop/pull/7#discussion_r4224005530',
       created_at: '2027-01-01T09:30:00Z',
@@ -40,12 +41,13 @@ describe('detectFindingReply', () => {
 
   afterEach(() => vi.useRealTimers())
 
-  it('reads a new reply with who wrote it, what it says, when and its link, and the comment it answers as text', () => {
+  it('reads a new reply with who wrote it and their association to the repo, what it says, when and its link, and the comment it answers as text', () => {
     expect(detect(replyPayload())).toEqual({
       inReplyToId: '4224005529',
       reply: {
         githubCommentId: '4224005530',
         author: 'dev',
+        authorAssociation: 'MEMBER',
         body: 'Fixed in the next commit.',
         url: 'https://github.com/acme/shop/pull/7#discussion_r4224005530',
         githubCreatedAt: new Date('2027-01-01T09:30:00Z'),
@@ -96,7 +98,10 @@ describe('detectFindingReply', () => {
 
 describe('recordFindingReply', () => {
   const logger = { error: vi.fn() }
-  const detected = { inReplyToId: '4224005529', reply: { githubCommentId: '4224005530', body: 'Done.' } }
+  const detected = {
+    inReplyToId: '4224005529',
+    reply: { githubCommentId: '4224005530', authorAssociation: 'MEMBER', body: 'Done.' },
+  }
 
   beforeEach(() => vi.clearAllMocks())
 
@@ -111,6 +116,31 @@ describe('recordFindingReply', () => {
     expect(mockReadUnreadReplies).toHaveBeenCalledTimes(1)
     expect(mockReadUnreadReplies).toHaveBeenCalledWith({ logger })
     expect(logger.error).not.toHaveBeenCalled()
+  })
+
+  it('reads nothing for a reply from an account that is not an owner, member or collaborator of the repo', async () => {
+    mockSaveFindingReply.mockResolvedValue(true)
+
+    for (const authorAssociation of ['NONE', 'CONTRIBUTOR', 'FIRST_TIME_CONTRIBUTOR', null]) {
+      await recordFindingReply({ ...detected, reply: { ...detected.reply, authorAssociation } }, { logger })
+    }
+
+    expect(mockSaveFindingReply).toHaveBeenCalledTimes(4)
+    expect(mockReadUnreadReplies).not.toHaveBeenCalled()
+  })
+
+  it('reads the reply of an owner or a collaborator', async () => {
+    mockSaveFindingReply.mockResolvedValue(true)
+    mockReadUnreadReplies.mockResolvedValue(undefined)
+
+    await recordFindingReply({ ...detected, reply: { ...detected.reply, authorAssociation: 'OWNER' } }, { logger })
+    await recordFindingReply(
+      { ...detected, reply: { ...detected.reply, authorAssociation: 'COLLABORATOR' } },
+      { logger }
+    )
+
+    expect(mockReadUnreadReplies).toHaveBeenCalledTimes(2)
+    expect(mockReadUnreadReplies.mock.calls).toEqual([[{ logger }], [{ logger }]])
   })
 
   it('reads nothing for a deleted reply or a reply to a comment that is not a finding', async () => {

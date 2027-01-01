@@ -297,6 +297,42 @@ describe('readUnreadReplies', () => {
     await readUnreadReplies({ logger: log })
 
     expect(log.warn).toHaveBeenCalledTimes(2)
+    expect(log.warn.mock.calls.map(([message]) => message).sort()).toEqual([
+      '[review] Could not read the reply 4224005501; reading it on the next round (connection refused)',
+      '[review] Could not read the reply 4224005502; reading it on the next round (connection refused)',
+    ])
     expect(log.error).not.toHaveBeenCalled()
+  })
+
+  it('waits for the read in flight when a claim fails, claims nothing more that round and logs the failure once', async () => {
+    const log = logger()
+    let finishFirst
+    let isFinished = false
+    claimUnreadReply.mockResolvedValueOnce(reply(1, FIX)).mockRejectedValueOnce(new Error('connection refused'))
+    runStreamed.mockImplementationOnce(() => {
+      return new Promise(resolve => {
+        finishFirst = () => resolve({ finalOutput: { decision: 'fixed' } })
+      })
+    })
+
+    const running = readUnreadReplies({ logger: log }).then(() => {
+      isFinished = true
+    })
+    await vi.waitFor(() => expect(finishFirst).toBeDefined())
+    await vi.waitFor(() => expect(claimUnreadReply).toHaveBeenCalledTimes(2))
+    await new Promise(resolve => setImmediate(resolve))
+
+    expect(isFinished).toBe(false)
+
+    finishFirst()
+    await running
+
+    expect(savedDecisions()).toEqual([[FIX, 'fixed']])
+    expect(claimUnreadReply).toHaveBeenCalledTimes(2)
+    expect(log.error).toHaveBeenCalledTimes(1)
+    expect(log.error).toHaveBeenCalledWith(
+      '[review] Failed to read the replies to the findings:',
+      expect.objectContaining({ message: 'connection refused' })
+    )
   })
 })

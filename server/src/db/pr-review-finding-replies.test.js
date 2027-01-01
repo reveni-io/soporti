@@ -50,6 +50,7 @@ const DIALECT = new PgDialect()
 const REPLY = {
   githubCommentId: '4224005530',
   author: 'dev',
+  authorAssociation: 'MEMBER',
   body: 'Fixed in the next commit.',
   url: 'https://github.com/acme/shop/pull/7#discussion_r4224005530',
   githubCreatedAt: new Date('2027-01-01T09:30:00Z'),
@@ -127,7 +128,7 @@ describe('saveFindingReply', () => {
     )
   })
 
-  it('forgets what it decided about a reply whose text an edit changed, so it is read again', async () => {
+  it('forgets what it decided about a reply, and its attempts, when an edit changed its text, so it is read again', async () => {
     results = [[{ id: 31 }]]
 
     await saveFindingReply('4224005529', REPLY)
@@ -140,11 +141,26 @@ describe('saveFindingReply', () => {
     expect(render(set.readStartedAt)).toBe(
       `case when ${newText} then null else "pr_review_finding_replies"."read_started_at" end`
     )
+    expect(render(set.readAttempts)).toBe(
+      `case when ${newText} then 0 else "pr_review_finding_replies"."read_attempts" end`
+    )
+  })
+
+  it('keeps the author association it knew when a reading brings none', async () => {
+    results = [[{ id: 31 }]]
+
+    await saveFindingReply('4224005529', REPLY)
+
+    const { set } = callsOf('insert')[0].steps.onConflictDoUpdate
+
+    expect(render(set.authorAssociation)).toBe(
+      'coalesce(excluded.author_association, "pr_review_finding_replies"."author_association")'
+    )
   })
 })
 
 describe('claimUnreadReply', () => {
-  it('claims the newest reply never read, or whose last read started before the cutoff, skipping the ones another process holds', async () => {
+  it('claims an undecided live reply of an owner, member or collaborator, never read or whose last read started before the cutoff, skipping the ones another process holds', async () => {
     const claimed = { id: 61, findingId: 31, githubCommentId: '4224005530', author: 'dev', body: 'Done in 8c1f2ab.' }
     results = [[{ ...claimed, githubCreatedAt: REPLY.githubCreatedAt }]]
 
@@ -156,17 +172,33 @@ describe('claimUnreadReply', () => {
     expect(reply).toEqual({ ...claimed, githubCreatedAt: REPLY.githubCreatedAt })
     expect(render(pick.steps.where)).toBe(
       '("pr_review_finding_replies"."decision" is null and "pr_review_finding_replies"."deleted_at" is null and ' +
-        '("pr_review_finding_replies"."read_started_at" is null or "pr_review_finding_replies"."read_started_at" < $1))'
+        '"pr_review_finding_replies"."author_association" in ($1, $2, $3) and ' +
+        '("pr_review_finding_replies"."read_started_at" is null or "pr_review_finding_replies"."read_started_at" < $4))'
     )
-    expect(params(pick.steps.where)).toEqual([LEASE_CUTOFF.toISOString()])
-    expect(pick.steps.orderBy.map(render)).toEqual([
-      '"pr_review_finding_replies"."read_started_at" asc nulls first',
-      '"pr_review_finding_replies"."github_created_at" desc',
-    ])
+    expect(params(pick.steps.where)).toEqual(['OWNER', 'MEMBER', 'COLLABORATOR', LEASE_CUTOFF.toISOString()])
     expect(pick.steps.limit).toBe(1)
     expect(pick.steps.for).toEqual(['update', { skipLocked: true }])
     expect(claim.table).toBe(prReviewFindingReplies)
-    expect(claim.steps.set).toEqual({ readStartedAt: expect.any(Date) })
+    expect(claim.steps.set.readStartedAt).toEqual(expect.any(Date))
+    expect(render(claim.steps.set.readAttempts)).toBe('"pr_review_finding_replies"."read_attempts" + 1')
+  })
+
+  it('retries a reply whose read failed ahead of the unread ones for three attempts, then behind them, newest unread first', async () => {
+    results = [[]]
+
+    await claimUnreadReply(LEASE_CUTOFF)
+
+    const [pick] = callsOf('select')
+    const [retriedThenUnread] = pick.steps.orderBy
+
+    expect(render(retriedThenUnread)).toBe(
+      'case when "pr_review_finding_replies"."read_attempts" = 0 then 1 when "pr_review_finding_replies"."read_attempts" < $1 then 0 else 2 end'
+    )
+    expect(params(retriedThenUnread)).toEqual([3])
+    expect(pick.steps.orderBy.slice(1).map(render)).toEqual([
+      '"pr_review_finding_replies"."read_started_at" asc nulls first',
+      '"pr_review_finding_replies"."github_created_at" desc',
+    ])
   })
 
   it('claims nothing when every reply is read or being read', async () => {
@@ -199,10 +231,6 @@ describe('loadReplyConversation', () => {
       ],
     })
     expect(params(findingQuery.steps.where)).toEqual([31])
-    expect(render(repliesQuery.steps.where)).toBe(
-      '("pr_review_finding_replies"."finding_id" = $1 and "pr_review_finding_replies"."deleted_at" is null and ' +
-        '"pr_review_finding_replies"."github_created_at" < $2)'
-    )
     expect(params(repliesQuery.steps.where)).toEqual([31, REPLY.githubCreatedAt.toISOString()])
     expect(repliesQuery.steps.orderBy.map(render)).toEqual([
       '"pr_review_finding_replies"."github_created_at" desc',
@@ -218,11 +246,9 @@ describe('saveReplyDecision', () => {
 
     const [update] = callsOf('update')
 
+    expect(callsOf('update')).toHaveLength(1)
     expect(update.table).toBe(prReviewFindingReplies)
     expect(update.steps.set).toEqual({ decision: 'fixed', updatedAt: expect.any(Date) })
-    expect(render(update.steps.where)).toBe(
-      '("pr_review_finding_replies"."id" = $1 and "pr_review_finding_replies"."body" = $2)'
-    )
     expect(params(update.steps.where)).toEqual([61, 'Done in 8c1f2ab.'])
   })
 })

@@ -1,5 +1,6 @@
 import {
   GITHUB_REVIEW_COMMENT_EVENT,
+  GITHUB_TRUSTED_ASSOCIATIONS,
   PR_HEAD_PLACEHOLDER,
   REVIEW_KIND_MENTION,
   REVIEW_KIND_MENTION_COMMAND,
@@ -8,7 +9,7 @@ import { buildTrigger } from './trigger.js'
 import { redactSecrets } from './output-guard.js'
 
 const REPO_FULL_NAME = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/
-const TRUSTED_ASSOCIATIONS = new Set(['OWNER', 'MEMBER', 'COLLABORATOR'])
+const TRUSTED_ASSOCIATIONS = new Set(GITHUB_TRUSTED_ASSOCIATIONS)
 
 function escapeRegExp(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')

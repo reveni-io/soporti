@@ -1,5 +1,5 @@
 {
-  "id": "d463cced-34ca-4d1c-b143-fec76d1c3be8",
+  "id": "6a632b7e-c751-4ba3-a194-a3e5cdb000f4",
   "prevId": "a17ea6c4-0029-41fa-8061-9247a9b7fcc2",
   "version": "7",
   "dialect": "postgresql",
@@ -3011,6 +3011,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "author_association": {
+          "name": "author_association",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "decision": {
           "name": "decision",
           "type": "text",
@@ -3022,6 +3028,13 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "read_attempts": {
+          "name": "read_attempts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
         },
         "created_at": {
           "name": "created_at",

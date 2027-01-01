@@ -98,10 +98,20 @@ async function readReply(reply, logger) {
   }
 }
 
+async function claimNextReply(round) {
+  try {
+    return await claimUnreadReply(new Date(Date.now() - READ_LEASE_MS))
+  } catch (err) {
+    round.error ??= err
+
+    return null
+  }
+}
+
 async function readNextReply(round, logger) {
   if (round.isDone) return
 
-  const reply = await claimUnreadReply(new Date(Date.now() - READ_LEASE_MS))
+  const reply = await claimNextReply(round)
 
   if (!reply) {
     round.isDone = true
@@ -111,13 +121,19 @@ async function readNextReply(round, logger) {
   await readReply(reply, logger)
 }
 
+async function readClaimedReplies(logger) {
+  const round = { isDone: false, error: null }
+
+  await mapWithConcurrency(ROUND_SLOTS, MAX_PARALLEL_READS, () => readNextReply(round, logger))
+
+  if (round.error) throw round.error
+}
+
 async function readRound(logger) {
   try {
     if (!(await isChannelConfigured(LLM_CHANNEL_REVIEW))) return
 
-    const round = { isDone: false }
-
-    await mapWithConcurrency(ROUND_SLOTS, MAX_PARALLEL_READS, () => readNextReply(round, logger))
+    await readClaimedReplies(logger)
   } catch (err) {
     logger.error('[review] Failed to read the replies to the findings:', err)
   }

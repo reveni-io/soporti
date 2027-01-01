@@ -53,14 +53,52 @@ describe('watchFindingThreads', () => {
     )
   })
 
-  it('reads the unread replies without any PR to watch, without the reviewer login and when the PRs cannot be listed', async () => {
-    mockListWatchedPullRequests.mockResolvedValueOnce([])
-    await watchFindingThreads({ loadReviewerLogin: async () => 'soporti-bot', logger: logger() })
-    await watchFindingThreads({ loadReviewerLogin: async () => null, logger: logger() })
-    mockListWatchedPullRequests.mockRejectedValueOnce(new Error('connection refused'))
-    await watchFindingThreads({ loadReviewerLogin: async () => 'soporti-bot', logger: logger() })
+  it('reads the unread replies when no PR needs watching', async () => {
+    const log = logger()
+    mockListWatchedPullRequests.mockResolvedValue([])
 
-    expect(mockReadUnreadReplies).toHaveBeenCalledTimes(3)
+    await watchFindingThreads({ loadReviewerLogin: async () => 'soporti-bot', logger: log })
+
+    expect(mockReadUnreadReplies).toHaveBeenCalledTimes(1)
+    expect(mockReadUnreadReplies).toHaveBeenCalledWith({ logger: log })
+  })
+
+  it('reads the unread replies while the reviewer login is unknown', async () => {
+    const log = logger()
+
+    await watchFindingThreads({ loadReviewerLogin: async () => null, logger: log })
+
+    expect(mockReadUnreadReplies).toHaveBeenCalledTimes(1)
+    expect(mockReadUnreadReplies).toHaveBeenCalledWith({ logger: log })
+  })
+
+  it('reads the unread replies when the watched PRs cannot be listed', async () => {
+    const log = logger()
+    mockListWatchedPullRequests.mockRejectedValue(new Error('connection refused'))
+
+    await watchFindingThreads({ loadReviewerLogin: async () => 'soporti-bot', logger: log })
+
+    expect(mockReadUnreadReplies).toHaveBeenCalledTimes(1)
+    expect(mockReadUnreadReplies).toHaveBeenCalledWith({ logger: log })
+  })
+
+  it('reads the threads of the next round while the replies of the last one are still being read', async () => {
+    let finishReplies
+    mockListWatchedPullRequests.mockResolvedValue([SHOP])
+    mockReadUnreadReplies.mockImplementationOnce(() => new Promise(resolve => (finishReplies = resolve)))
+    const options = { loadReviewerLogin: async () => 'soporti-bot', logger: logger() }
+
+    const first = watchFindingThreads(options)
+    await vi.waitFor(() => expect(finishReplies).toBeDefined())
+    await watchFindingThreads(options)
+    finishReplies()
+    await first
+
+    expect(mockReadFindingThreads).toHaveBeenCalledTimes(2)
+    expect(mockReadFindingThreads.mock.calls).toEqual([
+      [SHOP, { reviewerLogin: 'soporti-bot' }],
+      [SHOP, { reviewerLogin: 'soporti-bot' }],
+    ])
   })
 
   it('goes on with the next PR when GitHub fails on one, and reads that one again on the next round', async () => {

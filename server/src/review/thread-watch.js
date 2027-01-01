@@ -30,7 +30,7 @@ async function readWatchedPullRequests({ loadReviewerLogin, logger }) {
   for (const pull of pullRequests) await readPullRequestThreads(pull, { reviewerLogin, logger })
 }
 
-export async function watchFindingThreads({ loadReviewerLogin, logger = console }) {
+async function readThreadsOnce({ loadReviewerLogin, logger }) {
   if (isWatching) return
 
   isWatching = true
@@ -38,10 +38,14 @@ export async function watchFindingThreads({ loadReviewerLogin, logger = console 
     await readWatchedPullRequests({ loadReviewerLogin, logger })
   } catch (err) {
     logger.error('[review] Failed to watch the finding threads:', err)
+  } finally {
+    isWatching = false
   }
+}
 
+export async function watchFindingThreads({ loadReviewerLogin, logger = console }) {
+  await readThreadsOnce({ loadReviewerLogin, logger })
   await readUnreadReplies({ logger })
-  isWatching = false
 }
 
 export function startThreadWatch(options) {

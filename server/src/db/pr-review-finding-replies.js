@@ -1,12 +1,15 @@
 import { and, desc, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm'
 import { getDb } from './index.js'
 import { prReviewFindingReplies, prReviewFindings, prReviews, reviewedPullRequests } from './schema.js'
+import { GITHUB_TRUSTED_ASSOCIATIONS } from '../constants.js'
 
 const MAX_EARLIER_REPLIES = 10
+const RETRIED_FIRST_ATTEMPTS = 3
 
 const IS_NEWER_EDIT = sql`excluded.github_updated_at >= ${prReviewFindingReplies.githubUpdatedAt}`
 const IS_NEW_TEXT = sql`${IS_NEWER_EDIT} and excluded.body is distinct from ${prReviewFindingReplies.body}`
-const UNREAD_FIRST = sql`${prReviewFindingReplies.readStartedAt} asc nulls first`
+const RETRIED_THEN_UNREAD_FIRST = sql`case when ${prReviewFindingReplies.readAttempts} = 0 then 1 when ${prReviewFindingReplies.readAttempts} < ${RETRIED_FIRST_ATTEMPTS} then 0 else 2 end`
+const LONGEST_WAITING_FIRST = sql`${prReviewFindingReplies.readStartedAt} asc nulls first`
 
 export function upsertFindingReplies(handle, rows) {
   return handle
@@ -19,8 +22,10 @@ export function upsertFindingReplies(handle, rows) {
         url: sql`coalesce(excluded.url, ${prReviewFindingReplies.url})`,
         githubUpdatedAt: sql`greatest(excluded.github_updated_at, ${prReviewFindingReplies.githubUpdatedAt})`,
         deletedAt: sql`coalesce(${prReviewFindingReplies.deletedAt}, excluded.deleted_at)`,
+        authorAssociation: sql`coalesce(excluded.author_association, ${prReviewFindingReplies.authorAssociation})`,
         decision: sql`case when ${IS_NEW_TEXT} then null else ${prReviewFindingReplies.decision} end`,
         readStartedAt: sql`case when ${IS_NEW_TEXT} then null else ${prReviewFindingReplies.readStartedAt} end`,
+        readAttempts: sql`case when ${IS_NEW_TEXT} then 0 else ${prReviewFindingReplies.readAttempts} end`,
         updatedAt: new Date(),
       },
     })
@@ -56,16 +61,17 @@ export async function claimUnreadReply(leaseCutoff) {
       and(
         isNull(prReviewFindingReplies.decision),
         isNull(prReviewFindingReplies.deletedAt),
+        inArray(prReviewFindingReplies.authorAssociation, GITHUB_TRUSTED_ASSOCIATIONS),
         or(isNull(prReviewFindingReplies.readStartedAt), lt(prReviewFindingReplies.readStartedAt, leaseCutoff))
       )
     )
-    .orderBy(UNREAD_FIRST, desc(prReviewFindingReplies.githubCreatedAt))
+    .orderBy(RETRIED_THEN_UNREAD_FIRST, LONGEST_WAITING_FIRST, desc(prReviewFindingReplies.githubCreatedAt))
     .limit(1)
     .for('update', { skipLocked: true })
 
   const [reply] = await db
     .update(prReviewFindingReplies)
-    .set({ readStartedAt: new Date() })
+    .set({ readStartedAt: new Date(), readAttempts: sql`${prReviewFindingReplies.readAttempts} + 1` })
     .where(inArray(prReviewFindingReplies.id, next))
     .returning({
       id: prReviewFindingReplies.id,

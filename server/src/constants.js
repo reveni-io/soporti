@@ -357,6 +357,7 @@ export const PR_ACTION_REOPENED = 'reopened'
 export const PR_ACTION_EDITED = 'edited'
 export const PR_ACTION_SYNCHRONIZE = 'synchronize'
 export const GITHUB_REVIEW_COMMENT_EVENT = 'pull_request_review_comment'
+export const GITHUB_TRUSTED_ASSOCIATIONS = ['OWNER', 'MEMBER', 'COLLABORATOR']
 export const COMPARE_ANCESTOR_STATUSES = new Set(['ahead', 'identical'])
 export const COMPARE_BEHIND_STATUS = 'behind'
 export const REVIEW_FAILURE_MODEL = 'model_unavailable'
