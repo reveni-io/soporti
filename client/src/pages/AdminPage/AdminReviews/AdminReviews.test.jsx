@@ -177,6 +177,51 @@ describe('AdminReviews', () => {
     expect(listCalls()[2][0]).toContain('/api/admin/reviews?tab=open&page=1&q=%231284')
   })
 
+  it('asks again without the search as soon as it is cleared, without waiting for the typing to stop', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    global.fetch = routeFetch()
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+
+    render(
+      <MemoryRouter>
+        <AdminReviews token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+    const search = await screen.findByRole('searchbox', { name: 'Search pull requests' })
+    await user.type(search, 'refund')
+    await advance(300)
+    expect(listCalls()).toHaveLength(2)
+
+    await user.clear(search)
+    await advance(50)
+
+    expect(listCalls()).toHaveLength(3)
+    expect(listCalls()[2][0]).toMatch(/\/api\/admin\/reviews\?tab=open&page=1$/)
+  })
+
+  it('says nothing matches when the repository picked has no pull request in the tab', async () => {
+    const repos = ['acme/api', 'acme/shop']
+    const empty = listBody({ pullRequests: [], counts: { open: 0, closed: 0, all: 0 }, total: 0, repos })
+    global.fetch = vi.fn(async url => {
+      if (url.includes('/activity')) return respond(activityBody())
+
+      return respond(url.includes('repo=') ? empty : listBody({ repos }))
+    })
+
+    render(
+      <MemoryRouter>
+        <AdminReviews token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+    await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Repository' }), 'acme/api')
+
+    expect(
+      await screen.findByText('No pull request matches. Try another word or clear the filters.')
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'No reviews yet' })).not.toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Repository' })).toHaveValue('acme/api')
+  })
+
   it('shows only the pull requests of the repository picked, from the first page', async () => {
     global.fetch = routeFetch({ list: () => respond(listBody({ repos: ['acme/api', 'acme/shop'] })) })
 
