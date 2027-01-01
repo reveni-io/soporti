@@ -27,7 +27,9 @@ vi.mock('@xyflow/react', () => {
       )
     },
     Position: { Left: 'left', Right: 'right' },
-    useUpdateNodeInternals: () => updateNodeInternals,
+    useUpdateNodeInternals: function useUpdateNodeInternals() {
+      return updateNodeInternals
+    },
   }
 })
 

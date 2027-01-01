@@ -5,8 +5,11 @@ import SendBack from './SendBack.jsx'
 import { CONFLICT_STATUS, FLOW_AGAIN_PORT, FLOW_ASK_APPROVAL } from '../../../../constants.js'
 
 const ANSWER_URL_RE = /\/api\/flow-asks\/5\/answer$/
+
 const NOTE = 'Shorter.'
+
 const ANSWERED = 'This question already has an answer.'
+
 const ASK_TITLE = 'Send this reply?'
 const SEND_BACK = 'Or send it back with a note'
 

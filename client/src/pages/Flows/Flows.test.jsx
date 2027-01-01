@@ -4,7 +4,11 @@ import { MemoryRouter } from 'react-router-dom'
 import { FLOW_ASK_QUESTION, FLOW_RUN_DONE, FLOW_VIEW_ASK, FLOW_VIEW_RUNS } from '../../constants.js'
 import Flows from './Flows.jsx'
 
-vi.mock('../../hooks/useAuth/useAuth.js', () => ({ useAuth: () => ({ token: 'tok', logout: vi.fn() }) }))
+vi.mock('../../hooks/useAuth/useAuth.js', () => ({
+  useAuth: function useAuth() {
+    return { token: 'tok', logout: vi.fn() }
+  },
+}))
 
 const FLOW_PATH = '/api/flows/3'
 const RUNS_PATH = `${FLOW_PATH}/runs`

@@ -3,6 +3,7 @@ import { renderHook, waitFor } from '@testing-library/react'
 import { useFlows } from './useFlows.js'
 
 const FLOWS_URL_RE = /\/api\/flows$/
+
 const GET_OPTIONS = { method: 'GET', headers: { Authorization: 'Bearer tok' } }
 
 describe('useFlows', () => {

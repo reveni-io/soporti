@@ -10,7 +10,9 @@ const INTEGRATIONS_PATH = '/api/integrations'
 vi.mock('@xyflow/react', async importOriginal => {
   return {
     ...(await importOriginal()),
-    ReactFlow: () => <div />,
+    ReactFlow: function ReactFlow() {
+      return <div />
+    },
   }
 })
 

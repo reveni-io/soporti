@@ -61,7 +61,7 @@ vi.mock('../pages/Analytics/Analytics.jsx', () => ({
   default: ({ dashboardId }) => <div data-testid="analytics-page">{dashboardId}</div>,
 }))
 vi.mock('../pages/Flows/Flows.jsx', () => ({
-  default: ({ flowId, askId, view }) => {
+  default: function Flows({ flowId, askId, view }) {
     return (
       <div data-testid="flows-page">
         {flowId}

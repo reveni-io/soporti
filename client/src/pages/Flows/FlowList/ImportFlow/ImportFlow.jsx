@@ -3,6 +3,7 @@ import { useImportFlow } from './hooks/useImportFlow/useImportFlow.js'
 import './ImportFlow.css'
 
 const JSON_ROWS = 12
+
 const EXAMPLE = '{ "name": "Legal replies", "graph": { "blocks": [], "lines": [] } }'
 
 export default function ImportFlow({ isBusy, onImport }) {

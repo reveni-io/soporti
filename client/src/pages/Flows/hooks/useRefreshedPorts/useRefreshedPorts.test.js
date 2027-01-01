@@ -5,7 +5,11 @@ import { FLOW_NO_PORT, FLOW_YES_PORT } from '../../../../constants.js'
 
 const { updateNodeInternals } = vi.hoisted(() => ({ updateNodeInternals: vi.fn() }))
 
-vi.mock('@xyflow/react', () => ({ useUpdateNodeInternals: () => updateNodeInternals }))
+vi.mock('@xyflow/react', () => ({
+  useUpdateNodeInternals: function useUpdateNodeInternals() {
+    return updateNodeInternals
+  },
+}))
 
 describe('useRefreshedPorts', () => {
   it('measures the dots of a block again only when one is added or taken away', () => {

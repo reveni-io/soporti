@@ -44,11 +44,19 @@ vi.mock('@xyflow/react', async () => {
         </div>
       )
     },
-    Background: () => null,
-    Controls: () => null,
-    Handle: () => null,
+    Background: function Background() {
+      return null
+    },
+    Controls: function Controls() {
+      return null
+    },
+    Handle: function Handle() {
+      return null
+    },
     Position: { Left: 'left', Right: 'right' },
-    useUpdateNodeInternals: () => vi.fn(),
+    useUpdateNodeInternals: function useUpdateNodeInternals() {
+      return vi.fn()
+    },
   }
 })
 

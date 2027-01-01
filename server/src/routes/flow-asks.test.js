@@ -12,6 +12,7 @@ import {
   FLOW_QUESTION_BLOCK,
   FLOW_YES_PORT,
   FLOW_ZENDESK_NOTE_BLOCK,
+  MS_PER_SECOND,
 } from '../constants.js'
 
 vi.mock('../db/flow-asks.js', async importOriginal => {
@@ -676,7 +677,7 @@ describe('flow asks routes', () => {
     })
 
     it('returns 409 and says it already has an answer when it is answered again after the deadline', async () => {
-      const expiresAt = new Date(Date.now() - 1000)
+      const expiresAt = new Date(Date.now() - MS_PER_SECOND)
 
       getFlowAsk.mockResolvedValue({
         id: 22,
@@ -702,7 +703,7 @@ describe('flow asks routes', () => {
         },
         trigger: { customer: 'Marta', body: 'Two items are missing.' },
         expiresAt,
-        answeredAt: new Date(expiresAt.getTime() - 60_000),
+        answeredAt: new Date(expiresAt.getTime() - MS_PER_SECOND),
       })
       answerFlowAsk.mockResolvedValue(null)
 
@@ -772,7 +773,7 @@ describe('flow asks routes', () => {
           ],
         },
         trigger: { customer: 'Marta', body: 'Two items are missing.' },
-        expiresAt: new Date(Date.now() - 1000),
+        expiresAt: new Date(Date.now() - MS_PER_SECOND),
       })
       answerFlowAsk.mockResolvedValue(null)
 

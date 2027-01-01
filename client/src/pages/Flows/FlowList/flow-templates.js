@@ -29,7 +29,9 @@ import {
 import { initialValues } from '../block-fields.js'
 
 const HIGH_URGENCY = 'high'
+
 const AGREED_VERDICT = 'agree'
+
 const FOUND_ANSWER = 'yes'
 
 const ROW_HEIGHT = 160

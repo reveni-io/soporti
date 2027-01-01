@@ -415,7 +415,7 @@ export function dataFor(block, graph) {
 
   return graph.blocks
     .filter(other => earlier.has(other.id))
-    .flatMap(other =>
-      GIVES[other.type](other.values ?? {}).map(field => `${FLOW_REFERENCE_PREFIX}${other.ref}.${field}`)
-    )
+    .flatMap(other => {
+      return GIVES[other.type](other.values ?? {}).map(field => `${FLOW_REFERENCE_PREFIX}${other.ref}.${field}`)
+    })
 }

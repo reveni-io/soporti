@@ -19,6 +19,7 @@ import {
   SCHEDULE_MONTHLY,
   SCHEDULE_MONTH_DAY_MAX,
   SCHEDULE_WEEKLY,
+  WEEKDAY_LABELS,
 } from '../../../../constants.js'
 
 const ABOUT_LINE_RE = /^is /
@@ -126,7 +127,7 @@ describe('BlockField', () => {
 
     rerender(<BlockField field={field} values={{ repeats: SCHEDULE_WEEKLY, day: 1 }} data={[]} onChange={onChange} />)
 
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Day' }), 'Friday')
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Day' }), WEEKDAY_LABELS[5])
 
     expect(onChange).toHaveBeenCalledTimes(1)
     expect(onChange).toHaveBeenLastCalledWith({ repeats: SCHEDULE_WEEKLY, day: 5 })

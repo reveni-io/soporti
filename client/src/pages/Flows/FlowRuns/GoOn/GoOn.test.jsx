@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import GoOn from './GoOn.jsx'
 import { failedRunFixture, failedRunGraphFixture } from '../__fixtures__/failed-run.js'
-import { FLOW_RUN_DONE, FLOW_RUN_RUNNING } from '../../../../constants.js'
+import { CONFLICT_STATUS, FLOW_RUN_DONE, FLOW_RUN_RUNNING } from '../../../../constants.js'
 
 const GO_ON_URL_RE = /\/api\/flows\/3\/runs\/9\/go-on$/
 const NEXT_GO_ON_URL_RE = /\/api\/flows\/3\/runs\/10\/go-on$/
@@ -50,7 +50,7 @@ describe('GoOn', () => {
   })
 
   it('says why it could not go on, and logs out on 401', async () => {
-    global.fetch = vi.fn().mockResolvedValue(respond({ error: NOT_FAILED_ERROR }, 409))
+    global.fetch = vi.fn().mockResolvedValue(respond({ error: NOT_FAILED_ERROR }, CONFLICT_STATUS))
 
     const onLogout = vi.fn()
 
@@ -135,7 +135,7 @@ describe('GoOn', () => {
   it('keeps saying why it could not go on once the reloaded run shows it already went on', async () => {
     const error = 'This run already went on from that block: open the newer run.'
 
-    global.fetch = vi.fn().mockResolvedValue(respond({ error }, 409))
+    global.fetch = vi.fn().mockResolvedValue(respond({ error }, CONFLICT_STATUS))
 
     const onStale = vi.fn()
 

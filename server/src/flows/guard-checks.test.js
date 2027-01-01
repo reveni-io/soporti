@@ -7,6 +7,8 @@ import {
   FLOW_PASS_PORT,
   FLOW_WARN_PORT,
   FLOW_YES_PORT,
+  LEGAL_CASE_CHECKED,
+  LEGAL_CASE_NOT_CHECKED,
 } from '../constants.js'
 
 vi.mock('../guards/check.js', () => ({ checkContent: vi.fn() }))
@@ -36,7 +38,7 @@ describe('checkWithGuard', () => {
 
     checkContent.mockResolvedValue({
       guard: 'Legal',
-      status: 'checked',
+      status: LEGAL_CASE_CHECKED,
       reason: null,
       warnings: 0,
       review: { rows: [{ question: 'Legal basis?', answer: FLOW_YES_PORT, flagged: false }] },
@@ -65,7 +67,7 @@ describe('checkWithGuard', () => {
 
     checkContent.mockResolvedValue({
       guard: 'Legal',
-      status: 'checked',
+      status: LEGAL_CASE_CHECKED,
       reason: null,
       warnings: 1,
       review: {
@@ -98,7 +100,7 @@ describe('checkWithGuard', () => {
 
     checkContent.mockResolvedValue({
       guard: 'Legal',
-      status: 'not_checked',
+      status: LEGAL_CASE_NOT_CHECKED,
       reason: 'the review could not run',
       warnings: 0,
       review: null,

@@ -256,14 +256,16 @@ describe('postDirectBlocks', () => {
     })
   })
 
-  it('redacts credential-shaped strings in the text of every block, and leaves the button values alone', async () => {
+  it('redacts credential-shaped strings in every field of every block, and leaves the rest alone', async () => {
     const secret = 'ghp_abcdefghijklmnopqrstuvwxyz123456'
     const blocks = [
       { type: 'section', text: { type: 'mrkdwn', text: `The token is ${secret}` } },
+      { type: 'image', image_url: 'https://example.com/chart.png', alt_text: `Chart for ${secret}` },
       {
         type: 'actions',
         elements: [
           { type: 'button', text: { type: 'plain_text', text: 'Yes' }, action_id: 'flow_answer:yes', value: '21' },
+          { type: 'button', text: { type: 'plain_text', text: 'Open' }, url: `https://example.com/?key=${secret}` },
         ],
       },
     ]
@@ -275,7 +277,14 @@ describe('postDirectBlocks', () => {
     expect(mockFetch).toHaveBeenCalledTimes(1)
     expect(JSON.parse(sentParams(0).blocks)).toEqual([
       { type: 'section', text: { type: 'mrkdwn', text: 'The token is [redacted]' } },
-      blocks[1],
+      { type: 'image', image_url: 'https://example.com/chart.png', alt_text: 'Chart for [redacted]' },
+      {
+        type: 'actions',
+        elements: [
+          blocks[2].elements[0],
+          { type: 'button', text: { type: 'plain_text', text: 'Open' }, url: 'https://example.com/?key=[redacted]' },
+        ],
+      },
     ])
   })
 })

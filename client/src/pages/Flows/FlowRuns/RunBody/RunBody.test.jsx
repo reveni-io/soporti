@@ -27,8 +27,12 @@ vi.mock('@xyflow/react', () => {
         </div>
       )
     },
-    Background: () => null,
-    Controls: () => null,
+    Background: function Background() {
+      return null
+    },
+    Controls: function Controls() {
+      return null
+    },
   }
 })
 

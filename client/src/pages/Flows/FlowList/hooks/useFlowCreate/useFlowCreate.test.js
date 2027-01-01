@@ -9,7 +9,11 @@ const FLOWS_URL_RE = /\/api\/flows$/
 
 const FLOW_ID_PARAM = ':flowId'
 
-const ROUTER = { wrapper: ({ children }) => createElement(MemoryRouter, { initialEntries: [ROUTES.FLOWS] }, children) }
+const ROUTER = { wrapper: FlowsRouter }
+
+function FlowsRouter({ children }) {
+  return createElement(MemoryRouter, { initialEntries: [ROUTES.FLOWS] }, children)
+}
 
 function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }

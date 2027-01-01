@@ -9,7 +9,6 @@ const CHANNEL_ID_RE = /^[CG][A-Z0-9]{8,}$/
 const LEADING_HASH_RE = /^#/
 const NOT_CONFIGURED_MESSAGE = 'Slack is not configured. Set the bot token in the admin panel (Slack section).'
 const MISSING_SCOPE_ERROR = 'missing_scope'
-const BLOCK_TEXT_KEY = 'text'
 const SLACK_ERROR_MESSAGES = {
   not_in_channel:
     'The bot is not a member of this channel, so it cannot post there. Someone in the channel has to invite it first.',
@@ -107,15 +106,12 @@ export async function postDirectMessage(recipient, text) {
   return { channel: posted.channel, ts: posted.ts }
 }
 
-function redactBlockTexts(value) {
-  if (Array.isArray(value)) return value.map(redactBlockTexts)
+function redactBlockStrings(value) {
+  if (typeof value === 'string') return redactSecrets(value)
+  if (Array.isArray(value)) return value.map(redactBlockStrings)
   if (!value || typeof value !== 'object') return value
 
-  return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, redactBlockField(key, item)]))
-}
-
-function redactBlockField(key, value) {
-  return key === BLOCK_TEXT_KEY && typeof value === 'string' ? redactSecrets(value) : redactBlockTexts(value)
+  return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, redactBlockStrings(item)]))
 }
 
 export async function postDirectBlocks(recipient, { text, blocks }) {
@@ -124,7 +120,7 @@ export async function postDirectBlocks(recipient, { text, blocks }) {
   const posted = await callSlack('chat.postMessage', {
     channel,
     text: body,
-    blocks: JSON.stringify(redactBlockTexts(blocks)),
+    blocks: JSON.stringify(redactBlockStrings(blocks)),
     ...NO_PREVIEWS,
   })
 
