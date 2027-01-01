@@ -53,7 +53,9 @@ describe('useReviewPage', () => {
     expect(result.current.isLive).toBe(true)
     expect(reviewUrls()).toHaveLength(1)
     expect(reviewUrls()[0]).toContain('/api/admin/reviews/40')
+
     await advance(POLL_INTERVAL_MS)
+
     expect(reviewUrls()).toHaveLength(2)
     expect(reviewUrls()[1]).toContain('/api/admin/reviews/40')
   })
@@ -73,6 +75,7 @@ describe('useReviewPage', () => {
 
   it('gives no review for an id that does not exist or is not valid, without an error', async () => {
     const statuses = [404, 400]
+
     global.fetch = routeFetch(() => respond({ error: 'Review not found.' }, statuses.shift()))
 
     const missing = renderHook(() => useReviewPage({ token: 'tok', reviewId: '999', onLogout: vi.fn() }))
@@ -91,8 +94,10 @@ describe('useReviewPage', () => {
     ])
   })
 
-  it('reports any other failure as an error', async () => {
-    global.fetch = routeFetch(() => respond({ error: 'Failed to load the review.' }, 500))
+  it('reports any other failure as an error and tries again until the review loads', async () => {
+    const reviews = [respond({ error: 'Failed to load the review.' }, 500)]
+
+    global.fetch = routeFetch(() => reviews.shift() ?? respond({ now: SERVER_NOW, review: REVIEW }))
 
     const { result } = renderHook(() => useReviewPage({ token: 'tok', reviewId: '40', onLogout: vi.fn() }))
 
@@ -100,5 +105,11 @@ describe('useReviewPage', () => {
 
     expect(result.current.data).toBeNull()
     expect(result.current.error).toBe('Failed to load the review.')
+
+    await advance(POLL_INTERVAL_MS)
+
+    expect(result.current.error).toBeNull()
+    expect(result.current.data.review).toEqual(REVIEW)
+    expect(reviewUrls()).toHaveLength(2)
   })
 })

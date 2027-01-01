@@ -3,6 +3,7 @@ import { idleReviewActivityFixture } from './__fixtures__/review-activity.js'
 import { fetchWithActivity } from './fetch-with-activity.js'
 
 const CLOCK_AHEAD_MS = 90_000
+const ACTIVITY_PATH = '/api/admin/reviews/activity'
 
 beforeEach(() => {
   vi.restoreAllMocks()
@@ -17,6 +18,7 @@ describe('fetchWithActivity', () => {
       status: 200,
       json: async () => ({ now: serverNow, ...idleReviewActivityFixture }),
     })
+
     const fetchMain = vi.fn().mockResolvedValue({ id: 40 })
 
     const screen = await fetchWithActivity('tok', fetchMain)
@@ -26,7 +28,7 @@ describe('fetchWithActivity', () => {
     expect(Math.abs(screen.clockOffsetMs - CLOCK_AHEAD_MS)).toBeLessThan(1000)
     expect(fetchMain).toHaveBeenCalledTimes(1)
     expect(global.fetch).toHaveBeenCalledTimes(1)
-    expect(global.fetch.mock.calls[0][0]).toContain('/api/admin/reviews/activity')
+    expect(global.fetch.mock.calls[0][0]).toContain(ACTIVITY_PATH)
     expect(global.fetch.mock.calls[0][1].headers.Authorization).toBe('Bearer tok')
   })
 

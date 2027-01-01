@@ -4,6 +4,7 @@ import { usePolledResource } from '../../../../../hooks/usePolledResource/usePol
 import { getReview } from '../../../../../services/services.js'
 import { fetchWithActivity } from '../../fetch-with-activity.js'
 import { isUnfinished } from '../../review-text.js'
+import { useRetryAfterFailedLoad } from '../useRetryAfterFailedLoad/useRetryAfterFailedLoad.js'
 
 const MISSING_STATUSES = [400, 404]
 
@@ -33,12 +34,14 @@ export function useReviewPage({ token, reviewId, onLogout }) {
     [reviewId]
   )
 
-  const { data, loading, error } = usePolledResource(fetchScreen, {
+  const { data, loading, error, reload } = usePolledResource(fetchScreen, {
     token,
     intervalMs: REVIEW_POLL_INTERVAL_MS,
     shouldPoll: isLive,
     onLogout,
   })
+
+  useRetryAfterFailedLoad({ hasData: Boolean(data), error, reload, intervalMs: REVIEW_POLL_INTERVAL_MS })
 
   return { data, loading, error, isLive: Boolean(data) && isLive(data) }
 }

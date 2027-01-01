@@ -31,6 +31,7 @@ describe('AdminTopbar', () => {
     )
 
     const crumbs = within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getAllByRole('listitem')
+
     expect(crumbs.map(crumb => crumb.textContent)).toEqual(['Admin', 'PR reviews', 'acme/shop#1284'])
     expect(screen.getByRole('link', { name: 'PR reviews' })).toHaveAttribute('href', ROUTES.ADMIN_REVIEWS)
     expect(crumbs[2]).toHaveAttribute('aria-current', 'page')

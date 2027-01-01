@@ -86,6 +86,7 @@ afterEach(() => {
 describe('ReviewPage', () => {
   it('loads the review and what runs with the token, and names the pull request', async () => {
     global.fetch = routeFetch(() => respond({ now: SERVER_NOW, review: REVIEW }))
+
     const onLabel = vi.fn()
 
     render(
@@ -102,7 +103,9 @@ describe('ReviewPage', () => {
       'href',
       'https://github.com/acme/shop/pull/1284'
     )
+
     await vi.waitFor(() => expect(onLabel).toHaveBeenLastCalledWith('acme/shop#1284'))
+
     expect(onLabel).toHaveBeenCalledTimes(2)
     expect(onLabel).toHaveBeenNthCalledWith(1, null)
     expect(global.fetch).toHaveBeenCalledTimes(2)
@@ -112,6 +115,7 @@ describe('ReviewPage', () => {
 
   it('polls while the review runs, then says it finished, links to it and stops', async () => {
     vi.useFakeTimers()
+
     const done = {
       ...REVIEW,
       status: 'done',
@@ -132,20 +136,26 @@ describe('ReviewPage', () => {
         </Routes>
       </MemoryRouter>
     )
+
     await advance(0)
+
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
 
     await advance(POLL_INTERVAL_MS)
+
     expect(screen.getByRole('status')).toHaveTextContent('Finished just now. It approved the pull request.')
     expect(screen.getByRole('link', { name: 'See the review on GitHub' })).toHaveAttribute('href', done.reviewUrl)
 
     await advance(POLL_INTERVAL_MS * 3)
+
     expect(reviewCalls()).toHaveLength(2)
   })
 
   it('has its own state for a review that does not exist, and does not poll it', async () => {
     vi.useFakeTimers()
+
     global.fetch = routeFetch(() => respond({ error: 'Review not found.' }, 404))
+
     const onLabel = vi.fn()
 
     render(
@@ -155,6 +165,7 @@ describe('ReviewPage', () => {
         </Routes>
       </MemoryRouter>
     )
+
     await advance(0)
 
     expect(screen.getByRole('heading', { name: 'There is no such review' })).toBeInTheDocument()
@@ -164,11 +175,13 @@ describe('ReviewPage', () => {
     expect(onLabel).toHaveBeenNthCalledWith(1, null)
 
     await advance(POLL_INTERVAL_MS * 2)
+
     expect(reviewCalls()).toHaveLength(1)
   })
 
   it('logs out when the session expired', async () => {
     global.fetch = routeFetch(() => respond({ error: 'Unauthorized.' }, 401))
+
     const onLogout = vi.fn()
 
     render(
