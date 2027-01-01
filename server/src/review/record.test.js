@@ -30,12 +30,14 @@ describe('createReviewRecord', () => {
   it('records a failed review with a known cause', async () => {
     await createReviewRecord(RUN).fail()
 
+    expect(mockUpdateRunningReview).toHaveBeenCalledTimes(1)
     expect(mockUpdateRunningReview).toHaveBeenCalledWith(RUN, { status: 'failed', reason: 'other', finishedAt: NOW })
   })
 
   it('records a cancelled review with its reason', async () => {
     await createReviewRecord(RUN).cancel('pr_closed')
 
+    expect(mockUpdateRunningReview).toHaveBeenCalledTimes(1)
     expect(mockUpdateRunningReview).toHaveBeenCalledWith(RUN, {
       status: 'cancelled',
       reason: 'pr_closed',
@@ -55,6 +57,7 @@ describe('createReviewRecord', () => {
 
     await expect(createReviewRecord(RUN, { logger }).fail()).resolves.toBeUndefined()
 
+    expect(logger.error).toHaveBeenCalledTimes(1)
     expect(logger.error).toHaveBeenCalledWith('[review] Failed to save how review 40 ended:', expect.any(Error))
   })
 })

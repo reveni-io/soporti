@@ -99,6 +99,8 @@ vi.mock('../db/pr-reviews.js', () => ({ updateRunningReview: mockUpdateRunningRe
 
 const { runReview } = await import('./reviewer.js')
 
+const REVIEW_RUN = { id: 40, attempt: 1 }
+
 const PATCH = [
   '@@ -8,4 +10,5 @@ function checkout() {',
   ' const cart = getCart()',
@@ -1813,8 +1815,6 @@ describe('walkthrough comment', () => {
 })
 
 describe('runReview record', () => {
-  const RUN = { id: 40, attempt: 1 }
-
   beforeEach(() => {
     vi.clearAllMocks()
     mockUpdateRunningReview.mockResolvedValue(undefined)
@@ -1823,11 +1823,11 @@ describe('runReview record', () => {
   it('records the review as done, with the commit it reviewed, once it is posted', async () => {
     setupHappyPath()
 
-    await runReview(trigger(), { logger: silentLogger, review: RUN })
+    await runReview(trigger(), { logger: silentLogger, review: REVIEW_RUN })
 
     expect(mockCreatePullRequestReview).toHaveBeenCalledTimes(1)
     expect(mockUpdateRunningReview).toHaveBeenCalledTimes(1)
-    expect(mockUpdateRunningReview).toHaveBeenCalledWith(RUN, {
+    expect(mockUpdateRunningReview).toHaveBeenCalledWith(REVIEW_RUN, {
       headSha: 'deadbeef',
       status: 'done',
       finishedAt: expect.any(Date),
@@ -1838,10 +1838,10 @@ describe('runReview record', () => {
     setupHappyPath()
     mockRunReviewTeam.mockRejectedValue(new Error('boom'))
 
-    await runReview(trigger(), { logger: silentLogger, review: RUN })
+    await runReview(trigger(), { logger: silentLogger, review: REVIEW_RUN })
 
     expect(mockUpdateRunningReview).toHaveBeenCalledTimes(1)
-    expect(mockUpdateRunningReview).toHaveBeenCalledWith(RUN, {
+    expect(mockUpdateRunningReview).toHaveBeenCalledWith(REVIEW_RUN, {
       status: 'failed',
       reason: 'other',
       finishedAt: expect.any(Date),
@@ -1851,10 +1851,10 @@ describe('runReview record', () => {
   it('records the review as cancelled when the PR is no longer open at its turn', async () => {
     setupHappyPath({ pr: prData({ state: 'closed' }) })
 
-    await runReview(trigger(), { logger: silentLogger, review: RUN })
+    await runReview(trigger(), { logger: silentLogger, review: REVIEW_RUN })
 
     expect(mockUpdateRunningReview).toHaveBeenCalledTimes(1)
-    expect(mockUpdateRunningReview).toHaveBeenCalledWith(RUN, {
+    expect(mockUpdateRunningReview).toHaveBeenCalledWith(REVIEW_RUN, {
       status: 'cancelled',
       reason: 'pr_closed',
       finishedAt: expect.any(Date),
@@ -1869,7 +1869,7 @@ describe('runReview record', () => {
       throw new DOMException('This operation was aborted', 'AbortError')
     })
 
-    await runReview(trigger(), { logger: silentLogger, signal: controller.signal, review: RUN })
+    await runReview(trigger(), { logger: silentLogger, signal: controller.signal, review: REVIEW_RUN })
 
     expect(mockUpdateRunningReview).not.toHaveBeenCalled()
   })
@@ -1888,7 +1888,7 @@ describe('runReview record', () => {
     mockUpdateRunningReview.mockRejectedValue(new Error('db down'))
     const logger = { log: vi.fn(), warn: vi.fn(), error: vi.fn() }
 
-    await expect(runReview(trigger(), { logger, review: RUN })).resolves.toBeUndefined()
+    await expect(runReview(trigger(), { logger, review: REVIEW_RUN })).resolves.toBeUndefined()
 
     expect(mockCreatePullRequestReview).toHaveBeenCalledTimes(1)
     expect(logger.error).toHaveBeenCalledTimes(1)
