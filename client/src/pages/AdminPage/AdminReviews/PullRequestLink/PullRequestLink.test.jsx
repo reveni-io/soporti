@@ -17,6 +17,7 @@ describe('PullRequestLink', () => {
     )
 
     const link = screen.getByRole('link', { name: 'Refund the shipping cost' })
+
     expect(link).toHaveAttribute('href', generatePath(ROUTES.ADMIN_REVIEW, { reviewId: '40' }))
     expect(link).not.toHaveAttribute('target')
     expect(link).toHaveClass('title')
@@ -32,6 +33,7 @@ describe('PullRequestLink', () => {
     )
 
     const link = screen.getByRole('link', { name: 'Refund the shipping cost' })
+
     expect(link).toHaveAttribute('href', 'https://github.com/acme/shop/pull/1284')
     expect(link).toHaveAttribute('target', '_blank')
     expect(link).toHaveAttribute('rel', 'noreferrer')

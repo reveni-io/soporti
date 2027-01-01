@@ -140,6 +140,7 @@ describe('ReviewPage', () => {
         startsAt: SERVER_NOW,
       },
     ]
+
     global.fetch = routeFetch(() => respond({ now: SERVER_NOW, review: REVIEW }), { ...ACTIVITY, waiting })
 
     render(
@@ -167,6 +168,7 @@ describe('ReviewPage', () => {
       },
     ]
     const done = { ...REVIEW, status: 'done', finishedAt: SERVER_NOW }
+
     global.fetch = routeFetch(() => respond({ now: SERVER_NOW, review: done }), { ...ACTIVITY, waiting })
 
     render(
