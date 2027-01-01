@@ -352,6 +352,7 @@ describe('runFlowPollOnce', () => {
     expect(startFlowRun).toHaveBeenCalledTimes(2)
     expect(startFlowRun).toHaveBeenNthCalledWith(1, stillOn, { userId: 7, trigger: { id: '48213' } })
     expect(startFlowRun).toHaveBeenNthCalledWith(2, stillOn, { userId: 7, trigger: { id: '48217' } })
+    expect(setFlowCheckedAt).toHaveBeenCalledTimes(1)
     expect(setFlowCheckedAt).toHaveBeenCalledWith(4, expect.any(Date), stillOn.triggerCheckedAt)
 
     consoleError.mockRestore()

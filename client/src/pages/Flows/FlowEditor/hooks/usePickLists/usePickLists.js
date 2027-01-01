@@ -22,6 +22,14 @@ export function usePickLists(token, onLogout) {
   const [lists, setLists] = useState({})
   const shownRef = useRef(new Set())
   const requestedRef = useRef(new Map())
+  const activeRef = useRef(true)
+
+  useEffect(() => {
+    activeRef.current = true
+    return () => {
+      activeRef.current = false
+    }
+  }, [])
 
   const load = useCallback(
     async kind => {
@@ -30,6 +38,7 @@ export function usePickLists(token, onLogout) {
       requestedRef.current.set(kind, LOADING)
       try {
         const config = await LOADERS[kind](token)
+        if (!activeRef.current) return
 
         requestedRef.current.set(kind, LOADED)
         setLists(prev => ({ ...prev, [kind]: { config, error: null } }))
@@ -38,6 +47,7 @@ export function usePickLists(token, onLogout) {
           onLogout?.()
           return
         }
+        if (!activeRef.current) return
 
         requestedRef.current.delete(kind)
         setLists(prev => (prev[kind]?.config ? prev : { ...prev, [kind]: { config: null, error: err.message } }))

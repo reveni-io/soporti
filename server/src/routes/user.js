@@ -30,6 +30,7 @@ const ZENDESK_NOT_CONNECTED_ERROR = 'Zendesk is not connected.'
 const SHORTCUT_NOT_SET_UP_ERROR = 'Shortcut is not set up. An admin can add its token in /admin.'
 const GOOGLE_NO_REFRESH_TOKEN_ERROR = 'Google did not grant offline access. Connect Google again.'
 const GOOGLE_NO_WORKSPACE_SCOPE_ERROR = 'Google did not grant access to Gmail or Calendar. Allow at least one of them.'
+
 const FLOW_LISTS_REFUSED = 'API keys cannot read what flows pick from.'
 
 const refuseFlowListsToApiKeys = refuseApiKeys(FLOW_LISTS_REFUSED)

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import FlowsSection from './FlowsSection.jsx'
+import { SECTION_IDS } from '../constants.js'
 
 describe('FlowsSection', () => {
   it('presents flows drawn with blocks, with a person saying yes and every run in view', () => {
@@ -8,7 +9,7 @@ describe('FlowsSection', () => {
 
     const heading = screen.getByRole('heading', { level: 2, name: 'Draw the steps, and it follows them every time.' })
 
-    expect(heading.closest('section')).toHaveAttribute('id', 'flows')
+    expect(heading.closest('section')).toHaveAttribute('id', SECTION_IDS.FLOWS)
     expect(screen.getByText('Blocks you draw')).toBeInTheDocument()
     expect(screen.getByText('A person says yes')).toBeInTheDocument()
     expect(screen.getByText('Every run, step by step')).toBeInTheDocument()

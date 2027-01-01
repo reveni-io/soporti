@@ -10,6 +10,7 @@ import {
   FLOW_RUNS_POLL_MS,
   FLOW_RUN_DONE,
   FLOW_RUN_FAILED,
+  FLOW_RUN_LABELS,
   FLOW_RUN_RUNNING,
   FLOW_RUN_WAITING,
   FLOW_SLACK_MESSAGE_BLOCK,
@@ -462,8 +463,8 @@ describe('FlowRuns', () => {
     const diagram = await screen.findByRole('region', { name: DIAGRAM_REGION })
     const detail = screen.getByRole('complementary', { name: BLOCK_DETAILS })
 
-    expect(within(diagram).getAllByText('Done')).toHaveLength(2)
-    expect(within(diagram).getByText('Waiting')).toBeInTheDocument()
+    expect(within(diagram).getAllByText(FLOW_RUN_LABELS[FLOW_RUN_DONE])).toHaveLength(2)
+    expect(within(diagram).getByText(FLOW_RUN_LABELS[FLOW_RUN_WAITING])).toBeInTheDocument()
 
     await userEvent.click(within(diagram).getByRole('button', { name: 'Open b' }))
 

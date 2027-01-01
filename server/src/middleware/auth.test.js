@@ -11,7 +11,7 @@ vi.mock('../db/api-keys.js', () => ({ findActiveApiKeyByHash, touchApiKeyLastUse
 const RESOURCE = 'https://soporti.test/api/mcp'
 const RESOURCE_METADATA_URL = 'https://soporti.test/.well-known/oauth-protected-resource/api/mcp'
 
-const REFUSAL = 'API keys cannot manage or run flows.'
+const REFUSAL = 'API keys cannot do this.'
 
 vi.mock('../oauth/metadata.js', () => ({
   mcpResourceUri: () => RESOURCE,

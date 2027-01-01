@@ -233,6 +233,8 @@ describe('flow runs', () => {
 
     expect(finishFlowRun).toHaveBeenCalledTimes(1)
     expect(finishFlowRun).toHaveBeenCalledWith(11, { status: FLOW_RUN_FAILED, error: FLOW_RUN_BROKE })
+    expect(consoleError).toHaveBeenCalledTimes(2)
+    expect(consoleError).toHaveBeenCalledWith('[flows] Failed to run flow 3:', new Error('Connection lost'))
     expect(consoleError).toHaveBeenCalledWith('[flows] Failed to read the steps of run 11:', new Error('DB down'))
 
     consoleError.mockRestore()

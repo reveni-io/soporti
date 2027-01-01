@@ -2,6 +2,7 @@ import { redactSecrets } from '../review/output-guard.js'
 import { getSlackBotToken } from './settings.js'
 
 const NO_PREVIEWS = { unfurl_links: false, unfurl_media: false }
+
 const API_URL = 'https://slack.com/api'
 const REQUEST_TIMEOUT_MS = 15_000
 const MAX_MESSAGE_CHARS = 12_000

@@ -7,6 +7,7 @@ import {
   FLOW_YES_PORT,
   MS_PER_SECOND,
 } from '../constants.js'
+import { legalReplyYesFixture } from '../__fixtures__/flow-asks.js'
 
 vi.mock('../config.js', () => ({ default: { publicUrl: 'https://soporti.example.com' } }))
 vi.mock('../db/flow-asks.js', async importOriginal => {
@@ -26,16 +27,20 @@ const { buildAskMessage, registerFlowAskActions } = await import('./slack-asks.j
 
 const ANSWER_LINK_END_RE = /\|Answer in Soporti>$/
 const NOT_ALL_SHOWN_END_RE = /\|Not all of it shows in Slack: read it whole and answer in Soporti>$/
+
 const ALREADY_ANSWERED_TEXT = 'This already has an answer.'
 const NOT_WHOLE_TEXT = 'Slack cannot show all of this. Read it whole and answer it in Soporti.'
+
 const SLACK_SECTION_MAX_LENGTH = 3000
 const TOO_LONG_TO_SHOW_WHOLE_LENGTH = 2900
 const FITS_WITH_ANY_NAME_LENGTH = 2400
 const FITS_ONLY_WITH_SHORT_NAME_LENGTH = 2600
 const UNDER_LIMIT_BEFORE_ESCAPING_LENGTH = 2440
 const ESCAPED_SIGNS_COUNT = 20
-const ANSWERED_BEFORE_DEADLINE_MS = 60_000
 const SHORT_LINES_PAST_LIMIT = 1333
+
+const ANSWERED_BEFORE_DEADLINE_MS = 60_000
+
 const KEY_PREFIX = 'sk-'
 const KEY_LIKE_SECRET = `${KEY_PREFIX}${'a'.repeat(24)}`
 
@@ -276,7 +281,7 @@ describe('registerFlowAskActions', () => {
     expect(respond).toHaveBeenCalledTimes(1)
     expect(respond).toHaveBeenCalledWith({
       replace_original: true,
-      text: '*Legal reply*: You said yes. The flow goes on through Yes.',
+      text: legalReplyYesFixture,
     })
   })
 

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { FLOW_APPROVAL_BLOCK, FLOW_YES_PORT } from '../constants.js'
+import { legalReplyYesFixture } from '../__fixtures__/flow-asks.js'
 
 let registeredEventHandlers = {}
 let registeredCommandHandlers = {}
@@ -227,7 +228,7 @@ describe('Slack bot', () => {
       expect(respond).toHaveBeenCalledTimes(1)
       expect(respond).toHaveBeenCalledWith({
         replace_original: true,
-        text: '*Legal reply*: You said yes. The flow goes on through Yes.',
+        text: legalReplyYesFixture,
       })
     })
 

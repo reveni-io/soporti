@@ -6,7 +6,9 @@ import WaitingAsks from './WaitingAsks.jsx'
 import { FLOW_ASK_APPROVAL, FLOW_ASK_QUESTION } from '../../../../constants.js'
 
 const CREATED_AT = '2026-12-18T17:20:00.000Z'
+
 const LOAD_ERROR = 'Failed to load what waits for you'
+
 const HEADING = 'Waiting for you'
 
 describe('WaitingAsks', () => {

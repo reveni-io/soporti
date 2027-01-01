@@ -70,6 +70,7 @@ const CHECKED_AT_UNCHANGED_SQL = '("flows"."id" = $1 and "flows"."trigger_checke
 const OWNER_SQL = '"flows"."user_id" = $1'
 const FLOW_ID_SQL = '"flows"."id" = $1'
 const WATCHED_SINCE_ON_SQL = 'case when "flows"."enabled" = $1 then "flows"."watched_since" else $2 end'
+
 const FLOW_NAME = 'Urgent tickets to Slack'
 
 beforeEach(() => {

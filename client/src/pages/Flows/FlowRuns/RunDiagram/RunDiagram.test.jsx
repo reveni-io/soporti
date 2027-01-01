@@ -5,6 +5,7 @@ import RunDiagram from './RunDiagram.jsx'
 import {
   FLOW_OUT_PORT,
   FLOW_RUN_DONE,
+  FLOW_RUN_LABELS,
   FLOW_RUN_STOPPED,
   FLOW_SLACK_MESSAGE_BLOCK,
   FLOW_ZENDESK_NOTE_BLOCK,
@@ -99,8 +100,8 @@ describe('RunDiagram', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Open s' }))
 
     expect(screen.getByRole('region', { name: 'Flow' })).toHaveTextContent('Leave a note')
-    expect(screen.getByText('Done')).toBeInTheDocument()
-    expect(screen.getByText('Stopped')).toBeInTheDocument()
+    expect(screen.getByText(FLOW_RUN_LABELS[FLOW_RUN_DONE])).toBeInTheDocument()
+    expect(screen.getByText(FLOW_RUN_LABELS[FLOW_RUN_STOPPED])).toBeInTheDocument()
     expect(screen.getByText('Line a out s: taken')).toBeInTheDocument()
     expect(screen.getByText('Line s out n: not taken')).toBeInTheDocument()
     expect(onPickBlock).toHaveBeenCalledTimes(1)

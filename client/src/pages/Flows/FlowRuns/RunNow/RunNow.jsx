@@ -1,7 +1,6 @@
 import { useRunNow } from '../hooks/useRunNow/useRunNow.js'
+import { FLOW_TICKET_MAX_LENGTH } from '../../../../constants.js'
 import './RunNow.css'
-
-const TICKET_MAX_LENGTH = 200
 
 export default function RunNow({ flow, token, onLogout, onStarted }) {
   const { needsTicket, ticket, setTicket, isStarting, canStart, error, handleStart } = useRunNow({
@@ -29,7 +28,7 @@ export default function RunNow({ flow, token, onLogout, onStarted }) {
           className="input run-now__ticket"
           aria-label="Zendesk ticket"
           placeholder="Ticket number or link"
-          maxLength={TICKET_MAX_LENGTH}
+          maxLength={FLOW_TICKET_MAX_LENGTH}
           value={ticket}
           onChange={handleTicketChange}
         />
