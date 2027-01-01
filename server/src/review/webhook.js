@@ -4,6 +4,7 @@ import { verifySignature } from './signature.js'
 import { detectPullRequestChange, detectTrigger } from './trigger.js'
 import { recordPullRequestChange } from './pr-changes.js'
 import { detectMention } from './mention-trigger.js'
+import { detectFindingReply, recordFindingReply } from './finding-replies.js'
 import { createIssueCommentReaction, createReviewCommentReaction } from '../github/client.js'
 import { REVIEW_KIND_MENTION_COMMAND } from '../constants.js'
 
@@ -66,8 +67,10 @@ export function createGithubWebhookRouter({
     const eventName = req.get('x-github-event')
     const reviewerLogin = getReviewerLogin()
     const change = detectPullRequestChange({ eventName, payload })
+    const reply = detectFindingReply({ eventName, payload, reviewerLogin })
 
     if (change) await recordPullRequestChange(change, { logger })
+    if (reply) await recordFindingReply(reply, { logger })
 
     const job =
       detectTrigger({ eventName, payload, reviewerLogin, label, reviewOnPush, pushDebounceMs }) ??
