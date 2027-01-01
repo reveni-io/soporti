@@ -1,7 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 const mockSaveFindingReply = vi.fn()
+const mockReadUnreadReplies = vi.fn()
 vi.mock('../db/pr-review-finding-replies.js', () => ({ saveFindingReply: mockSaveFindingReply }))
+vi.mock('./reply-reading.js', () => ({ readUnreadReplies: mockReadUnreadReplies }))
 
 const { detectFindingReply, recordFindingReply } = await import('./finding-replies.js')
 
@@ -98,14 +100,27 @@ describe('recordFindingReply', () => {
 
   beforeEach(() => vi.clearAllMocks())
 
-  it('saves the reply under the comment it answers', async () => {
-    mockSaveFindingReply.mockResolvedValue(undefined)
+  it('saves the reply under the comment it answers, then reads it in the background without making the delivery wait', async () => {
+    mockSaveFindingReply.mockResolvedValue(true)
+    mockReadUnreadReplies.mockReturnValue(new Promise(() => {}))
 
     await recordFindingReply(detected, { logger })
 
     expect(mockSaveFindingReply).toHaveBeenCalledTimes(1)
     expect(mockSaveFindingReply).toHaveBeenCalledWith('4224005529', detected.reply)
+    expect(mockReadUnreadReplies).toHaveBeenCalledTimes(1)
+    expect(mockReadUnreadReplies).toHaveBeenCalledWith({ logger })
     expect(logger.error).not.toHaveBeenCalled()
+  })
+
+  it('reads nothing for a deleted reply or a reply to a comment that is not a finding', async () => {
+    mockSaveFindingReply.mockResolvedValueOnce(true).mockResolvedValueOnce(false)
+
+    await recordFindingReply({ ...detected, reply: { ...detected.reply, deletedAt: NOW } }, { logger })
+    await recordFindingReply(detected, { logger })
+
+    expect(mockSaveFindingReply).toHaveBeenCalledTimes(2)
+    expect(mockReadUnreadReplies).not.toHaveBeenCalled()
   })
 
   it('logs a failed save instead of throwing, so the delivery still goes on', async () => {
@@ -113,6 +128,8 @@ describe('recordFindingReply', () => {
     mockSaveFindingReply.mockRejectedValue(failure)
 
     await expect(recordFindingReply(detected, { logger })).resolves.toBeUndefined()
+
+    expect(mockReadUnreadReplies).not.toHaveBeenCalled()
 
     expect(logger.error).toHaveBeenCalledWith(
       '[review] Failed to save the reply %s to the comment %s:',

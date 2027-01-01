@@ -1,5 +1,6 @@
 import { listWatchedPullRequests } from '../db/pr-review-threads.js'
 import { readFindingThreads } from './thread-reading.js'
+import { readUnreadReplies } from './reply-reading.js'
 
 const WATCH_INTERVAL_MS = 10 * 60 * 1000
 
@@ -37,9 +38,10 @@ export async function watchFindingThreads({ loadReviewerLogin, logger = console 
     await readWatchedPullRequests({ loadReviewerLogin, logger })
   } catch (err) {
     logger.error('[review] Failed to watch the finding threads:', err)
-  } finally {
-    isWatching = false
   }
+
+  await readUnreadReplies({ logger })
+  isWatching = false
 }
 
 export function startThreadWatch(options) {

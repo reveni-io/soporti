@@ -1,6 +1,7 @@
 import { saveFindingReply } from '../db/pr-review-finding-replies.js'
 import { isSameLogin } from '../github/sanitize.js'
 import { redactSecrets } from './output-guard.js'
+import { readUnreadReplies } from './reply-reading.js'
 import { GITHUB_REVIEW_COMMENT_EVENT } from '../constants.js'
 
 const DELETED_ACTION = 'deleted'
@@ -40,7 +41,9 @@ export function detectFindingReply({ eventName, payload, reviewerLogin }) {
 
 export async function recordFindingReply({ inReplyToId, reply }, { logger = console } = {}) {
   try {
-    await saveFindingReply(inReplyToId, reply)
+    const isSaved = await saveFindingReply(inReplyToId, reply)
+
+    if (isSaved && !reply.deletedAt) readUnreadReplies({ logger })
   } catch (err) {
     logger.error('[review] Failed to save the reply %s to the comment %s:', reply.githubCommentId, inReplyToId, err)
   }

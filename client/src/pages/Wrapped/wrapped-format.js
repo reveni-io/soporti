@@ -19,6 +19,7 @@ const CHANNEL_LABELS = {
   pr_review: 'Pull request reviews',
   pr_mention: 'PR mentions',
   pr_review_verify: 'Review verification',
+  pr_review_reply: 'Review replies',
   auto_diagnose: 'Auto-diagnose',
   mcp: 'MCP',
   video_storyboard: 'Video storyboards',

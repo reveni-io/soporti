@@ -1017,6 +1017,8 @@ export const prReviewFindingReplies = pgTable(
     githubCreatedAt: timestamp('github_created_at', { withTimezone: true }).notNull(),
     githubUpdatedAt: timestamp('github_updated_at', { withTimezone: true }).notNull(),
     deletedAt: timestamp('deleted_at', { withTimezone: true }),
+    decision: text('decision'),
+    readStartedAt: timestamp('read_started_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
