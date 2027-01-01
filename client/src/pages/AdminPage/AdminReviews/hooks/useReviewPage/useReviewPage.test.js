@@ -6,6 +6,7 @@ import { useReviewPage } from './useReviewPage.js'
 const SERVER_NOW = '2027-01-01T12:00:00.000Z'
 const POLL_INTERVAL_MS = 5000
 const ACTIVITY_PATH = '/api/admin/reviews/activity'
+const REVIEW_PATH = '/api/admin/reviews/40'
 const ACTIVITY = { now: SERVER_NOW, ...idleReviewActivityFixture }
 const REVIEW = { id: 40, status: 'running', repoFullName: 'acme/shop', prNumber: 1284 }
 
@@ -52,12 +53,12 @@ describe('useReviewPage', () => {
     expect(result.current.data.activity).toEqual(ACTIVITY)
     expect(result.current.isLive).toBe(true)
     expect(reviewUrls()).toHaveLength(1)
-    expect(reviewUrls()[0]).toContain('/api/admin/reviews/40')
+    expect(reviewUrls()[0]).toContain(REVIEW_PATH)
 
     await advance(POLL_INTERVAL_MS)
 
     expect(reviewUrls()).toHaveLength(2)
-    expect(reviewUrls()[1]).toContain('/api/admin/reviews/40')
+    expect(reviewUrls()[1]).toContain(REVIEW_PATH)
   })
 
   it('stops polling once the review has ended', async () => {
@@ -70,7 +71,7 @@ describe('useReviewPage', () => {
 
     expect(result.current.isLive).toBe(false)
     expect(reviewUrls()).toHaveLength(1)
-    expect(reviewUrls()[0]).toContain('/api/admin/reviews/40')
+    expect(reviewUrls()[0]).toContain(REVIEW_PATH)
   })
 
   it('gives no review for an id that does not exist or is not valid, without an error', async () => {
@@ -111,5 +112,6 @@ describe('useReviewPage', () => {
     expect(result.current.error).toBeNull()
     expect(result.current.data.review).toEqual(REVIEW)
     expect(reviewUrls()).toHaveLength(2)
+    expect(reviewUrls()[1]).toContain(REVIEW_PATH)
   })
 })
