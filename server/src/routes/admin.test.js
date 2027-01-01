@@ -354,6 +354,17 @@ vi.mock('./admin-hubspot.js', async () => {
   hubspotRouter.post('/test', hubspotRouteReached)
   return { default: hubspotRouter }
 })
+
+const reviewsRouteReached = vi.fn((_req, res) => res.json({ reached: true }))
+vi.mock('./admin-reviews.js', async () => {
+  const { Router } = await import('express')
+  const reviewsRouter = Router()
+  reviewsRouter.get('/activity', reviewsRouteReached)
+  reviewsRouter.get('/', reviewsRouteReached)
+  reviewsRouter.get('/:id', reviewsRouteReached)
+  return { default: reviewsRouter }
+})
+
 const setupStatusRouteReached = vi.fn((_req, res) => res.json({ reached: true }))
 vi.mock('./admin-setup-status.js', async () => {
   const { Router } = await import('express')
@@ -512,6 +523,7 @@ beforeEach(() => {
   for (const check of INTEGRATION_CHECK_MOCKS) check.mockReset().mockResolvedValue(false)
   currentDbRole = 'admin'
   sendcloudRouteReached.mockClear()
+  reviewsRouteReached.mockClear()
   hubspotRouteReached.mockClear()
   webSearchRouteReached.mockClear()
   awsRouteReached.mockClear()
@@ -650,6 +662,28 @@ describe('/api/admin/config/sendcloud', () => {
     expect(res.status).toBe(200)
     expect(res.body).toEqual({ reached: true })
     expect(sendcloudRouteReached).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('/api/admin/reviews', () => {
+  const REVIEWS_PATHS = ['/api/admin/reviews', '/api/admin/reviews/activity', '/api/admin/reviews/40']
+
+  it.each(REVIEWS_PATHS)('rejects a non-admin GET %s with 403 before the reviews routes', async path => {
+    currentDbRole = 'user'
+
+    const res = await request(app).get(path)
+
+    expect(res.status).toBe(403)
+    expect(res.body).toEqual({ error: 'Admin access required.' })
+    expect(reviewsRouteReached).not.toHaveBeenCalled()
+  })
+
+  it.each(REVIEWS_PATHS)('lets an admin GET %s reach the reviews routes', async path => {
+    const res = await request(app).get(path)
+
+    expect(res.status).toBe(200)
+    expect(res.body).toEqual({ reached: true })
+    expect(reviewsRouteReached).toHaveBeenCalledTimes(1)
   })
 })
 
