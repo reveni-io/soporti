@@ -130,7 +130,7 @@ describe('POST /api/webhooks/github', () => {
     expect(mockRecordPullRequestChange).toHaveBeenCalledTimes(1)
     expect(mockRecordPullRequestChange).toHaveBeenCalledWith(
       { action: 'closed', repoFullName: 'acme-io/app', pr: payload.pull_request },
-      { logger }
+      { logger, reviewerLogin: 'soporti-bot' }
     )
   })
 
@@ -514,7 +514,7 @@ describe('POST /api/webhooks/github', () => {
       expect(mockRecordPullRequestChange).toHaveBeenCalledTimes(1)
       expect(mockRecordPullRequestChange).toHaveBeenCalledWith(
         expect.objectContaining({ action: 'synchronize', repoFullName: 'acme-io/app' }),
-        { logger }
+        { logger, reviewerLogin: 'soporti-bot' }
       )
     })
 

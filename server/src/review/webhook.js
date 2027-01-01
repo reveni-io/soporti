@@ -69,7 +69,7 @@ export function createGithubWebhookRouter({
     const change = detectPullRequestChange({ eventName, payload })
     const reply = detectFindingReply({ eventName, payload, reviewerLogin })
 
-    if (change) await recordPullRequestChange(change, { logger })
+    if (change) await recordPullRequestChange(change, { logger, reviewerLogin })
     if (reply) await recordFindingReply(reply, { logger })
 
     const job =

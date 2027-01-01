@@ -6,7 +6,9 @@ const mockCompleteRunningReview = vi.fn()
 const mockUpdateStoredPullRequest = vi.fn()
 const mockCountCommitsSince = vi.fn()
 const mockSaveReviewFindings = vi.fn()
+const mockSaveFindingThreads = vi.fn()
 vi.mock('../db/pr-review-findings.js', () => ({ saveReviewFindings: mockSaveReviewFindings }))
+vi.mock('./thread-reading.js', () => ({ saveFindingThreads: mockSaveFindingThreads }))
 vi.mock('./pr-changes.js', () => ({ countCommitsSince: mockCountCommitsSince }))
 vi.mock('../db/pr-reviews.js', () => ({
   updateRunningReview: mockUpdateRunningReview,
@@ -46,6 +48,7 @@ describe('createReviewRecord', () => {
     mockUpdateStoredPullRequest.mockResolvedValue({ id: 5, state: 'open' })
     mockCountCommitsSince.mockResolvedValue(undefined)
     mockSaveReviewFindings.mockResolvedValue(undefined)
+    mockSaveFindingThreads.mockResolvedValue(undefined)
   })
 
   afterEach(() => {
@@ -238,6 +241,51 @@ describe('createReviewRecord', () => {
     expect(logger.error).toHaveBeenCalledTimes(1)
     expect(logger.error).toHaveBeenCalledWith(
       `[review] Failed to save the pull request of review ${RUN.id}:`,
+      expect.any(Error)
+    )
+  })
+
+  it('saves the threads the review read under the PR it stored', async () => {
+    const reading = { readAt: START, threads: [{ id: 'PRRT_a', comments: [] }] }
+    const record = createReviewRecord(RUN, { repoFullName: 'acme/shop' })
+
+    await record.pullRequest({ number: 12 })
+    await record.threads(reading, { reviewerLogin: 'soporti-bot' })
+
+    expect(mockSaveFindingThreads).toHaveBeenCalledTimes(1)
+    expect(mockSaveFindingThreads).toHaveBeenCalledWith(5, reading, { reviewerLogin: 'soporti-bot' })
+  })
+
+  it('saves no threads without a reading, a stored PR or a stored review', async () => {
+    const reading = { readAt: START, threads: [] }
+    const withoutReading = createReviewRecord(RUN, { repoFullName: 'acme/shop' })
+    const withoutPullRequest = createReviewRecord(RUN, { repoFullName: 'acme/shop' })
+    const withoutReview = createReviewRecord(null, { repoFullName: 'acme/shop' })
+
+    await withoutReading.pullRequest({ number: 12 })
+    await withoutReading.threads(null, { reviewerLogin: 'soporti-bot' })
+    mockUpdateStoredPullRequest.mockResolvedValueOnce(null)
+    await withoutPullRequest.pullRequest({ number: 12 })
+    await withoutPullRequest.threads(reading, { reviewerLogin: 'soporti-bot' })
+    await withoutReview.pullRequest({ number: 12 })
+    await withoutReview.threads(reading, { reviewerLogin: 'soporti-bot' })
+
+    expect(mockSaveFindingThreads).not.toHaveBeenCalled()
+  })
+
+  it('logs threads that cannot be saved and carries on', async () => {
+    mockSaveFindingThreads.mockRejectedValue(new Error('db down'))
+    const logger = { error: vi.fn() }
+    const record = createReviewRecord(RUN, { repoFullName: 'acme/shop', logger })
+
+    await record.pullRequest({ number: 12 })
+
+    await expect(
+      record.threads({ readAt: START, threads: [] }, { reviewerLogin: 'soporti-bot' })
+    ).resolves.toBeUndefined()
+    expect(logger.error).toHaveBeenCalledTimes(1)
+    expect(logger.error).toHaveBeenCalledWith(
+      `[review] Failed to save the threads of review ${RUN.id}:`,
       expect.any(Error)
     )
   })

@@ -77,6 +77,8 @@ export async function runReview(trigger, { logger = console, reviewerLogin = nul
     const { files, classifiedFiles, changedFiles, rootPath, standards, spec, history, ciStatus } = context
     reviewedSha = context.trigger.headSha
 
+    await record.threads(history?.reading, { reviewerLogin })
+
     const scope = {
       trigger: context.trigger,
       files: changedFiles,

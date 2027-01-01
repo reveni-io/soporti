@@ -4,6 +4,7 @@ import { createThrottledWriter } from '../progress/throttled-writer.js'
 import { sumUsage } from '../llm/usage.js'
 import { redactSecrets } from './output-guard.js'
 import { countCommitsSince } from './pr-changes.js'
+import { saveFindingThreads } from './thread-reading.js'
 import {
   REVIEW_FAILURE_GITHUB,
   REVIEW_FAILURE_MODEL,
@@ -49,6 +50,7 @@ function describeUsage(usage) {
 export function createReviewRecord(review, { repoFullName = null, logger = console } = {}) {
   const state = { step: null, stepStartedMs: null, steps: [], passes: [], checksDone: 0, checksTotal: 0 }
   const spent = { model: null, usage: null }
+  const stored = { pullRequestId: null }
 
   function snapshot() {
     const { step, steps, passes, checksDone, checksTotal } = state
@@ -138,7 +140,15 @@ export function createReviewRecord(review, { repoFullName = null, logger = conso
   async function pullRequest(pr) {
     if (!review) return
 
-    await trySaving('the pull request', () => updateStoredPullRequest(repoFullName, pr))
+    const saved = await trySaving('the pull request', () => updateStoredPullRequest(repoFullName, pr))
+
+    stored.pullRequestId = saved?.id ?? null
+  }
+
+  async function threads(reading, { reviewerLogin }) {
+    if (!review || !reading || !stored.pullRequestId) return
+
+    await trySaving('the threads', () => saveFindingThreads(stored.pullRequestId, reading, { reviewerLogin }))
   }
 
   async function findings(describe) {
@@ -180,6 +190,7 @@ export function createReviewRecord(review, { repoFullName = null, logger = conso
   return {
     step,
     pullRequest,
+    threads,
     planPasses,
     startPass,
     planChecks,

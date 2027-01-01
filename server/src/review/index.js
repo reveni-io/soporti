@@ -5,25 +5,31 @@ import { createGithubWebhookRouter } from './webhook.js'
 import { ReviewQueue } from './queue.js'
 import { postReviewFailure, runReview } from './reviewer.js'
 import { postMentionFailure, runMention } from './mention.js'
+import { startThreadWatch, stopThreadWatch } from './thread-watch.js'
 import { REVIEW_KIND_MENTION } from '../constants.js'
 
 export function setupReviewWebhook(app, { logger = console } = {}) {
-  const state = { reviewerLogin: config.review.reviewerLogin, resolving: false }
+  const state = { reviewerLogin: config.review.reviewerLogin, resolving: null }
 
   const resolveReviewerLogin = () => {
-    if (state.reviewerLogin || state.resolving) return
-    state.resolving = true
-    getAuthenticatedLogin()
+    if (state.reviewerLogin) return Promise.resolve(state.reviewerLogin)
+    if (state.resolving) return state.resolving
+
+    state.resolving = getAuthenticatedLogin()
       .then(login => {
         state.reviewerLogin = login
         logger.log(`[review] Reviewer login resolved: ${login}, label: ${config.review.label}`)
+        return login
       })
       .catch(err => {
         logger.error(`[review] Could not resolve the reviewer login (${err.message}); label trigger still active`)
+        return null
       })
       .finally(() => {
-        state.resolving = false
+        state.resolving = null
       })
+
+    return state.resolving
   }
 
   const getReviewerLogin = () => {
@@ -71,5 +77,14 @@ export function setupReviewWebhook(app, { logger = console } = {}) {
 
   logger.log(`[review] GitHub webhook mounted at /api/webhooks/github, label: ${config.review.label}`)
 
-  return queue
+  return {
+    start() {
+      queue.start()
+      startThreadWatch({ loadReviewerLogin: resolveReviewerLogin, logger })
+    },
+    stop() {
+      queue.stop()
+      stopThreadWatch()
+    },
+  }
 }

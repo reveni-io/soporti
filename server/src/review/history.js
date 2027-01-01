@@ -23,6 +23,7 @@ export async function loadReviewHistory(
   }
 
   try {
+    const readAt = new Date()
     const [reviews, { threads }, comments] = await Promise.all([
       listPullRequestReviews(repoFullName, prNumber),
       listReviewThreads(repoFullName, prNumber),
@@ -34,7 +35,7 @@ export async function loadReviewHistory(
       ? await loadChangesSince({ repoFullName, baseSha: history.lastReviewedSha, headSha, files }, logger)
       : null
 
-    return { ...history, changes }
+    return { ...history, changes, reading: { readAt, threads } }
   } catch (err) {
     logger.warn(`[review] Could not load the review history of ${subject} (${err.message}); reviewing it from scratch`)
     return null

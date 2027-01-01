@@ -4,7 +4,7 @@ import { prReviewFindingReplies, prReviewFindings } from './schema.js'
 
 const IS_NEWER_EDIT = sql`excluded.github_updated_at >= ${prReviewFindingReplies.githubUpdatedAt}`
 
-function upsertFindingReplies(handle, rows) {
+export function upsertFindingReplies(handle, rows) {
   return handle
     .insert(prReviewFindingReplies)
     .values(rows)
