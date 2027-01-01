@@ -1,12 +1,12 @@
-import { FLOW_EACH_MESSAGE_MODE } from '../constants.js'
+import { FLOW_EACH_MESSAGE_MODE, GMAIL_LOOK_BACK_MS } from '../constants.js'
 import { getThread, searchMessages } from '../gmail/client.js'
 import { findCandidates } from '../schedules/gmail-input.js'
 import { messageIdOf } from '../schedules/input-keys.js'
+import { windowStart } from './trigger-window.js'
 
 const SEARCH_TOO_BIG =
   'Its Gmail search finds more emails than a flow can read at once, so it could miss new ones. Narrow the search and turn the flow on again.'
 
-const LOOK_BACK_MS = 6 * 60 * 60_000
 const NOT_FROM_ME = '-from:me'
 const THREAD_KEY_PREFIX = 'thread:'
 const EMAIL_GONE = 'The email that matched is no longer in its conversation: it was deleted or moved.'
@@ -43,15 +43,9 @@ function toItem(candidate, mode) {
   return { key, ref: candidate.ref, messageId: messageIdOf(candidate.key) }
 }
 
-function windowStart(since, watchedSince) {
-  const lookedBack = Math.max(since.getTime() - LOOK_BACK_MS, watchedSince.getTime())
-
-  return new Date(Math.min(since.getTime(), lookedBack))
-}
-
 export async function findEmailItems(userId, start, since, { watchedSince = since } = {}) {
   const everyMessage = start.values.mode === FLOW_EACH_MESSAGE_MODE
-  const window = { since: windowStart(since, watchedSince), everyMessage }
+  const window = { since: windowStart(since, { watchedSince, lookBackMs: GMAIL_LOOK_BACK_MS }), everyMessage }
   const { candidates, isTruncated } = await findCandidates(userId, { query: start.values.query }, window)
   const items = candidates.map(candidate => toItem(candidate, start.values.mode))
 

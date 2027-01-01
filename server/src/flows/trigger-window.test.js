@@ -1,0 +1,17 @@
+import { describe, it, expect } from 'vitest'
+import { windowStart } from './trigger-window.js'
+
+const SINCE = new Date('2026-12-21T09:00:00Z')
+const LOOK_BACK_MS = 10 * 60_000
+
+describe('windowStart', () => {
+  it('looks back from the checkpoint, but never before the flow started watching nor after the checkpoint', () => {
+    const watchedLongAgo = { watchedSince: new Date('2026-12-20T09:00:00Z'), lookBackMs: LOOK_BACK_MS }
+    const watchedLately = { watchedSince: new Date('2026-12-21T08:56:00Z'), lookBackMs: LOOK_BACK_MS }
+    const watchedAfter = { watchedSince: new Date('2026-12-21T09:30:00Z'), lookBackMs: LOOK_BACK_MS }
+
+    expect(windowStart(SINCE, watchedLongAgo)).toEqual(new Date('2026-12-21T08:50:00Z'))
+    expect(windowStart(SINCE, watchedLately)).toEqual(new Date('2026-12-21T08:56:00Z'))
+    expect(windowStart(SINCE, watchedAfter)).toEqual(SINCE)
+  })
+})

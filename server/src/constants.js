@@ -121,6 +121,9 @@ export const SCHEDULE_INPUT_NOUNS = {
   [SCHEDULE_INPUT_GMAIL]: { one: 'email thread', many: 'email threads', origin: 'Gmail' },
 }
 
+export const ZENDESK_LOOK_BACK_MS = 10 * 60_000
+export const GMAIL_LOOK_BACK_MS = 6 * 60 * 60_000
+
 export const MAX_BOTS_PER_USER = 10
 export const MAX_ROUTINES_PER_BOT = 10
 export const MAX_MEMORIES_PER_BOT = 50

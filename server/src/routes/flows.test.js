@@ -601,6 +601,10 @@ describe('flows routes', () => {
         [1, '48213', readyGraph.blocks[0]],
       ])
       expect(startFlowRun).toHaveBeenCalledTimes(1)
+      expect(startFlowRun).toHaveBeenCalledWith(
+        { id: 3, name: 'Urgent tickets to Slack', enabled: true, graph: readyGraph },
+        { userId: 1, trigger: { id: '48213' } }
+      )
     })
 
     beforeEach(() => {
@@ -1036,6 +1040,7 @@ describe('flows routes', () => {
       expect(res.body.error).toBe('This run already went on from that block: open the newer run.')
       expect(startFlowRun).not.toHaveBeenCalled()
       expect(trackRun).toHaveBeenCalledTimes(1)
+      expect(trackRun).toHaveBeenCalledWith(3, expect.any(Promise))
       await expect(trackRun.mock.calls[0][1]).resolves.toBeUndefined()
     })
 
@@ -1187,6 +1192,11 @@ describe('flows routes', () => {
       expect(stopLiveFlowTests).toHaveBeenCalledTimes(1)
       expect(stopLiveFlowTests).toHaveBeenCalledWith(3, 1)
       expect(startFlowRun).toHaveBeenCalledTimes(1)
+      expect(startFlowRun).toHaveBeenCalledWith(expect.objectContaining({ id: 3 }), {
+        userId: 1,
+        trigger: { id: '', url: '', subject: '', customer: '', body: 'The box was crushed.' },
+        isTest: true,
+      })
       expect(trackRun).toHaveBeenCalledTimes(1)
       expect(trackRun).toHaveBeenCalledWith(3, expect.any(Promise))
       await expect(trackRun.mock.calls[0][1]).resolves.toBe('ended')
@@ -1212,6 +1222,11 @@ describe('flows routes', () => {
 
       expect((await testing).status).toBe(202)
       expect(startFlowRun).toHaveBeenCalledTimes(1)
+      expect(startFlowRun).toHaveBeenCalledWith(expect.objectContaining({ id: 3 }), {
+        userId: 1,
+        trigger: { id: '', url: '', subject: '', customer: '', body: 'The box was crushed.' },
+        isTest: true,
+      })
     })
 
     it('tests a flow that does not start from a ticket without a sample', async () => {

@@ -190,9 +190,34 @@ describe('findTicketItems', () => {
     )
   })
 
+  it('looks back 10 minutes for messages the view listed late, but never before the flow started watching', async () => {
+    const start = { values: { view: VIEW, mode: 'message' } }
+
+    findCustomerMessages.mockResolvedValue({ candidates: [], notices: [], uncheckedSince: null })
+
+    await findTicketItems(7, start, SINCE, { watchedSince: new Date('2026-12-20T09:00:00Z') })
+    await findTicketItems(7, start, SINCE, { watchedSince: new Date('2026-12-21T08:56:00Z') })
+
+    expect(findCustomerMessages).toHaveBeenCalledTimes(2)
+    expect(findCustomerMessages.mock.calls).toEqual([
+      [7, { views: [VIEW], statuses: ['new', 'open', 'pending', 'hold'] }, { since: new Date('2026-12-21T08:50:00Z') }],
+      [7, { views: [VIEW], statuses: ['new', 'open', 'pending', 'hold'] }, { since: new Date('2026-12-21T08:56:00Z') }],
+    ])
+  })
+
+  it('tries again from its checkpoint, not from the earlier start it read from, when a ticket could not be read', async () => {
+    const start = { values: { view: VIEW, mode: 'message' } }
+    const lookedBackTo = new Date('2026-12-21T08:50:00Z')
+
+    findCustomerMessages.mockResolvedValue({ candidates: [], notices: [], uncheckedSince: lookedBackTo })
+
+    const found = await findTicketItems(7, start, SINCE, { watchedSince: new Date('2026-12-20T09:00:00Z') })
+
+    expect(found.retryFrom).toEqual(SINCE)
+  })
+
   it('runs on each customer message by naming each item after the message', async () => {
-    const uncheckedSince = new Date('2026-12-21T09:02:00Z')
-    findCustomerMessages.mockResolvedValue({ candidates: CANDIDATES, notices: [], uncheckedSince })
+    findCustomerMessages.mockResolvedValue({ candidates: CANDIDATES, notices: [], uncheckedSince: SINCE })
 
     const result = await findTicketItems(7, { values: { view: VIEW, mode: 'message' } }, SINCE)
 
@@ -201,7 +226,7 @@ describe('findTicketItems', () => {
         { key: 'zendesk:48213:901', ref: '48213', messageId: '901' },
         { key: 'zendesk:48213:902', ref: '48213', messageId: '902' },
       ],
-      retryFrom: uncheckedSince,
+      retryFrom: SINCE,
       tooBig: null,
     })
   })
