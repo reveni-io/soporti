@@ -121,6 +121,13 @@ describe('describeTime', () => {
     expect(describeTime({ took: 150_000 })).toBe('Took 3 min')
   })
 
+  it('moves up a unit when rounding reaches the next one', () => {
+    expect(describeTime({ took: 59_400 })).toBe('Took 59 s')
+    expect(describeTime({ took: 59_600 })).toBe('Took 1 min')
+    expect(describeTime({ took: 3_570_000 })).toBe('Took 1 h')
+    expect(describeTime({ waited: 84_960_000 })).toBe('Waited 1 d')
+  })
+
   it('says how long a block that asks waited, instead of how long it took', () => {
     expect(describeTime({ took: 30, waited: 9_000_000 })).toBe('Waited 3 h')
     expect(describeTime({ took: 30, waited: 172_800_000 })).toBe('Waited 2 d')

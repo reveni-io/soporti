@@ -5,6 +5,7 @@ import {
   FLOW_NO_PORT,
   FLOW_QUESTION_BLOCK,
   FLOW_YES_PORT,
+  MS_PER_SECOND,
 } from '../constants.js'
 
 vi.mock('../config.js', () => ({ default: { publicUrl: 'https://soporti.example.com' } }))
@@ -33,7 +34,6 @@ const FITS_WITH_ANY_NAME_LENGTH = 2400
 const FITS_ONLY_WITH_SHORT_NAME_LENGTH = 2600
 const UNDER_LIMIT_BEFORE_ESCAPING_LENGTH = 2440
 const ESCAPED_SIGNS_COUNT = 20
-const A_SECOND_MS = 1000
 const ANSWERED_BEFORE_DEADLINE_MS = 60_000
 const SHORT_LINES_PAST_LIMIT = 1333
 const KEY_PREFIX = 'sk-'
@@ -469,7 +469,7 @@ describe('registerFlowAskActions', () => {
 
   it('says the run ended when the button is pressed after it ended without an answer', async () => {
     const [, handler] = captureHandler()
-    const answeredAt = new Date(Date.now() - A_SECOND_MS)
+    const answeredAt = new Date(Date.now() - MS_PER_SECOND)
 
     getFlowAsk.mockResolvedValue({
       id: 21,
@@ -500,7 +500,7 @@ describe('registerFlowAskActions', () => {
 
   it('says the question already has an answer when it is pressed again after the deadline', async () => {
     const [, handler] = captureHandler()
-    const expiresAt = new Date(Date.now() - A_SECOND_MS)
+    const expiresAt = new Date(Date.now() - MS_PER_SECOND)
     const answeredAt = new Date(expiresAt.getTime() - ANSWERED_BEFORE_DEADLINE_MS)
 
     getFlowAsk.mockResolvedValue({
@@ -541,7 +541,7 @@ describe('registerFlowAskActions', () => {
       isTest: false,
       graph: { blocks: [], lines: [] },
       flowName: 'Legal reply',
-      expiresAt: new Date(Date.now() - A_SECOND_MS),
+      expiresAt: new Date(Date.now() - MS_PER_SECOND),
     })
     answerFlowAsk.mockResolvedValue(null)
 

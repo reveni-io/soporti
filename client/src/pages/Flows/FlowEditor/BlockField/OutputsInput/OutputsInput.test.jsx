@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import OutputsInput from './OutputsInput.jsx'
 
 const IT_KEEPS_RE = /It keeps/
+
 const FIELD_NAME = 'Field name'
 const ADD_FIELD = 'Add field'
 
@@ -80,6 +81,7 @@ describe('OutputsInput', () => {
     expect(first).toHaveAttribute('aria-invalid', 'false')
     expect(screen.queryByText(IT_KEEPS_RE)).not.toBeInTheDocument()
     expect(onChange).toHaveBeenCalledTimes(2)
+    expect(onChange.mock.calls).toEqual([[['a']], [['b']]])
   })
 
   it('takes the typed name once the field that had it is renamed', async () => {
@@ -106,5 +108,6 @@ describe('OutputsInput', () => {
     expect(first).toHaveAttribute('aria-invalid', 'false')
     expect(screen.queryByText(IT_KEEPS_RE)).not.toBeInTheDocument()
     expect(onChange).toHaveBeenCalledTimes(2)
+    expect(onChange.mock.calls).toEqual([[['a', 'c']], [['b', 'c']]])
   })
 })

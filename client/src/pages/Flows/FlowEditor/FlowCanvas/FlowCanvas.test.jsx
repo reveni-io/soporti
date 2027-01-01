@@ -9,6 +9,7 @@ import {
   FLOW_NO_PORT,
   FLOW_OUT_PORT,
   FLOW_RUN_DONE,
+  FLOW_RUN_LABELS,
   FLOW_RUN_WAITING,
   FLOW_ZENDESK_TICKETS_BLOCK,
   FLOW_ZENDESK_TICKETS_TITLE,
@@ -175,8 +176,8 @@ describe('FlowCanvas', () => {
       </FlowCanvas>
     )
 
-    expect(screen.getByText('Done')).toBeInTheDocument()
-    expect(screen.getByText('Waiting')).toBeInTheDocument()
+    expect(screen.getByText(FLOW_RUN_LABELS[FLOW_RUN_DONE])).toBeInTheDocument()
+    expect(screen.getByText(FLOW_RUN_LABELS[FLOW_RUN_WAITING])).toBeInTheDocument()
     expect(screen.getByTestId(`line-${edges[0].id}`)).toHaveAttribute('data-animated', 'true')
     expect(screen.getByTestId(`line-${edges[1].id}`)).toHaveAttribute('data-animated', 'false')
     expect(screen.getByText('The test bar')).toBeInTheDocument()

@@ -84,10 +84,12 @@ const INTEGRATIONS_PATH = '/api/integrations'
 const BOTS_PATH = '/api/bots'
 
 const FLOW_ID_PARAM = ':flowId'
+
 const FLOW_URL_RE = /\/api\/flows\/3$/
 const FLOW_TESTS_URL_RE = /\/api\/flows\/3\/tests$/
 const INTEGRATIONS_URL_RE = /\/api\/integrations$/
 const BOTS_URL_RE = /\/api\/bots$/
+
 const DELETE_LINE_RE = /^Delete line/
 const FLOW_OFF_INCOMPLETE_RE = /The flow is off: this change left it incomplete/
 const LEFT_INCOMPLETE_RE = /this change left it incomplete/

@@ -111,7 +111,7 @@ export function describeStep(step, blocks) {
 function formatSpan(ms) {
   if (ms < MS_PER_SECOND) return UNDER_A_SECOND
 
-  const unit = SPAN_UNITS.find(({ below }) => ms < below)
+  const unit = SPAN_UNITS.find(({ below, size }) => Math.round(ms / size) * size < below)
 
   return `${Math.round(ms / unit.size)} ${unit.label}`
 }

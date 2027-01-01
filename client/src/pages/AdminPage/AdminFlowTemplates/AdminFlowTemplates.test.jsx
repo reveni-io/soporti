@@ -10,11 +10,13 @@ const FLOW_TEMPLATES_PATH = '/api/flows/templates'
 const ADMIN_FLOW_TEMPLATES_PATH = '/api/admin/flow-templates'
 
 const TOKEN = 'tok'
+const AUTH_HEADERS = { Authorization: `Bearer ${TOKEN}` }
+
 const TEMPLATE_NAME = 'Legal replies'
 const TEMPLATE_USE = 'Answers legal emails.'
 const OTHER_FLOW = 'Ops digest'
 const OTHER_USE = 'Sums up the day.'
-const AUTH_HEADERS = { Authorization: `Bearer ${TOKEN}` }
+
 const FLOWS_FAILED = 'Failed to list your flows.'
 const TEMPLATES_FAILED = 'Failed to list the templates.'
 

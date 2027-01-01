@@ -17,6 +17,7 @@ import {
   FLOW_TICKET_MODE,
   FLOW_ZENDESK_TICKETS_BLOCK,
   INVALID_RUN_ID,
+  LLM_CHANNEL_BOTS,
   RUN_NOT_FOUND,
 } from '../constants.js'
 
@@ -516,7 +517,7 @@ describe('flows routes', () => {
         'This flow has an agent or a bot, and Soporti has no LLM to run them. Ask an admin to set one up in /admin.'
       )
       expect(isChannelConfigured).toHaveBeenCalledTimes(1)
-      expect(isChannelConfigured).toHaveBeenCalledWith('bots')
+      expect(isChannelConfigured).toHaveBeenCalledWith(LLM_CHANNEL_BOTS)
       expect(setFlowEnabled).not.toHaveBeenCalled()
     })
 
