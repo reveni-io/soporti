@@ -1,9 +1,8 @@
 import { useState } from 'react'
 import Icon from '../../../../common/Icon/Icon.jsx'
-import { REVIEW_MARK_LIVE } from '../../../../constants.js'
+import { REVIEW_MARK_LIVE, REVIEW_STEPS } from '../../../../constants.js'
 import ReviewMark from '../ReviewMark/ReviewMark.jsx'
 import {
-  REVIEW_STEPS,
   describePhases,
   describePlaces,
   describeProgress,

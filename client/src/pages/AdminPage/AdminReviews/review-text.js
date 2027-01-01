@@ -7,6 +7,9 @@ import {
   REVIEW_MARK_LIVE,
   REVIEW_MARK_QUEUED,
   REVIEW_MARK_REVIEWED,
+  REVIEW_STEP_CHECKING,
+  REVIEW_STEP_FINDING,
+  REVIEW_STEPS,
 } from '../../../constants.js'
 import { capitalize, describeAgo, formatDuration } from './review-time.js'
 
@@ -15,17 +18,6 @@ const REVIEW_STATUS_RUNNING = 'running'
 const REVIEW_STATUS_DONE = 'done'
 const REVIEW_STATUS_FAILED = 'failed'
 const REVIEW_KIND_MENTION = 'mention'
-
-const REVIEW_STEP_FINDING = 'finding'
-const REVIEW_STEP_CHECKING = 'checking'
-
-export const REVIEW_STEPS = [
-  { id: 'code', label: 'Getting the code' },
-  { id: 'reading', label: 'Reading the pull request' },
-  { id: REVIEW_STEP_FINDING, label: 'Looking for problems' },
-  { id: REVIEW_STEP_CHECKING, label: 'Checking the findings' },
-  { id: 'posting', label: 'Posting' },
-]
 
 const GITHUB_URL = 'https://github.com'
 const PR_STATE_OPEN = 'open'

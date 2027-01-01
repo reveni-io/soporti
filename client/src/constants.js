@@ -267,5 +267,15 @@ export const REVIEW_MARK_REVIEWED = 'reviewed'
 export const REVIEW_MARK_FAILED = 'failed'
 export const REVIEW_MARK_CANCELLED = 'cancelled'
 
+export const REVIEW_STEP_FINDING = 'finding'
+export const REVIEW_STEP_CHECKING = 'checking'
+export const REVIEW_STEPS = [
+  { id: 'code', label: 'Getting the code' },
+  { id: 'reading', label: 'Reading the pull request' },
+  { id: REVIEW_STEP_FINDING, label: 'Looking for problems' },
+  { id: REVIEW_STEP_CHECKING, label: 'Checking the findings' },
+  { id: 'posting', label: 'Posting' },
+]
+
 export const WRAPPED_SEEN_KEY = 'soporti_wrapped_seen'
 export const WRAPPED_BANNER_DISMISSED_KEY = 'soporti_wrapped_banner_dismissed'
