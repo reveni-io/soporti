@@ -12,6 +12,8 @@ const mockCreateIssueReaction = vi.fn()
 const mockDeleteIssueReaction = vi.fn()
 const mockUpdateReviewComment = vi.fn()
 const mockResolveReviewThread = vi.fn()
+const mockListCommentsOfReview = vi.fn()
+const mockListReviewThreads = vi.fn()
 const mockRunReviewTeam = vi.fn()
 const mockAcquire = vi.fn()
 const mockRelease = vi.fn()
@@ -28,6 +30,8 @@ vi.mock('../github/client.js', () => ({
   deleteIssueReaction: mockDeleteIssueReaction,
   updateReviewComment: mockUpdateReviewComment,
   resolveReviewThread: mockResolveReviewThread,
+  listCommentsOfReview: mockListCommentsOfReview,
+  listReviewThreads: mockListReviewThreads,
 }))
 
 vi.mock('./team.js', () => ({
@@ -1857,6 +1861,8 @@ describe('runReview record', () => {
     mockCompleteRunningReview.mockResolvedValue(undefined)
     mockUpdateStoredPullRequest.mockResolvedValue({ id: 5, state: 'open' })
     mockSaveReviewFindings.mockResolvedValue(undefined)
+    mockListCommentsOfReview.mockResolvedValue([])
+    mockListReviewThreads.mockResolvedValue([])
   })
 
   function savedFindings() {
@@ -1886,7 +1892,48 @@ describe('runReview record', () => {
     expect(saveOrder).toBeLessThan(mockCompleteRunningReview.mock.invocationCallOrder[0])
   })
 
-  it('saves the comments GitHub rejected as posted in the review text', async () => {
+  it('links each finding with a thread to the comment its review posted and the thread that comment opened', async () => {
+    setupHappyPath({ findings: [finding(), finding({ title: 'Wrong label.', severity: 'minor' })] })
+    mockCreatePullRequestReview.mockResolvedValue({ id: 4100, html_url: REVIEW_URL })
+    mockListCommentsOfReview.mockImplementation(async () => {
+      return postedReview()
+        .comments.map(({ path, body }, index) => ({ id: 4224005529 + index, path, body }))
+        .reverse()
+    })
+    mockListReviewThreads.mockResolvedValue([
+      { id: 'PRRT_label', comments: [{ databaseId: '4224005530' }] },
+      { id: 'PRRT_empty', comments: [{ databaseId: '4224005529' }] },
+    ])
+
+    await runReview(trigger(), { logger: silentLogger, review: REVIEW_RUN })
+
+    expect(mockListCommentsOfReview).toHaveBeenCalledTimes(1)
+    expect(mockListCommentsOfReview).toHaveBeenCalledWith('acme-io/app', 7, 4100)
+    expect(mockSaveReviewFindings).toHaveBeenCalledTimes(1)
+    expect(mockSaveReviewFindings.mock.calls[0][0]).toBe(REVIEW_RUN)
+    expect(
+      savedFindings().map(({ title, githubCommentId, githubThreadId }) => [title, githubCommentId, githubThreadId])
+    ).toEqual([
+      ['sumItems throws on an empty cart.', '4224005529', 'PRRT_empty'],
+      ['Wrong label.', '4224005530', 'PRRT_label'],
+    ])
+  })
+
+  it('still saves the findings with a thread, without ids, when GitHub cannot list what the review posted', async () => {
+    setupHappyPath({ findings: [finding()] })
+    mockListCommentsOfReview.mockRejectedValue(GITHUB_ERROR)
+
+    await runReview(trigger(), { logger: silentLogger, review: REVIEW_RUN })
+
+    expect(mockSaveReviewFindings).toHaveBeenCalledTimes(1)
+    expect(mockSaveReviewFindings.mock.calls[0][0]).toBe(REVIEW_RUN)
+    expect(savedFindings()).toEqual([
+      expect.objectContaining({ placement: 'thread', githubCommentId: null, githubThreadId: null }),
+    ])
+    expect(finalWrite()).toMatchObject({ status: 'done' })
+  })
+
+  it('saves the comments GitHub rejected as posted in the review text, without asking GitHub for their threads', async () => {
     setupHappyPath({ findings: [finding()] })
     mockCreatePullRequestReview
       .mockRejectedValueOnce(Object.assign(new Error('Unprocessable'), { status: 422 }))
@@ -1897,6 +1944,8 @@ describe('runReview record', () => {
     expect(mockSaveReviewFindings).toHaveBeenCalledTimes(1)
     expect(mockSaveReviewFindings.mock.calls[0][0]).toBe(REVIEW_RUN)
     expect(savedFindings().map(({ placement }) => placement)).toEqual(['inline_in_body'])
+    expect(mockListCommentsOfReview).not.toHaveBeenCalled()
+    expect(mockListReviewThreads).not.toHaveBeenCalled()
   })
 
   it('still ends the review as done when its findings cannot be saved', async () => {

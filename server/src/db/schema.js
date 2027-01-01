@@ -987,6 +987,8 @@ export const prReviewFindings = pgTable(
     evidence: text('evidence'),
     placement: text('placement').notNull(),
     dropReason: text('drop_reason'),
+    githubCommentId: text('github_comment_id'),
+    githubThreadId: text('github_thread_id'),
     checks: jsonb('checks').notNull().default([]),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
