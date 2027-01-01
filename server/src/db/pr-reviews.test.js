@@ -204,6 +204,23 @@ describe('updateStoredPullRequest', () => {
     expect(updatesOf(reviewedPullRequests)[0].steps.set).toEqual({ state: 'open', mergedAt: null, updatedAt: NOW })
   })
 
+  it('only writes a payload that is not older than the one stored, so a late delivery never reopens a merged PR', async () => {
+    results = [[]]
+
+    const id = await updateStoredPullRequest('acme/shop', {
+      ...MERGED,
+      state: 'open',
+      merged_at: null,
+      updated_at: '2026-12-31T09:00:00Z',
+    })
+
+    const [update] = updatesOf(reviewedPullRequests)
+
+    expect(id).toBeNull()
+    expect(update.steps.set.githubUpdatedAt).toEqual(new Date('2026-12-31T09:00:00Z'))
+    expect(boundValues(update)).toEqual(['acme/shop', 12, '2026-12-31T09:00:00.000Z'])
+  })
+
   it('creates nothing and returns null for a PR Soporti never reviewed', async () => {
     results = [[]]
 
@@ -239,12 +256,17 @@ describe('saveCommitsSinceReview', () => {
     ['records that there are some after a rebase, without a count', { status: 'diverged', aheadBy: 2 }, null, true],
     ['counts none after a force-push back to an older commit', { status: 'behind', aheadBy: 0 }, 0, false],
   ])('%s', async (_label, comparison, commitsSinceReview, hasCommitsSinceReview) => {
-    await saveCommitsSinceReview(5, comparison)
+    await saveCommitsSinceReview({ pullRequestId: 5, headSha: 'c0ffee1' }, comparison)
 
     const [update] = updatesOf(reviewedPullRequests)
 
     expect(update.steps.set).toEqual({ commitsSinceReview, hasCommitsSinceReview, updatedAt: NOW })
-    expect(boundValues(update)).toEqual([5])
+  })
+
+  it('writes the count only while the PR is still on the head it was measured to', async () => {
+    await saveCommitsSinceReview({ pullRequestId: 5, headSha: 'c0ffee1' }, { status: 'ahead', aheadBy: 1 })
+
+    expect(boundValues(updatesOf(reviewedPullRequests)[0])).toEqual([5, 'c0ffee1'])
   })
 })
 

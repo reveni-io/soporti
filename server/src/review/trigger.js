@@ -1,7 +1,13 @@
-import { REVIEW_KIND_SYNCHRONIZE } from '../constants.js'
+import {
+  PR_ACTION_CLOSED,
+  PR_ACTION_EDITED,
+  PR_ACTION_REOPENED,
+  PR_ACTION_SYNCHRONIZE,
+  REVIEW_KIND_SYNCHRONIZE,
+} from '../constants.js'
 
 const REPO_FULL_NAME = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/
-const TRACKED_CHANGES = new Set(['closed', 'reopened', 'edited', 'synchronize'])
+const TRACKED_CHANGES = new Set([PR_ACTION_CLOSED, PR_ACTION_REOPENED, PR_ACTION_EDITED, PR_ACTION_SYNCHRONIZE])
 
 export function detectPullRequestChange({ eventName, payload }) {
   if (eventName !== 'pull_request' || !TRACKED_CHANGES.has(payload?.action)) return null

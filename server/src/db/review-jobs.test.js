@@ -455,6 +455,8 @@ describe('dropWaitingReviewJobs', () => {
     const [cancelled] = callsOf('update', prReviews)
 
     expect(dropped).toBe(2)
+    expect(callsOf('delete', reviewJobs)).toHaveLength(1)
+    expect(callsOf('update', prReviews)).toHaveLength(1)
     expect(lockedKeys()).toEqual([[72_043, 'acme/app#7']])
     expect(boundValues(deleted)).toEqual(['acme/app#7', 'queued'])
     expect(cancelled.steps.set).toEqual({ status: 'cancelled', reason: 'pr_closed', finishedAt: NOW, updatedAt: NOW })

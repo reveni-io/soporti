@@ -39,12 +39,15 @@ describe('countCommitsSince', () => {
     expect(mockCompareCommits).toHaveBeenCalledTimes(1)
     expect(mockCompareCommits).toHaveBeenCalledWith('acme/shop', 'b71e04d', 'c0ffee1')
     expect(mockSaveCommitsSinceReview).toHaveBeenCalledTimes(1)
-    expect(mockSaveCommitsSinceReview).toHaveBeenCalledWith(5, {
-      status: 'ahead',
-      aheadBy: 1,
-      files: [],
-      mergeBaseSha: 'b71e04d',
-    })
+    expect(mockSaveCommitsSinceReview).toHaveBeenCalledWith(
+      { pullRequestId: 5, headSha: 'c0ffee1' },
+      {
+        status: 'ahead',
+        aheadBy: 1,
+        files: [],
+        mergeBaseSha: 'b71e04d',
+      }
+    )
   })
 })
 
@@ -86,12 +89,15 @@ describe('recordPullRequestChange', () => {
     expect(mockCompareCommits).toHaveBeenCalledTimes(1)
     expect(mockCompareCommits).toHaveBeenCalledWith('acme/shop', 'b71e04d', 'c0ffee1')
     expect(mockSaveCommitsSinceReview).toHaveBeenCalledTimes(1)
-    expect(mockSaveCommitsSinceReview).toHaveBeenCalledWith(5, {
-      status: 'ahead',
-      aheadBy: 2,
-      files: [],
-      mergeBaseSha: 'b71e04d',
-    })
+    expect(mockSaveCommitsSinceReview).toHaveBeenCalledWith(
+      { pullRequestId: 5, headSha: 'c0ffee1' },
+      {
+        status: 'ahead',
+        aheadBy: 2,
+        files: [],
+        mergeBaseSha: 'b71e04d',
+      }
+    )
     expect(mockDropWaitingReviewJobs).not.toHaveBeenCalled()
   })
 

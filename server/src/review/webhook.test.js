@@ -132,9 +132,11 @@ describe('POST /api/webhooks/github', () => {
     )
   })
 
-  it('saves nothing about the PR for a review request', async () => {
-    await post(buildApp(queue), triggerPayload())
+  it('queues a review request without saving anything about the PR', async () => {
+    const res = await post(buildApp(queue), triggerPayload())
 
+    expect(res.status).toBe(202)
+    expect(res.body).toEqual({ queued: true })
     expect(mockRecordPullRequestChange).not.toHaveBeenCalled()
   })
 

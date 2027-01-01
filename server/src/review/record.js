@@ -152,6 +152,7 @@ export function createReviewRecord(review, { repoFullName = null, logger = conso
   async function done(result) {
     const fields = { ...result, summary: redactSecrets(result.summary), status: REVIEW_STATUS_DONE }
     const moved = await finish(fields, completeRunningReview)
+
     if (!moved?.headSha) return
 
     await trySaving('the new commits', () => countCommitsSince(repoFullName, moved))

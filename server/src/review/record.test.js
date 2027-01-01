@@ -178,11 +178,14 @@ describe('createReviewRecord', () => {
     expect(mockCompleteRunningReview).toHaveBeenCalledWith(RUN, lastWrite())
   })
 
-  it('clears nothing more when the PR is still on the reviewed commit', async () => {
+  it('resolves without counting commits when the PR is still on the reviewed commit', async () => {
     mockCompleteRunningReview.mockResolvedValue(null)
+    const logger = { error: vi.fn() }
 
-    await createReviewRecord(RUN, { repoFullName: 'acme/shop' }).done({ headSha: 'b71e04d' })
+    const record = createReviewRecord(RUN, { repoFullName: 'acme/shop', logger })
 
+    await expect(record.done({ headSha: 'b71e04d' })).resolves.toBeUndefined()
+    expect(logger.error).not.toHaveBeenCalled()
     expect(mockCountCommitsSince).not.toHaveBeenCalled()
   })
 

@@ -1,0 +1,1 @@
+ALTER TABLE "reviewed_pull_requests" ADD COLUMN "github_updated_at" timestamp with time zone;

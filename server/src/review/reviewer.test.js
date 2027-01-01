@@ -1865,6 +1865,7 @@ describe('runReview record', () => {
 
     await runReview(trigger(), { logger: silentLogger, review: REVIEW_RUN })
 
+    expect(mockUpdateStoredPullRequest).toHaveBeenCalledTimes(1)
     expect(mockUpdateStoredPullRequest).toHaveBeenCalledWith('acme-io/app', merged)
     expect(statusWrites()).toEqual([expect.objectContaining({ status: 'cancelled', reason: 'pr_closed' })])
   })

@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNotNull, isNull, lte, or, sql } from 'drizzle-orm'
 import { getDb } from './index.js'
 import { prReviews, reviewedPullRequests } from './schema.js'
 import { redactSecrets } from '../review/output-guard.js'
@@ -151,6 +151,7 @@ function describePullRequest(pr) {
     openedAt: toDate(pr.created_at),
     mergedAt: toDate(pr.merged_at),
     closedAt: toDate(pr.closed_at),
+    githubUpdatedAt: toDate(pr.updated_at),
   }
 
   return Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined))
@@ -163,11 +164,25 @@ function describeCommitsSince({ status, aheadBy }) {
   return { commitsSinceReview: aheadBy, hasCommitsSinceReview: aheadBy > 0 }
 }
 
+function isNotNewerThan(updatedAt) {
+  if (!updatedAt) return undefined
+
+  return or(
+    isNull(reviewedPullRequests.githubUpdatedAt),
+    lte(reviewedPullRequests.githubUpdatedAt, new Date(updatedAt))
+  )
+}
+
 export async function updateStoredPullRequest(repoFullName, pr) {
+  const samePullRequest = and(
+    eq(reviewedPullRequests.repoFullName, repoFullName),
+    eq(reviewedPullRequests.prNumber, pr.number)
+  )
+
   const [stored] = await getDb()
     .update(reviewedPullRequests)
     .set({ ...describePullRequest(pr), updatedAt: new Date() })
-    .where(and(eq(reviewedPullRequests.repoFullName, repoFullName), eq(reviewedPullRequests.prNumber, pr.number)))
+    .where(and(samePullRequest, isNotNewerThan(pr.updated_at)))
     .returning({ id: reviewedPullRequests.id })
 
   return stored?.id ?? null
@@ -190,11 +205,11 @@ export async function findLastReviewedSha(pullRequestId) {
   return last?.headSha ?? null
 }
 
-export async function saveCommitsSinceReview(pullRequestId, comparison) {
+export async function saveCommitsSinceReview({ pullRequestId, headSha }, comparison) {
   await getDb()
     .update(reviewedPullRequests)
     .set({ ...describeCommitsSince(comparison), updatedAt: new Date() })
-    .where(eq(reviewedPullRequests.id, pullRequestId))
+    .where(and(eq(reviewedPullRequests.id, pullRequestId), eq(reviewedPullRequests.headSha, headSha)))
 }
 
 export async function cancelClosedPullRequestReviews(tx, ids) {
