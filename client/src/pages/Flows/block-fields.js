@@ -129,7 +129,8 @@ const DATA_ABOUT = {
   },
   [FLOW_SCHEDULE_BLOCK]: {
     [AT_DATA]: 'when this run was due',
-    [SINCE_DATA]: 'when the run before was due, empty the first time',
+    [SINCE_DATA]:
+      'when the scheduled run before started, or when the flow was turned on or its start changed; empty in a test or a run by hand',
   },
   [FLOW_BOT_BLOCK]: { [ANSWER_DATA]: 'the answer of the bot' },
   [FLOW_GUARD_BLOCK]: { [WARNINGS_DATA]: 'what the guard warned about' },

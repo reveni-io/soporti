@@ -564,6 +564,37 @@ describe('FlowWorkbench', () => {
     expect(JSON.parse(callsTo('POST')[0][1].body).sample.subject).toBe('My order arrived damaged')
   })
 
+  it('stops a running test from the bar and shows that it stopped', async () => {
+    const flow = { id: 3, name: 'Urgent tickets', enabled: false, graph: { blocks: [], lines: [] } }
+    const start = { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ticket', x: 0, y: 0, values: {} }
+    const agent = { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft', x: 0, y: 0, values: {} }
+    const graph = { blocks: [start, agent], lines: [{ from: 'a', port: 'out', to: 'b', max: null }] }
+    let run = { id: 11, status: 'running', steps: null, error: null }
+
+    mockApi({
+      [`POST ${FLOW_TESTS_PATH}`]: respond({ run }),
+      [`GET ${FLOW_TEST_PATH}`]: () => respond({ run, ask: null }),
+      [`DELETE ${FLOW_TESTS_PATH}`]: () => {
+        run = { ...run, status: 'stopped', error: 'You stopped the test.' }
+        return respond({ ok: true })
+      },
+    })
+
+    render(
+      <MemoryRouter>
+        <FlowWorkbench flow={{ ...flow, graph }} token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Test flow' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Stop the test' }))
+
+    expect(await screen.findByText('Stopped: You stopped the test.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Test flow' })).toBeEnabled()
+    expect(callsTo('DELETE')).toHaveLength(1)
+    expect(callsTo('DELETE')[0][0]).toMatch(new RegExp(`${FLOW_TESTS_PATH}$`))
+  })
+
   it('undoes the last change to the drawing', async () => {
     const flow = { id: 3, name: 'Urgent tickets', enabled: false, graph: { blocks: [], lines: [] } }
 

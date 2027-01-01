@@ -211,6 +211,7 @@ async function countFailedCheck(flow, err) {
   const failed = (failedChecks.get(flow.id) ?? 0) + 1
 
   failedChecks.set(flow.id, failed)
+
   if (failed === MAX_FAILED_CHECKS) await notifyFlowCannotCheck(flow, cannotCheckReason(err))
 }
 

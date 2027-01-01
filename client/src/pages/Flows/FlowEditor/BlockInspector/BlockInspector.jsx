@@ -83,7 +83,7 @@ export default function BlockInspector({
       {basic.map(renderField)}
       {advanced.length > 0 && (
         <details>
-          <summary className="block-field__label block-inspector__summary">Advanced options</summary>
+          <summary className="block-inspector__label block-inspector__summary">Advanced options</summary>
           <div className="block-inspector__advanced">{advanced.map(renderField)}</div>
         </details>
       )}
@@ -96,7 +96,7 @@ export default function BlockInspector({
       />
       {test?.note && (
         <section className="block-inspector__section" aria-label="Last test">
-          <span className="block-field__label">Last test</span>
+          <span className="block-inspector__label">Last test</span>
           <pre className="flow-values">{test.note}</pre>
         </section>
       )}
@@ -125,10 +125,7 @@ function TestAsk({ test, token, onLogout }) {
         onLogout={onLogout}
         onAnswered={test.onAnswered}
       />
-      <p className="block-field__help">In a real run, whoever answers gets a Slack message and a notification.</p>
-      <button type="button" className="btn btn--secondary btn--sm" onClick={() => test.onStop()}>
-        Stop the test
-      </button>
+      <p className="block-inspector__help">In a real run, whoever answers gets a Slack message and a notification.</p>
     </aside>
   )
 }
@@ -139,14 +136,14 @@ function BlockLines({ block, lines, onRemoveLine, onSetTries, onConnect }) {
   return (
     <>
       <section className="block-inspector__section" aria-label="Goes to">
-        <span className="block-field__label">Goes to</span>
+        <span className="block-inspector__label">Goes to</span>
         {ports.map(port => (
           <PortLines key={port.id} port={port} onRemoveLine={onRemoveLine} onConnect={onConnect} />
         ))}
       </section>
       {back && (
         <section className="block-inspector__section" aria-label="It can go back">
-          <span className="block-field__label">It can go back</span>
+          <span className="block-inspector__label">It can go back</span>
           <ChipGroup
             label="Times it can go back"
             options={TRY_OPTIONS}
@@ -154,7 +151,7 @@ function BlockLines({ block, lines, onRemoveLine, onSetTries, onConnect }) {
             onPick={tries => onSetTries(block.id, tries)}
           />
           <PortLines port={spent} onRemoveLine={onRemoveLine} onConnect={onConnect} />
-          <p className="block-field__help">
+          <p className="block-inspector__help">
             Drag from “After {back.max}” on the block to choose what happens then: a Slack message, a Zendesk note,
             another agent.
           </p>

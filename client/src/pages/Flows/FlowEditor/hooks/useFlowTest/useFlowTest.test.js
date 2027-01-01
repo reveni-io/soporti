@@ -8,6 +8,7 @@ const TEST_RUN_PATH = `${TESTS_PATH}/11`
 const START_TEST_ROUTE = `POST ${TESTS_PATH}`
 const STOP_TEST_ROUTE = `DELETE ${TESTS_PATH}`
 const CHECK_TEST_ROUTE = `GET ${TEST_RUN_PATH}`
+
 const onLogout = vi.fn()
 const flush = vi.fn()
 
@@ -125,7 +126,6 @@ describe('useFlowTest', () => {
       ask: null,
       note: 'Not sent, this is a test.\n\nThanks, Alex.',
       onAnswered: result.current.markAnswered,
-      onStop: result.current.stop,
     })
     expect(result.current.forBlock(agent).note).toBeNull()
   })

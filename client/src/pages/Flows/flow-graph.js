@@ -1,4 +1,7 @@
 import {
+  FLOW_CANVAS_COLUMN_WIDTH,
+  FLOW_CANVAS_FIRST_X,
+  FLOW_CANVAS_FIRST_Y,
   FLOW_NODE_TYPE,
   FLOW_NO_PORT,
   FLOW_PASS_PORT,
@@ -9,9 +12,6 @@ import {
 import { BLOCK_TYPES, isStartBlock } from './block-catalog.js'
 import { dataBefore, initialValues } from './block-fields.js'
 
-const BLOCK_SPACING = 280
-const FIRST_X = 48
-const FIRST_Y = 200
 const ROW_HEIGHT = 120
 const PORT_ROWS = {
   [FLOW_YES_PORT]: -1,
@@ -91,9 +91,14 @@ function nextFree(base, taken) {
 }
 
 function placeNew(blocks, { source, port }) {
-  if (source) return { x: source.x + BLOCK_SPACING, y: source.y + (PORT_ROWS[port] ?? 0) * ROW_HEIGHT }
+  if (source) return { x: source.x + FLOW_CANVAS_COLUMN_WIDTH, y: source.y + (PORT_ROWS[port] ?? 0) * ROW_HEIGHT }
 
-  return { x: Math.max(FIRST_X - BLOCK_SPACING, ...blocks.map(block => block.x)) + BLOCK_SPACING, y: FIRST_Y }
+  return {
+    x:
+      Math.max(FLOW_CANVAS_FIRST_X - FLOW_CANVAS_COLUMN_WIDTH, ...blocks.map(block => block.x)) +
+      FLOW_CANVAS_COLUMN_WIDTH,
+    y: FLOW_CANVAS_FIRST_Y,
+  }
 }
 
 export function createBlock(type, graph, after = null) {

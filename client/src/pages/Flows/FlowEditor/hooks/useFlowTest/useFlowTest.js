@@ -70,7 +70,6 @@ export function useFlowTest({ token, flowId, flush, onLogout }) {
       ask: data?.ask ?? null,
       note: lastStep ? describeTestStep(lastStep, block) : null,
       onAnswered: markAnswered,
-      onStop: stop,
     }
   }
 

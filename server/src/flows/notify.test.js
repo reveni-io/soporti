@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { FLOW_ASKS_PATH, FLOWS_PATH } from '../constants.js'
 
 vi.mock('../config.js', () => ({ default: { publicUrl: 'https://soporti.example.com' } }))
 vi.mock('../db/users.js', () => ({ findUserById: vi.fn() }))
@@ -17,6 +18,10 @@ const { notifyFlowAsk, notifyFlowCannotCheck, notifyFlowEnded, notifyFlowMissed,
 
 const FLOW = { id: 3, name: 'Urgent tickets' }
 const ASK = { id: 21, userId: 9, kind: 'approval', title: 'You say yes', text: 'Send it?' }
+
+const ASK_PATH = `${FLOW_ASKS_PATH}/21`
+const FLOW_PATH = `${FLOWS_PATH}/3`
+const RUNS_PATH = `${FLOW_PATH}/runs`
 
 describe('notifyFlowAsk', () => {
   beforeEach(() => {
@@ -39,7 +44,7 @@ describe('notifyFlowAsk', () => {
     expect(notifyUser).toHaveBeenCalledWith(9, {
       title: 'Urgent tickets',
       body: 'Send it?',
-      url: '/flows/asks/21',
+      url: ASK_PATH,
       tag: 'flow-ask-21',
     })
   })
@@ -53,7 +58,7 @@ describe('notifyFlowAsk', () => {
     expect(notifyUser).toHaveBeenCalledWith(9, {
       title: 'Urgent [redacted]',
       body: 'Send the key [redacted]?',
-      url: '/flows/asks/21',
+      url: ASK_PATH,
       tag: 'flow-ask-21',
     })
   })
@@ -70,7 +75,7 @@ describe('notifyFlowAsk', () => {
     expect(notifyUser).toHaveBeenCalledWith(9, {
       title: 'Urgent tickets',
       body: 'Send it?',
-      url: '/flows/asks/21',
+      url: ASK_PATH,
       tag: 'flow-ask-21',
     })
   })
@@ -88,7 +93,7 @@ describe('notifyFlowAsk', () => {
     expect(notifyUser).toHaveBeenCalledWith(9, {
       title: 'Urgent tickets',
       body: 'Send it?',
-      url: '/flows/asks/21',
+      url: ASK_PATH,
       tag: 'flow-ask-21',
     })
 
@@ -113,13 +118,13 @@ describe('notifyFlowEnded', () => {
     expect(postDirectMessage).toHaveBeenCalledTimes(1)
     expect(postDirectMessage).toHaveBeenCalledWith(
       { slackId: 'U7', email: 'owner@example.com' },
-      `*Urgent tickets* stopped. ${reason}\nhttps://soporti.example.com/flows/3/runs`
+      `*Urgent tickets* stopped. ${reason}\nhttps://soporti.example.com${RUNS_PATH}`
     )
     expect(notifyUser).toHaveBeenCalledTimes(1)
     expect(notifyUser).toHaveBeenCalledWith(7, {
       title: 'Urgent tickets stopped',
       body: reason,
-      url: '/flows/3/runs',
+      url: RUNS_PATH,
       tag: 'flow-run-11',
     })
   })
@@ -132,13 +137,13 @@ describe('notifyFlowEnded', () => {
     expect(postDirectMessage).toHaveBeenCalledTimes(1)
     expect(postDirectMessage).toHaveBeenCalledWith(
       { slackId: 'U7', email: 'owner@example.com' },
-      '*Urgent tickets* failed. "Look it up" failed: [redacted] was refused.\nhttps://soporti.example.com/flows/3/runs'
+      `*Urgent tickets* failed. "Look it up" failed: [redacted] was refused.\nhttps://soporti.example.com${RUNS_PATH}`
     )
     expect(notifyUser).toHaveBeenCalledTimes(1)
     expect(notifyUser).toHaveBeenCalledWith(7, {
       title: 'Urgent tickets failed',
       body: '"Look it up" failed: [redacted] was refused.',
-      url: '/flows/3/runs',
+      url: RUNS_PATH,
       tag: 'flow-run-11',
     })
   })
@@ -151,13 +156,13 @@ describe('notifyFlowEnded', () => {
     expect(postDirectMessage).toHaveBeenCalledTimes(1)
     expect(postDirectMessage).toHaveBeenCalledWith(
       { slackId: 'U7', email: 'owner@example.com' },
-      '*Urgent [redacted]* failed. Zendesk is down.\nhttps://soporti.example.com/flows/3/runs'
+      `*Urgent [redacted]* failed. Zendesk is down.\nhttps://soporti.example.com${RUNS_PATH}`
     )
     expect(notifyUser).toHaveBeenCalledTimes(1)
     expect(notifyUser).toHaveBeenCalledWith(7, {
       title: 'Urgent [redacted] failed',
       body: 'Zendesk is down.',
-      url: '/flows/3/runs',
+      url: RUNS_PATH,
       tag: 'flow-run-11',
     })
   })
@@ -173,7 +178,7 @@ describe('notifyFlowEnded', () => {
     expect(postDirectMessage).toHaveBeenCalledTimes(1)
     expect(postDirectMessage).toHaveBeenCalledWith(
       { slackId: 'U7', email: 'owner@example.com' },
-      '*Urgent (https://evil.example)* failed. "File it" failed: "Open the ticket (https://evil.example)" is not a Shortcut story.\nhttps://soporti.example.com/flows/3/runs'
+      `*Urgent (https://evil.example)* failed. "File it" failed: "Open the ticket (https://evil.example)" is not a Shortcut story.\nhttps://soporti.example.com${RUNS_PATH}`
     )
   })
 
@@ -190,7 +195,7 @@ describe('notifyFlowEnded', () => {
     expect(notifyUser).toHaveBeenCalledWith(7, {
       title: 'Urgent tickets failed',
       body: 'Slack said no.',
-      url: '/flows/3/runs',
+      url: RUNS_PATH,
       tag: 'flow-run-11',
     })
 
@@ -213,13 +218,13 @@ describe('notifyFlowTurnedOff', () => {
     expect(postDirectMessage).toHaveBeenCalledTimes(1)
     expect(postDirectMessage).toHaveBeenCalledWith(
       { slackId: 'U7', email: 'owner@example.com' },
-      `*Urgent tickets* is off. ${reason}\nhttps://soporti.example.com/flows/3`
+      `*Urgent tickets* is off. ${reason}\nhttps://soporti.example.com${FLOW_PATH}`
     )
     expect(notifyUser).toHaveBeenCalledTimes(1)
     expect(notifyUser).toHaveBeenCalledWith(7, {
       title: 'Urgent tickets is off',
       body: reason,
-      url: '/flows/3',
+      url: FLOW_PATH,
       tag: 'flow-off-3',
     })
   })
@@ -240,13 +245,13 @@ describe('notifyFlowMissed', () => {
     expect(postDirectMessage).toHaveBeenCalledTimes(1)
     expect(postDirectMessage).toHaveBeenCalledWith(
       { slackId: 'U7', email: 'owner@example.com' },
-      `*Urgent tickets* may have missed messages. ${reason}\nhttps://soporti.example.com/flows/3`
+      `*Urgent tickets* may have missed messages. ${reason}\nhttps://soporti.example.com${FLOW_PATH}`
     )
     expect(notifyUser).toHaveBeenCalledTimes(1)
     expect(notifyUser).toHaveBeenCalledWith(7, {
       title: 'Urgent tickets may have missed messages',
       body: reason,
-      url: '/flows/3',
+      url: FLOW_PATH,
       tag: 'flow-missed-3',
     })
   })
@@ -267,13 +272,13 @@ describe('notifyFlowCannotCheck', () => {
     expect(postDirectMessage).toHaveBeenCalledTimes(1)
     expect(postDirectMessage).toHaveBeenCalledWith(
       { slackId: 'U7', email: 'owner@example.com' },
-      `*Urgent tickets* cannot check what starts it. ${reason}\nhttps://soporti.example.com/flows/3`
+      `*Urgent tickets* cannot check what starts it. ${reason}\nhttps://soporti.example.com${FLOW_PATH}`
     )
     expect(notifyUser).toHaveBeenCalledTimes(1)
     expect(notifyUser).toHaveBeenCalledWith(7, {
       title: 'Urgent tickets cannot check what starts it',
       body: reason,
-      url: '/flows/3',
+      url: FLOW_PATH,
       tag: 'flow-check-3',
     })
   })

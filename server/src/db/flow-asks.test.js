@@ -166,13 +166,20 @@ describe('getFlowAsk', () => {
 })
 
 describe('answerFlowAsk', () => {
-  it('stores the answer once', async () => {
+  it('stores the answer once, only on an ask of that user that has no answer yet', async () => {
     queue = [[{ ...ASK, answer: { port: 'yes' } }], []]
 
     expect(await answerFlowAsk(21, 9, { port: 'yes' })).toEqual({ ...ASK, answer: { port: 'yes' } })
     expect(calls[0].steps.set).toEqual({ answer: { port: 'yes' }, answeredAt: expect.any(Date) })
     expect(await answerFlowAsk(21, 9, { port: 'no' })).toBeNull()
     expect(calls.map(call => call.op)).toEqual(['update', 'update'])
+
+    const { sql, params } = new PgDialect().sqlToQuery(calls[1].steps.where)
+
+    expect(sql).toMatch(
+      /^\("flow_asks"\."id" = \$1 and "flow_asks"\."user_id" = \$2 and "flow_asks"\."answered_at" is null and /
+    )
+    expect(params.slice(0, 2)).toEqual([21, 9])
   })
 
   it('takes the answer only while the question has no deadline or it has not passed', async () => {

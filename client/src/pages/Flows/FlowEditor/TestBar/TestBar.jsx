@@ -12,17 +12,8 @@ const SAMPLES = {
   [FLOW_ZENDESK_TICKETS_BLOCK]: { legend: 'Sample ticket', person: 'Customer' },
   [FLOW_GMAIL_EMAILS_BLOCK]: { legend: 'Sample email', person: 'From' },
 }
-const TEST_LABEL = 'Test flow'
-const WAITING_LABEL = 'Waiting for you'
-const TESTING_LABEL = 'Testing…'
 
-function buttonLabel(test) {
-  if (!isTestLive(test)) return TEST_LABEL
-
-  return test.ask ? WAITING_LABEL : TESTING_LABEL
-}
-
-export default function TestBar({ startType, test, isBusy, error, onStart }) {
+export default function TestBar({ startType, test, isBusy, error, onStart, onStop }) {
   const [sample, setSample] = useState(SAMPLE_TICKET)
   const kind = SAMPLES[startType]
   const fields = [
@@ -58,9 +49,15 @@ export default function TestBar({ startType, test, isBusy, error, onStart }) {
         </fieldset>
       )}
       <div className="test-bar__row">
-        <button type="submit" className="btn btn--primary btn--sm" disabled={isBusy || isTestLive(test)}>
-          {buttonLabel(test)}
-        </button>
+        {isTestLive(test) ? (
+          <button type="button" className="btn btn--secondary btn--sm" disabled={isBusy} onClick={() => onStop()}>
+            Stop the test
+          </button>
+        ) : (
+          <button type="submit" className="btn btn--primary btn--sm" disabled={isBusy}>
+            Test flow
+          </button>
+        )}
         <p className="test-bar__status" aria-live="polite">
           {describeTest(test)}
         </p>

@@ -338,3 +338,6 @@ export const WRAPPED_BANNER_DISMISSED_KEY = 'soporti_wrapped_banner_dismissed'
 export const FLOW_MIN_ZOOM = 0.25
 export const FLOW_NODE_TYPE = 'block'
 export const FLOW_FIT_VIEW_OPTIONS = { padding: 0.2, maxZoom: 1, minZoom: FLOW_MIN_ZOOM }
+export const FLOW_CANVAS_FIRST_X = 48
+export const FLOW_CANVAS_FIRST_Y = 200
+export const FLOW_CANVAS_COLUMN_WIDTH = 280

@@ -44,23 +44,39 @@ describe('TestBar', () => {
     expect(onStart).toHaveBeenCalledWith({})
   })
 
-  it('cannot start another test while one is going', () => {
+  it('offers to stop the test while one is going, running or waiting for an answer, instead of starting another', async () => {
+    const onStart = vi.fn()
+    const onStop = vi.fn()
+
     const { rerender } = render(
-      <TestBar startType="schedule" test={{ run: { status: 'running' }, ask: null }} isBusy={false} onStart={vi.fn()} />
+      <TestBar
+        startType="schedule"
+        test={{ run: { status: 'running' }, ask: null }}
+        isBusy={false}
+        onStart={onStart}
+        onStop={onStop}
+      />
     )
 
-    expect(screen.getByRole('button', { name: 'Testing…' })).toBeDisabled()
+    await userEvent.click(screen.getByRole('button', { name: 'Stop the test' }))
+
+    expect(screen.queryByRole('button', { name: 'Test flow' })).toBeNull()
+    expect(screen.getByText('Testing…')).toBeInTheDocument()
+    expect(onStop).toHaveBeenCalledTimes(1)
+    expect(onStop).toHaveBeenCalledWith()
 
     rerender(
       <TestBar
         startType="schedule"
         test={{ run: { status: 'waiting' }, ask: { id: 21, blockId: 'q', title: 'You say yes' } }}
-        isBusy={false}
-        onStart={vi.fn()}
+        isBusy
+        onStart={onStart}
+        onStop={onStop}
       />
     )
 
-    expect(screen.getByRole('button', { name: 'Waiting for you' })).toBeDisabled()
-    expect(screen.getByText('Stopped at “You say yes”. Answer on the right to go on.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Stop the test' })).toBeDisabled()
+    expect(screen.getByText('Waiting at “You say yes”. Answer on the right to go on.')).toBeInTheDocument()
+    expect(onStart).not.toHaveBeenCalled()
   })
 })

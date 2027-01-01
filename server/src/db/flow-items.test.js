@@ -4,33 +4,37 @@ let inserted = []
 let deleted = []
 let returned = []
 
-vi.mock('drizzle-orm', () => ({
-  eq: (col, val) => ({ op: 'eq', col: col.name, val }),
-  and: (...preds) => ({ op: 'and', preds }),
-}))
+vi.mock('drizzle-orm', () => {
+  return {
+    eq: (col, val) => ({ op: 'eq', col: col.name, val }),
+    and: (...preds) => ({ op: 'and', preds }),
+  }
+})
 
-vi.mock('./index.js', () => ({
-  getDb: () => {
-    return {
-      insert: () => {
-        return {
-          values: values => {
-            inserted.push(values)
+vi.mock('./index.js', () => {
+  return {
+    getDb: () => {
+      return {
+        insert: () => {
+          return {
+            values: values => {
+              inserted.push(values)
 
-            return { onConflictDoNothing: () => ({ returning: async () => returned }) }
-          },
-        }
-      },
-      delete: () => {
-        return {
-          where: async condition => {
-            deleted.push(condition)
-          },
-        }
-      },
-    }
-  },
-}))
+              return { onConflictDoNothing: () => ({ returning: async () => returned }) }
+            },
+          }
+        },
+        delete: () => {
+          return {
+            where: async condition => {
+              deleted.push(condition)
+            },
+          }
+        },
+      }
+    },
+  }
+})
 
 const { claimFlowItem, releaseFlowItem } = await import('./flow-items.js')
 

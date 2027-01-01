@@ -195,9 +195,13 @@ describe('describeData', () => {
     const blocks = [
       { id: 'a', type: 'zendesk_tickets', ref: 'ticket', values: {} },
       { id: 'b', type: 'agent', ref: 'draft', title: 'Draft', values: { outputs: ['reply'] } },
+      { id: 'c', type: 'schedule', ref: 'morning', values: {} },
     ]
 
     expect(describeData('@ticket.body', blocks)).toBe('the message of the customer that started the run')
+    expect(describeData('@morning.since', blocks)).toBe(
+      'when the scheduled run before started, or when the flow was turned on or its start changed; empty in a test or a run by hand'
+    )
     expect(describeData('@draft.reply', blocks)).toBe('what “Draft” gives back as reply')
     expect(describeData('@gone.text', blocks)).toBe('')
   })

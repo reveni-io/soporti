@@ -182,7 +182,7 @@ describe('BlockInspector', () => {
     expect(screen.getByRole('region', { name: 'Last test' })).toHaveTextContent('Not sent, this is a test.')
   })
 
-  it('answers what the test waits for, or stops the test', async () => {
+  it('answers what the test waits for', async () => {
     const triage = { id: 'b', type: 'agent', title: 'Write the reply', ref: 'draft', values: { outputs: ['reply'] } }
     const holds = { id: 'd', type: 'condition', title: 'Does it hold?', ref: 'holds', values: {} }
     const note = { id: 'e', type: 'zendesk_note', title: 'Leave the reply', ref: 'note', values: {} }
@@ -193,15 +193,13 @@ describe('BlockInspector', () => {
       lines: [{ from: 'b', port: 'out', to: 'd', max: null }, yes, back],
     }
     const onAnswered = vi.fn()
-    const onStop = vi.fn()
     const ask = { id: 21, kind: 'approval', title: 'Send this reply?', text: 'Sorry about the mug.', isEditable: false }
 
     global.fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ ask }) })
 
-    render(<BlockInspector block={note} graph={graph} token="tok" test={{ ask, note: null, onAnswered, onStop }} />)
+    render(<BlockInspector block={note} graph={graph} token="tok" test={{ ask, note: null, onAnswered }} />)
 
     await userEvent.click(screen.getByRole('button', { name: 'Yes, go on' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Stop the test' }))
 
     expect(screen.getByRole('heading', { name: 'Send this reply?' })).toBeInTheDocument()
     expect(screen.queryByRole('textbox', { name: 'Block name' })).toBeNull()
@@ -211,7 +209,6 @@ describe('BlockInspector', () => {
     expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ answer: 'yes' })
     expect(onAnswered).toHaveBeenCalledTimes(1)
     expect(onAnswered).toHaveBeenCalledWith(ask)
-    expect(onStop).toHaveBeenCalledTimes(1)
-    expect(onStop).toHaveBeenCalledWith()
+    expect(screen.queryByRole('button', { name: 'Stop the test' })).toBeNull()
   })
 })

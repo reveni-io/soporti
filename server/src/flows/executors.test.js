@@ -358,6 +358,7 @@ describe('createExecutor', () => {
       await expect(createExecutor(RUN)(startsWithDigits, OUTPUTS)).rejects.toThrow(
         '"2 open questions" is not a Shortcut story'
       )
+
       areShortcutWritesEnabled.mockResolvedValue(false)
       await expect(createExecutor(RUN)(block, OUTPUTS)).rejects.toThrow('Writing in Shortcut is off.')
       expect(postComment).not.toHaveBeenCalled()

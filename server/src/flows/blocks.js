@@ -51,17 +51,21 @@ import { isValidTimezone } from '../schedules/next-run.js'
 const NUMERIC_ID_RE = /^\d{1,20}$/
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/
+
 const DEFAULT_DAY = 1
 const SHORT_TEXT_MAX_LENGTH = 200
 const MAX_OUTPUTS = 3
+
 const PAUSE_KIND = 'pause'
 const DO_KIND = 'do'
 const TICKET_MODE = 'ticket'
 const THREAD_MODE = 'thread'
+
 const SHORTCUT_BUG = 'bug'
 const SHORTCUT_FEATURE = 'feature'
 const NEW_EMAILS_TITLE = 'New emails'
 const ZENDESK_TICKETS_TITLE = 'Zendesk tickets'
+
 const ZENDESK_MODES = [TICKET_MODE, FLOW_EACH_MESSAGE_MODE]
 const GMAIL_MODES = [THREAD_MODE, FLOW_EACH_MESSAGE_MODE]
 const GMAIL_ACTIONS = [GMAIL_WRITE_DRAFT, FLOW_GMAIL_SEND]

@@ -54,7 +54,7 @@ export function describeTestStep(step, block) {
 
 export function describeTest(test) {
   if (!test) return IDLE
-  if (test.ask) return `Stopped at “${test.ask.title}”. Answer on the right to go on.`
+  if (test.ask) return `Waiting at “${test.ask.title}”. Answer on the right to go on.`
   if (isTestLive(test)) return TESTING
   if (test.run.status === FLOW_RUN_DONE) return REACHED_END
 

@@ -317,15 +317,15 @@ function findUnapprovedSend(graph, start) {
   return `"${block.title}" sends what earlier blocks wrote, so it needs an Ask for a yes that shows what it sends, between them and it, or to leave a draft.`
 }
 
-export function findFlowProblem(graph, { testing = false } = {}) {
+export function findFlowProblem(graph, { isTesting = false } = {}) {
   const start = graph.blocks.find(isStart)
 
   if (!start) return 'Add a block that starts the flow.'
 
-  const checked = testing ? graph.blocks.filter(block => block !== start) : graph.blocks
+  const checked = isTesting ? graph.blocks.filter(block => block !== start) : graph.blocks
   const problem = checked.map(findMissingValue).find(Boolean) ?? findWrongStart(graph, start)
 
-  if (problem || testing) return problem
+  if (problem || isTesting) return problem
 
   return findUnapprovedSend(graph, start)
 }

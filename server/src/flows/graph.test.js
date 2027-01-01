@@ -195,7 +195,7 @@ describe('findFlowProblem', () => {
 
     expect(findFlowProblem({ blocks, lines: straight })).toBe(problem)
     expect(findFlowProblem({ blocks, lines: throughNo })).toBe(problem)
-    expect(findFlowProblem({ blocks, lines: straight }, { testing: true })).toBeNull()
+    expect(findFlowProblem({ blocks, lines: straight }, { isTesting: true })).toBeNull()
     expect(findFlowProblem({ blocks: [emails, yesFirst, agent, send], lines: agentAfterYes })).toBe(problem)
 
     const recheck = { ...yes, id: 'q', ref: 'recheck', values: { text: '@draft.answer' } }

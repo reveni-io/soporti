@@ -27,6 +27,17 @@
   font-size: var(--fs-md);
 }
 
+.block-inspector__label {
+  color: var(--text-primary);
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+
+.block-inspector__help {
+  color: var(--text-secondary);
+  font-size: var(--fs-sm);
+}
+
 .block-inspector__section {
   display: flex;
   flex-direction: column;

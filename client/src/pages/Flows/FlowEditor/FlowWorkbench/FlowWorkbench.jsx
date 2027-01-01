@@ -100,6 +100,7 @@ export default function FlowWorkbench({ flow, token, onLogout }) {
             isBusy={testing.isBusy}
             error={testing.error}
             onStart={testing.start}
+            onStop={testing.stop}
           />
         </FlowCanvas>
         <BlockInspector

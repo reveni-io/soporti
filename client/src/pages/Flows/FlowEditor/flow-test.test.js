@@ -54,7 +54,7 @@ describe('flow-test', () => {
     expect(describeTest(null)).toBe('A test uses sample data and sends nothing.')
     expect(describeTest({ run: { status: 'running' }, ask: null })).toBe('Testing…')
     expect(describeTest({ run: { status: 'waiting' }, ask: { id: 21, blockId: 'q', title: 'You say yes' } })).toBe(
-      'Stopped at “You say yes”. Answer on the right to go on.'
+      'Waiting at “You say yes”. Answer on the right to go on.'
     )
     expect(describeTest({ run: { status: 'done' }, ask: null })).toBe(
       'The test reached the end. Pick a block to see what it gave.'

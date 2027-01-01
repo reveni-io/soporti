@@ -1,6 +1,9 @@
 import {
   FLOW_AGENT_BLOCK,
   FLOW_APPROVAL_BLOCK,
+  FLOW_CANVAS_COLUMN_WIDTH,
+  FLOW_CANVAS_FIRST_X,
+  FLOW_CANVAS_FIRST_Y,
   FLOW_CONDITION_BLOCK,
   FLOW_GMAIL_EMAILS_BLOCK,
   FLOW_GMAIL_REPLY_BLOCK,
@@ -24,11 +27,8 @@ import {
 } from '../../../constants.js'
 import { initialValues } from '../block-fields.js'
 
-const COLUMN_WIDTH = 280
 const LOOP_TRIES = 2
 const ROW_HEIGHT = 160
-const FIRST_X = 48
-const MIDDLE_Y = 200
 
 function place(type, { id, title, ref, column, row = 0, values }) {
   return {
@@ -36,8 +36,8 @@ function place(type, { id, title, ref, column, row = 0, values }) {
     type,
     title,
     ref,
-    x: FIRST_X + column * COLUMN_WIDTH,
-    y: MIDDLE_Y + row * ROW_HEIGHT,
+    x: FLOW_CANVAS_FIRST_X + column * FLOW_CANVAS_COLUMN_WIDTH,
+    y: FLOW_CANVAS_FIRST_Y + row * ROW_HEIGHT,
     values: { ...initialValues(type), ...values },
   }
 }

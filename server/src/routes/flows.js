@@ -146,14 +146,14 @@ function startSettingsOf(graph) {
   return start ? { type: start.type, values: start.values } : null
 }
 
-async function findFlow(req, { mustRun, testing = false }) {
+async function findFlow(req, { mustRun, isTesting = false }) {
   const flow = await getFlow(req.flowId, req.user.id)
 
   if (!flow) return { refusal: { status: 404, error: FLOW_NOT_FOUND } }
 
   if (!mustRun) return { flow }
 
-  const problem = findFlowProblem(flow.graph, { testing })
+  const problem = findFlowProblem(flow.graph, { isTesting })
 
   if (problem) return { refusal: { status: 422, error: problem } }
   if (needsModel(flow.graph) && !(await isChannelConfigured(LLM_CHANNEL_BOTS))) {
@@ -163,8 +163,8 @@ async function findFlow(req, { mustRun, testing = false }) {
   return { flow }
 }
 
-async function findFlowToStart(req, { lacks, missing, testing = false }) {
-  const { flow, refusal } = await findFlow(req, { mustRun: true, testing })
+async function findFlowToStart(req, { lacks, missing, isTesting = false }) {
+  const { flow, refusal } = await findFlow(req, { mustRun: true, isTesting })
 
   if (refusal) return { refusal }
 
@@ -365,7 +365,7 @@ router.post('/:id/tests', refuseWhileImpersonating, async (req, res) => {
     const { flow, source, refusal } = await findFlowToStart(req, {
       lacks: source => source.needsSample && !Object.values(sample).some(Boolean),
       missing: 'Write a sample to test the flow with.',
-      testing: true,
+      isTesting: true,
     })
 
     if (refusal) return res.status(refusal.status).json({ error: refusal.error })

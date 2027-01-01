@@ -31,11 +31,13 @@ const THINK_KIND = 'think'
 const DECIDE_KIND = 'decide'
 const PAUSE_KIND = 'pause'
 const DO_KIND = 'do'
+
 const TIME_FORMAT = { dateStyle: 'medium', timeStyle: 'short' }
 const NO_VIEW = 'no view yet'
 const NO_SEARCH = 'no search yet'
 const NO_TIME = '--:--'
 const NO_START = 'Nothing yet'
+
 const FLOW_ID_PARAM = ':flowId'
 const ASK_ID_PARAM = ':askId'
 

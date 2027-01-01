@@ -7,6 +7,17 @@ const QUEUED_BEFORE_START = -1
 const NEVER_RAN = -1
 const NODE_PREFIX = 'block-'
 
+const FLOW_STATE = Annotation.Root({
+  outputs: Annotation({ reducer: merge, default: () => ({}) }),
+  tries: Annotation({ reducer: merge, default: () => ({}) }),
+  next: Annotation({ reducer: merge, default: () => ({}) }),
+  queuedAt: Annotation({ reducer: merge, default: () => ({}) }),
+  ranAt: Annotation({ reducer: merge, default: () => ({}) }),
+  steps: Annotation({ reducer: append, default: () => [] }),
+  ending: Annotation({ reducer: keepFirst, default: () => null }),
+  from: Annotation({ reducer: keepFirst, default: () => null }),
+})
+
 function merge(current, update) {
   return { ...current, ...update }
 }
@@ -18,17 +29,6 @@ function append(current, update) {
 function keepFirst(current, update) {
   return current ?? update
 }
-
-const FLOW_STATE = Annotation.Root({
-  outputs: Annotation({ reducer: merge, default: () => ({}) }),
-  tries: Annotation({ reducer: merge, default: () => ({}) }),
-  next: Annotation({ reducer: merge, default: () => ({}) }),
-  queuedAt: Annotation({ reducer: merge, default: () => ({}) }),
-  ranAt: Annotation({ reducer: merge, default: () => ({}) }),
-  steps: Annotation({ reducer: append, default: () => [] }),
-  ending: Annotation({ reducer: keepFirst, default: () => null }),
-  from: Annotation({ reducer: keepFirst, default: () => null }),
-})
 
 function nodeName(blockId) {
   return `${NODE_PREFIX}${blockId}`
