@@ -49,6 +49,7 @@ export async function runReview(trigger, { logger = console, reviewerLogin = nul
 
   try {
     record.step(REVIEW_STEP_CODE)
+
     const pr = await getPullRequest(repoFullName, prNumber)
     if (pr.state !== 'open') {
       logger.log(`[review] Skipping ${dedupeKey}: PR is ${pr.state}`)
@@ -66,6 +67,7 @@ export async function runReview(trigger, { logger = console, reviewerLogin = nul
 
     workspace = await acquireWorkspace(repoFullName, prNumber, logger)
     record.step(REVIEW_STEP_READING)
+
     const context = await loadPullRequestContext(current, { workspace, reviewerLogin, logger })
     const { files, classifiedFiles, changedFiles, rootPath, standards, spec, history, ciStatus } = context
     reviewedSha = context.trigger.headSha
@@ -102,11 +104,13 @@ export async function runReview(trigger, { logger = console, reviewerLogin = nul
       overviewTools: [...guards.tools, reviewerSuggestion.tool],
     })
     record.step(REVIEW_STEP_FINDING)
+
     const team = await runReviewTeam({ ...scope, toolkit, standards, spec, history, ciStatus })
 
     signal?.throwIfAborted()
 
     record.step(REVIEW_STEP_CHECKING)
+
     const verification = await verifyFindings(team.candidates, { ...scope, toolkit })
     const findings = orderFindings(verification.findings)
 
@@ -139,6 +143,7 @@ export async function runReview(trigger, { logger = console, reviewerLogin = nul
     }
 
     record.step(REVIEW_STEP_POSTING)
+
     const reviewers = event === REVIEW_EVENT_APPROVE ? null : reviewerSuggestion.read()
     const walkthrough = renderWalkthrough({ ...review, ciStatus, reviewerLogin, reviewers })
     await upsertWalkthrough({ repoFullName, prNumber, reviewerLogin, body: walkthrough }, { logger })

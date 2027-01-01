@@ -43,6 +43,7 @@ import {
   MAX_SEARCH_QUERY_CHARS,
   MAX_SEARCH_RESULTS,
   REVIEW_SEVERITIES,
+  REVIEW_OUTPUT_ERROR,
   REVIEW_TURN_LIMIT_ERROR,
   AGENT_RUN_TRACING,
   TOOL_NOT_FOUND_BEHAVIOR,
@@ -411,6 +412,7 @@ export async function runReviewAgent({
   } catch (err) {
     if (err.usage) onUsage?.({ modelId, usage: err.usage })
     if (err instanceof MaxTurnsExceededError) throw turnLimitError(maxTurns, err)
+    if (err.message === NO_OUTPUT_ERROR) err.code = REVIEW_OUTPUT_ERROR
     throw err
   }
 }

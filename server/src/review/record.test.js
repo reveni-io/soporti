@@ -6,7 +6,10 @@ vi.mock('../db/pr-reviews.js', () => ({ updateRunningReview: mockUpdateRunningRe
 const { createReviewRecord } = await import('./record.js')
 
 const RUN = { id: 40, attempt: 2 }
-const START = new Date('2026-12-31T10:00:00.000Z')
+const START_ISO = '2026-12-31T10:00:00.000Z'
+const START = new Date(START_ISO)
+const HEAD_SHA = 'b71e04d'
+const MODEL_ID = 'claude-haiku-5-5'
 const NO_TOKENS = { inputTokens: 0, outputTokens: 0, cachedInputTokens: 0, cacheWriteTokens: 0 }
 
 function writes() {
@@ -67,7 +70,7 @@ describe('createReviewRecord', () => {
 
     expect(mockUpdateRunningReview).toHaveBeenCalledTimes(3)
     expect(lastWrite().steps).toEqual([
-      { name: 'code', startedAt: '2026-12-31T10:00:00.000Z', durationMs: 14_000 },
+      { name: 'code', startedAt: START_ISO, durationMs: 14_000 },
       { name: 'reading', startedAt: '2026-12-31T10:00:14.000Z', durationMs: 25_000 },
       { name: 'finding', startedAt: '2026-12-31T10:00:39.000Z', durationMs: null },
     ])
@@ -91,8 +94,8 @@ describe('createReviewRecord', () => {
 
     expect(mockUpdateRunningReview).toHaveBeenCalledTimes(2)
     expect(lastWrite().passes).toEqual([
-      { ...overview, status: 'completed', startedAt: '2026-12-31T10:00:00.000Z', durationMs: 52_000, proposed: null },
-      { ...shard, status: 'running', startedAt: '2026-12-31T10:00:00.000Z', durationMs: null, proposed: null },
+      { ...overview, status: 'completed', startedAt: START_ISO, durationMs: 52_000, proposed: null },
+      { ...shard, status: 'running', startedAt: START_ISO, durationMs: null, proposed: null },
       { ...security, ...waiting },
     ])
 
@@ -118,14 +121,14 @@ describe('createReviewRecord', () => {
   it('adds up the tokens of every agent run and keeps the model they ran on', async () => {
     const record = createReviewRecord(RUN)
 
-    record.addUsage({ modelId: 'claude-haiku-5-5', usage: usage(1000, 50, 800, 100) })
-    record.addUsage({ modelId: 'claude-haiku-5-5', usage: usage(500, 20, 400) })
-    record.addUsage({ modelId: 'claude-haiku-5-5', usage: null })
+    record.addUsage({ modelId: MODEL_ID, usage: usage(1000, 50, 800, 100) })
+    record.addUsage({ modelId: MODEL_ID, usage: usage(500, 20, 400) })
+    record.addUsage({ modelId: MODEL_ID, usage: null })
     await vi.advanceTimersByTimeAsync(0)
 
     expect(mockUpdateRunningReview).toHaveBeenCalledTimes(1)
     expect(lastWrite()).toMatchObject({
-      model: 'claude-haiku-5-5',
+      model: MODEL_ID,
       inputTokens: 1500,
       outputTokens: 70,
       cachedInputTokens: 1200,
@@ -139,19 +142,19 @@ describe('createReviewRecord', () => {
     record.step('posting')
     await vi.advanceTimersByTimeAsync(8000)
     record.checkDone()
-    await record.done({ headSha: 'b71e04d', summary: 'Saves the scroll.', approved: false })
+    await record.done({ headSha: HEAD_SHA, summary: 'Saves the scroll.', approved: false })
     await vi.advanceTimersByTimeAsync(5000)
 
     expect(mockUpdateRunningReview).toHaveBeenCalledTimes(2)
     expect(lastWrite()).toEqual({
       step: 'posting',
-      steps: [{ name: 'posting', startedAt: '2026-12-31T10:00:00.000Z', durationMs: 8000 }],
+      steps: [{ name: 'posting', startedAt: START_ISO, durationMs: 8000 }],
       passes: [],
       checksDone: 1,
       checksTotal: 0,
       model: null,
       ...NO_TOKENS,
-      headSha: 'b71e04d',
+      headSha: HEAD_SHA,
       summary: 'Saves the scroll.',
       approved: false,
       status: 'done',
@@ -177,6 +180,12 @@ describe('createReviewRecord', () => {
     ],
     ['the model not answering while it looks for problems', 'finding', new Error('overloaded'), 'model_unavailable'],
     ['the model not answering while it checks them', 'checking', new Error('overloaded'), 'model_unavailable'],
+    [
+      'an answer without the expected output',
+      'finding',
+      Object.assign(new Error('no output'), { code: 'REVIEW_OUTPUT' }),
+      'other',
+    ],
     ['anything else', 'code', new Error('ENOSPC'), 'other'],
   ])('records a failure from %s with the step it failed on', async (_label, step, err, reason) => {
     const record = createReviewRecord(RUN)
@@ -211,7 +220,7 @@ describe('createReviewRecord', () => {
 
     record.step('code')
     await vi.advanceTimersByTimeAsync(1000)
-    await record.done({ headSha: 'b71e04d' })
+    await record.done({ headSha: HEAD_SHA })
 
     expect(mockUpdateRunningReview).not.toHaveBeenCalled()
   })

@@ -675,7 +675,10 @@ describe('runReviewAgent', () => {
       newItems: [{ type: 'tool_call_item', rawItem: { name: 'search_code' } }],
     })
 
-    await expect(runReviewAgent(agentRun())).rejects.toThrow(/no output.*turn limit/i)
+    const err = await runReviewAgent(agentRun()).catch(error => error)
+
+    expect(err.message).toMatch(/no output.*turn limit/i)
+    expect(err.code).toBe('REVIEW_OUTPUT')
 
     expect(recordAgentRun).toHaveBeenCalledTimes(1)
     expect(recordAgentRun).toHaveBeenCalledWith({

@@ -22,6 +22,7 @@ const UNREAD_DIFF_ERROR = 'The standards agent did not read the entire assigned 
 export async function runReviewTeam({ logger = console, ...options }) {
   const passes = planPasses(options).map((pass, position) => ({ ...pass, position }))
   const scope = { ...options, logger }
+
   scope.progress?.planPasses(passes.map(describePlannedPass))
 
   const results = await mapWithLeader(passes, MAX_PARALLEL_PASSES, (pass, onStart) => trackPass(pass, scope, onStart))

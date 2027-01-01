@@ -367,6 +367,7 @@ describe('verifyFindings', () => {
       usage: { requests: 1, inputTokens: 900, outputTokens: 40, cachedInputTokens: 700, cacheWriteTokens: 0 },
     }
     const progress = { planChecks: vi.fn(), checkDone: vi.fn(), addUsage: vi.fn() }
+
     mockRunReviewAgent.mockImplementation(async ({ task, onUsage }) => {
       onUsage(reported)
 
