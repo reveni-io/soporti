@@ -159,7 +159,7 @@ describe('AdminReviews', () => {
     await vi.waitFor(() => expect(listCalls()).toHaveLength(3))
 
     expect(listCalls()[1][0]).toContain('tab=open&page=2')
-    expect(listCalls()[2][0]).toContain('tab=closed&page=1')
+    expect(listCalls()[2][0].replace(API_PREFIX_RE, '/api')).toBe(CLOSED_FIRST_PAGE_PATH)
   })
 
   it('goes back to the last page when the list got shorter than the page it is on', async () => {
@@ -178,7 +178,7 @@ describe('AdminReviews', () => {
     await vi.waitFor(() => expect(listCalls()).toHaveLength(3))
 
     expect(listCalls()[1][0]).toContain('tab=open&page=2')
-    expect(listCalls()[2][0]).toContain('tab=open&page=1')
+    expect(listCalls()[2][0].replace(API_PREFIX_RE, '/api')).toBe(OPEN_FIRST_PAGE_PATH)
   })
 
   it('polls while something runs or waits and stops once nothing does', async () => {

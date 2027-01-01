@@ -1,7 +1,13 @@
-import { describe, it, expect } from 'vitest'
+import { afterEach, describe, it, expect, vi } from 'vitest'
 import { capitalize, describeAgo, formatDuration } from './review-time.js'
 
+const ZONE_WITH_CLOCKS_BACK = 'Europe/Madrid'
+
 describe('describeAgo', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
   it.each([
     [new Date(2027, 0, 1, 11, 59, 30), new Date(2027, 0, 1, 12), 'just now'],
     [new Date(2027, 0, 1, 11, 48), new Date(2027, 0, 1, 12), '12 min ago'],
@@ -13,6 +19,12 @@ describe('describeAgo', () => {
     [new Date(2027, 0, 1, 12, 0, 20), new Date(2027, 0, 1, 12), 'just now'],
   ])('describes %s, seen at %s, as %s', (value, now, expected) => {
     expect(describeAgo(value, now)).toBe(expected)
+  })
+
+  it('counts hours over a day that lasts 25 hours because the clocks went back', () => {
+    vi.stubEnv('TZ', ZONE_WITH_CLOCKS_BACK)
+
+    expect(describeAgo('2026-10-24T22:05:00Z', '2026-10-25T22:55:00Z')).toBe('24 h ago')
   })
 })
 

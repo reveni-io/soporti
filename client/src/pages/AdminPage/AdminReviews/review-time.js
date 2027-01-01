@@ -27,12 +27,11 @@ export function describeAgo(value, now) {
   const elapsed = elapsedMs(value, now)
   const hours = Math.floor(elapsed / MS_PER_HOUR)
   const minutes = Math.floor(elapsed / MS_PER_MINUTE)
+  const days = calendarDaysBetween(value, now)
 
   if (minutes < 1) return 'just now'
   if (hours < 1) return `${minutes} min ago`
-  if (hours < HOURS_PER_DAY) return `${hours} h ago`
-
-  const days = calendarDaysBetween(value, now)
+  if (hours < HOURS_PER_DAY || days === 0) return `${hours} h ago`
 
   return days === 1 ? 'yesterday' : `${days} days ago`
 }
