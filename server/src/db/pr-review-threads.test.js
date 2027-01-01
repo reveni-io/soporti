@@ -89,7 +89,7 @@ beforeEach(() => {
 })
 
 describe('listWatchedPullRequests', () => {
-  it('watches the open PRs with a finding without a live reply, closed thread or not, and the closed ones not read since they closed', async () => {
+  it('watches the open PRs with a finding neither checked as fixed nor with a live reply, closed thread or not, and the closed ones not read since they closed', async () => {
     results = [[{ id: 5, repoFullName: 'acme/shop', prNumber: 7 }]]
 
     const watched = await listWatchedPullRequests()
@@ -99,12 +99,22 @@ describe('listWatchedPullRequests', () => {
     expect(sql).toBe(
       '("pr_review_findings"."github_comment_id" is not null and ((' +
         '"reviewed_pull_requests"."state" = $1 and ' +
-        'case when exists (select 1 from "pr_review_finding_replies" where "pr_review_finding_replies"."finding_id" = "pr_review_findings"."id" and "pr_review_finding_replies"."deleted_at" is null) ' +
-        'then $2 when "pr_review_findings"."thread_resolved_at" is not null then $3 else $4 end <> $5) or (' +
-        '"reviewed_pull_requests"."state" <> $6 and ("reviewed_pull_requests"."threads_read_at" is null or ' +
+        'case when "pr_review_findings"."fixed_checked_at" is not null then $2 ' +
+        'when exists (select 1 from "pr_review_finding_replies" where "pr_review_finding_replies"."finding_id" = "pr_review_findings"."id" and "pr_review_finding_replies"."deleted_at" is null) ' +
+        'then $3 when "pr_review_findings"."thread_resolved_at" is not null then $4 else $5 end not in ($6, $7)) or (' +
+        '"reviewed_pull_requests"."state" <> $8 and ("reviewed_pull_requests"."threads_read_at" is null or ' +
         '"reviewed_pull_requests"."threads_read_at" < "reviewed_pull_requests"."closed_at"))))'
     )
-    expect(params).toEqual(['open', 'answered', 'closed_unanswered', 'unanswered', 'answered', 'open'])
+    expect(params).toEqual([
+      'open',
+      'fixed',
+      'answered',
+      'closed_unanswered',
+      'unanswered',
+      'fixed',
+      'answered',
+      'open',
+    ])
   })
 })
 

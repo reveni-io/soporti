@@ -110,7 +110,11 @@ vi.mock('../db/pr-reviews.js', () => ({
 }))
 
 const mockSaveReviewFindings = vi.fn()
-vi.mock('../db/pr-review-findings.js', () => ({ saveReviewFindings: mockSaveReviewFindings }))
+const mockSaveCheckedFixes = vi.fn()
+vi.mock('../db/pr-review-findings.js', () => ({
+  saveReviewFindings: mockSaveReviewFindings,
+  saveCheckedFixes: mockSaveCheckedFixes,
+}))
 
 const mockSaveFindingThreads = vi.fn()
 vi.mock('./thread-reading.js', () => ({ saveFindingThreads: mockSaveFindingThreads }))
@@ -1131,6 +1135,20 @@ describe('fixed threads', () => {
     expect(silentLogger.error).not.toHaveBeenCalled()
     expect(silentLogger.warn).toHaveBeenCalledWith(
       '[review] Could not resolve the fixed thread T1 on acme-io/app#7 (Resource not accessible by integration)'
+    )
+  })
+
+  it('saves the commit it checked on the findings of the threads it resolved, not on the ones GitHub refused', async () => {
+    setupReReview({ fixedThreads: ['T1', 'T2'] })
+    mockResolveReviewThread.mockRejectedValueOnce(new Error('Resource not accessible by integration'))
+    mockSaveCheckedFixes.mockResolvedValue(undefined)
+
+    await runReview(trigger(), { logger: silentLogger, reviewerLogin: 'soporti-bot', review: REVIEW_RUN })
+
+    expect(mockSaveCheckedFixes).toHaveBeenCalledTimes(1)
+    expect(mockSaveCheckedFixes).toHaveBeenCalledWith([OPEN_THREADS[1]], { headSha: 'deadbeef' })
+    expect(mockSaveCheckedFixes.mock.invocationCallOrder[0]).toBeGreaterThan(
+      mockResolveReviewThread.mock.invocationCallOrder[1]
     )
   })
 

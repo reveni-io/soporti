@@ -57,7 +57,9 @@ describe('resolveFixedThreads', () => {
   })
 
   it('marks each root comment as addressed in the head commit, then resolves its thread', async () => {
-    await resolveFixedThreads(request([openThread('T1'), openThread('T2')]), { logger: silentLogger })
+    const resolved = await resolveFixedThreads(request([openThread('T1'), openThread('T2')]), { logger: silentLogger })
+
+    expect(resolved).toEqual([openThread('T1'), openThread('T2')])
 
     expect(mockUpdateReviewComment).toHaveBeenCalledTimes(2)
     expect(mockUpdateReviewComment).toHaveBeenNthCalledWith(
@@ -96,7 +98,9 @@ describe('resolveFixedThreads', () => {
   it('leaves a thread open when its comment cannot be edited, logs it and moves on', async () => {
     mockUpdateReviewComment.mockRejectedValueOnce(new Error('Not Found'))
 
-    await resolveFixedThreads(request([openThread('T1'), openThread('T2')]), { logger: silentLogger })
+    const resolved = await resolveFixedThreads(request([openThread('T1'), openThread('T2')]), { logger: silentLogger })
+
+    expect(resolved).toEqual([openThread('T2')])
 
     expect(mockResolveReviewThread).toHaveBeenCalledTimes(1)
     expect(mockResolveReviewThread).toHaveBeenCalledWith('PRRT_T2')
@@ -108,7 +112,9 @@ describe('resolveFixedThreads', () => {
   it('logs a thread that cannot be resolved and still resolves the next one', async () => {
     mockResolveReviewThread.mockRejectedValueOnce(new Error('Resource not accessible by integration'))
 
-    await resolveFixedThreads(request([openThread('T1'), openThread('T2')]), { logger: silentLogger })
+    const resolved = await resolveFixedThreads(request([openThread('T1'), openThread('T2')]), { logger: silentLogger })
+
+    expect(resolved).toEqual([openThread('T2')])
 
     expect(mockResolveReviewThread).toHaveBeenCalledTimes(2)
     expect(silentLogger.warn).toHaveBeenCalledTimes(1)
@@ -121,8 +127,12 @@ describe('resolveFixedThreads', () => {
     const controller = new AbortController()
     controller.abort()
 
-    await resolveFixedThreads(request([openThread('T1')]), { logger: silentLogger, signal: controller.signal })
+    const resolved = await resolveFixedThreads(request([openThread('T1')]), {
+      logger: silentLogger,
+      signal: controller.signal,
+    })
 
+    expect(resolved).toEqual([])
     expect(mockUpdateReviewComment).not.toHaveBeenCalled()
     expect(mockResolveReviewThread).not.toHaveBeenCalled()
     expect(silentLogger.log).toHaveBeenCalledWith('[review] Superseded acme-io/app#7: leaving its fixed threads open')
@@ -132,11 +142,12 @@ describe('resolveFixedThreads', () => {
     const controller = new AbortController()
     mockResolveReviewThread.mockImplementationOnce(async () => controller.abort())
 
-    await resolveFixedThreads(request([openThread('T1'), openThread('T2')]), {
+    const resolved = await resolveFixedThreads(request([openThread('T1'), openThread('T2')]), {
       logger: silentLogger,
       signal: controller.signal,
     })
 
+    expect(resolved).toEqual([openThread('T1')])
     expect(mockResolveReviewThread).toHaveBeenCalledTimes(1)
     expect(mockResolveReviewThread).toHaveBeenCalledWith('PRRT_T1')
     expect(mockUpdateReviewComment).toHaveBeenCalledTimes(1)

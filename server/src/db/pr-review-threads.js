@@ -4,16 +4,17 @@ import { prReviewFindingReplies, prReviewFindings, prReviews, reviewedPullReques
 import { upsertFindingReplies } from './pr-review-finding-replies.js'
 import { PR_STATE_OPEN } from '../constants.js'
 
+const FINDING_FIXED = 'fixed'
 const FINDING_ANSWERED = 'answered'
 const FINDING_CLOSED_UNANSWERED = 'closed_unanswered'
 const FINDING_UNANSWERED = 'unanswered'
 
 const HAS_LIVE_REPLY = sql`exists (select 1 from ${prReviewFindingReplies} where ${prReviewFindingReplies.findingId} = ${prReviewFindings.id} and ${prReviewFindingReplies.deletedAt} is null)`
-const FINDING_ANSWER_STATE = sql`case when ${HAS_LIVE_REPLY} then ${FINDING_ANSWERED} when ${prReviewFindings.threadResolvedAt} is not null then ${FINDING_CLOSED_UNANSWERED} else ${FINDING_UNANSWERED} end`
+const FINDING_ANSWER_STATE = sql`case when ${prReviewFindings.fixedCheckedAt} is not null then ${FINDING_FIXED} when ${HAS_LIVE_REPLY} then ${FINDING_ANSWERED} when ${prReviewFindings.threadResolvedAt} is not null then ${FINDING_CLOSED_UNANSWERED} else ${FINDING_UNANSWERED} end`
 
 const IS_OPEN_AND_UNANSWERED = and(
   eq(reviewedPullRequests.state, PR_STATE_OPEN),
-  ne(FINDING_ANSWER_STATE, FINDING_ANSWERED)
+  notInArray(FINDING_ANSWER_STATE, [FINDING_FIXED, FINDING_ANSWERED])
 )
 const IS_CLOSED_WITHOUT_LAST_READ = and(
   ne(reviewedPullRequests.state, PR_STATE_OPEN),

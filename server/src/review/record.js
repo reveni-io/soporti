@@ -1,5 +1,5 @@
 import { completeRunningReview, updateRunningReview, updateStoredPullRequest } from '../db/pr-reviews.js'
-import { saveReviewFindings } from '../db/pr-review-findings.js'
+import { saveCheckedFixes, saveReviewFindings } from '../db/pr-review-findings.js'
 import { createThrottledWriter } from '../progress/throttled-writer.js'
 import { sumUsage } from '../llm/usage.js'
 import { redactSecrets } from './output-guard.js'
@@ -151,6 +151,12 @@ export function createReviewRecord(review, { repoFullName = null, logger = conso
     await trySaving('the threads', () => saveFindingThreads(stored.pullRequestId, reading, { reviewerLogin }))
   }
 
+  async function checkedFixes(threads, { headSha }) {
+    if (!review) return
+
+    await trySaving('the fixed findings', () => saveCheckedFixes(threads, { headSha }))
+  }
+
   async function findings(describe) {
     if (!review) return
 
@@ -196,6 +202,7 @@ export function createReviewRecord(review, { repoFullName = null, logger = conso
     planChecks,
     checkDone,
     addUsage,
+    checkedFixes,
     findings,
     done,
     fail,
