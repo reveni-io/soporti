@@ -1,4 +1,4 @@
-import { PR_HEAD_PLACEHOLDER, REVIEW_KIND_MENTION_COMMAND } from '../constants.js'
+import { PR_HEAD_PLACEHOLDER, REVIEW_KIND_MENTION, REVIEW_KIND_MENTION_COMMAND } from '../constants.js'
 import { buildTrigger } from './trigger.js'
 
 const REPO_FULL_NAME = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/
@@ -60,7 +60,7 @@ function buildReviewCommand(channel, repoFullName, prNumber, comment) {
   const pr = { number: prNumber, head: { sha: PR_HEAD_PLACEHOLDER } }
 
   return {
-    ...buildTrigger(REVIEW_KIND_MENTION_COMMAND, repoFullName, pr),
+    ...buildTrigger(REVIEW_KIND_MENTION_COMMAND, repoFullName, pr, comment.user?.login),
     channel,
     commentId: comment.id,
   }
@@ -68,7 +68,7 @@ function buildReviewCommand(channel, repoFullName, prNumber, comment) {
 
 function buildMention(channel, repoFullName, prNumber, comment) {
   return {
-    kind: 'mention',
+    kind: REVIEW_KIND_MENTION,
     channel,
     repoFullName,
     prNumber,

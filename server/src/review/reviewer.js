@@ -17,9 +17,11 @@ import { upsertWalkthrough } from './walkthrough.js'
 import { resolveFixedThreads, selectFixedThreads } from './fixed-threads.js'
 import { buildReviewGuards, decideAutoApprove } from './auto-approve.js'
 import { shortSha } from '../github/sanitize.js'
+import { createReviewRecord } from './record.js'
 import {
   PR_HEAD_PLACEHOLDER,
   REVIEW_BLOCKING_SEVERITIES,
+  REVIEW_CANCELLED_PR_CLOSED,
   REVIEW_PASS_FAILED,
   REVIEW_SEVERITIES,
   REVIEW_TURN_LIMIT_ERROR,
@@ -28,8 +30,9 @@ import {
 const NIT_SEVERITY = 'nit'
 const MISSING_LINE = Number.MAX_SAFE_INTEGER
 
-export async function runReview(trigger, { logger = console, reviewerLogin = null, signal } = {}) {
+export async function runReview(trigger, { logger = console, reviewerLogin = null, signal, review = null } = {}) {
   const { repoFullName, prNumber, headSha, dedupeKey } = trigger
+  const record = createReviewRecord(review, { logger })
   logger.log(`[review] Reviewing ${dedupeKey} (${trigger.kind})`)
 
   let workspace = null
@@ -41,6 +44,7 @@ export async function runReview(trigger, { logger = console, reviewerLogin = nul
     const pr = await getPullRequest(repoFullName, prNumber)
     if (pr.state !== 'open') {
       logger.log(`[review] Skipping ${dedupeKey}: PR is ${pr.state}`)
+      await record.cancel(REVIEW_CANCELLED_PR_CLOSED)
       return
     }
 
@@ -135,6 +139,7 @@ export async function runReview(trigger, { logger = console, reviewerLogin = nul
       { logger, signal }
     )
 
+    await record.done({ headSha: reviewedSha })
     logger.log(`[review] Done ${dedupeKey}: ${event}, ${findings.length} finding(s)`)
   } catch (err) {
     if (signal?.aborted) {
@@ -147,6 +152,7 @@ export async function runReview(trigger, { logger = console, reviewerLogin = nul
     logger.error(`[review] Failed ${dedupeKey}:${logCause}`, err)
 
     await postReviewFailure({ ...trigger, headSha: reviewedSha }, { logger, turnLimit })
+    await record.fail()
   } finally {
     await removeEyes(repoFullName, prNumber, eyesId, logger)
     await workspace?.release()

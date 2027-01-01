@@ -129,6 +129,7 @@ describe('detectMention', () => {
       repoFullName: 'acme-io/app',
       prNumber: 7,
       headSha: 'HEAD',
+      requestedBy: 'dev',
       baseRef: '',
       title: '',
       body: '',
