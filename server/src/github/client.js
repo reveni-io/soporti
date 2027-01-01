@@ -461,6 +461,10 @@ export async function listReviewThreads(repoFullName, prNumber) {
 
     const { nodes, pageInfo } = pullRequest.reviewThreads
 
+    if (pageInfo.hasNextPage && !pageInfo.endCursor) {
+      throw new Error(`Could not read every review thread of ${repoFullName}#${prNumber}.`)
+    }
+
     threads.push(...nodes.map(summarizeReviewThread))
     cursor = pageInfo.hasNextPage ? pageInfo.endCursor : null
   } while (cursor)

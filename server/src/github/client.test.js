@@ -988,10 +988,20 @@ describe('listReviewThreads', () => {
     expect(threads[0].id).toBe('PRRT_0')
     expect(threads.at(-1).id).toBe('PRRT_100')
     expect(mockGraphql).toHaveBeenCalledTimes(2)
-    expect(mockGraphql.mock.calls.map(([query, variables]) => [query.includes('first: 100'), variables])).toEqual([
-      [true, { owner: 'acme', repo: 'shop', number: 7, cursor: null }],
-      [true, { owner: 'acme', repo: 'shop', number: 7, cursor: 'cursor-100' }],
+    expect(mockGraphql.mock.calls.map(([, variables]) => variables)).toEqual([
+      { owner: 'acme', repo: 'shop', number: 7, cursor: null },
+      { owner: 'acme', repo: 'shop', number: 7, cursor: 'cursor-100' },
     ])
+    expect(mockGraphql.mock.calls[0][0]).toContain('reviewThreads(first: 100, after: $cursor)')
+  })
+
+  it('fails the read when a page says more threads follow but gives no cursor to reach them', async () => {
+    mockGraphql.mockResolvedValue(threadsPage([threadNode('PRRT_0')], { hasNextPage: true, endCursor: null }))
+
+    await expect(listReviewThreads('acme/shop', 7)).rejects.toThrow(
+      'Could not read every review thread of acme/shop#7.'
+    )
+    expect(mockGraphql).toHaveBeenCalledTimes(1)
   })
 
   it('fails the whole read when a later page fails, instead of returning the threads of the first one', async () => {
