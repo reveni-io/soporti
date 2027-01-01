@@ -27,7 +27,6 @@ const FULL = [
   { remaining: 4900, reset: 0 },
 ]
 const SAVED = { deferred: false, reviews: 2, completed: 0, findings: 3, skippedReviews: 0, skippedFindings: 1 }
-const SAVED_AGAIN = { deferred: false, reviews: 0, completed: 0, findings: 0, skippedReviews: 0, skippedFindings: 0 }
 
 const logger = { log: vi.fn(), error: vi.fn() }
 const loadReviewerLogin = vi.fn()
@@ -72,7 +71,7 @@ afterEach(() => {
 })
 
 describe('startReviewRecovery', () => {
-  it('searches week by week from december 1, with the last week open, recovers every pull request found once more after it changes, and never runs again', async () => {
+  it('searches week by week from december 1, with the last week open, recovers each pull request once and never runs again', async () => {
     searchReviewedPullRequests.mockImplementation(
       byWindow({
         '2026-12-01T00:00:00.000Z': [pull(1), pull(2)],
@@ -80,15 +79,6 @@ describe('startReviewRecovery', () => {
         '2026-12-15T00:00:00.000Z': [pull(4)],
       })
     )
-    const seen = new Set()
-    recoverPullRequest.mockImplementation(async target => {
-      const key = `${target.repoFullName}#${target.pullRequest.number}`
-      const counts = seen.has(key) ? SAVED_AGAIN : SAVED
-
-      seen.add(key)
-
-      return counts
-    })
 
     await runToEnd()
 
@@ -97,7 +87,7 @@ describe('startReviewRecovery', () => {
       ['soporti-bot', { from: new Date('2026-12-08T00:00:00Z'), to: new Date('2026-12-15T00:00:00Z') }],
       ['soporti-bot', { from: new Date('2026-12-15T00:00:00Z'), to: null }],
     ])
-    expect(recoveredNumbers()).toEqual([1, 2, 2, 3, 4])
+    expect(recoveredNumbers()).toEqual([1, 2, 3, 4])
     expect(recoverPullRequest).toHaveBeenCalledWith(pull(1), {
       reviewerLogin: 'soporti-bot',
       since: new Date('2026-12-01T00:00:00Z'),
@@ -196,7 +186,8 @@ describe('startReviewRecovery', () => {
 
     await runToEnd()
 
-    expect(recoverPullRequest).toHaveBeenCalledTimes(19)
+    expect(logger.error).toHaveBeenCalledWith('[review] Skipped acme/shop#1 in the recovery: a review never finished')
+    expect(getPullRequest).toHaveBeenLastCalledWith('acme/shop', 1)
     expect(progress()).toMatchObject({
       deferred: [],
       counts: { skippedPullRequests: 1 },
@@ -214,12 +205,33 @@ describe('startReviewRecovery', () => {
     expect(recoveredNumbers()).toEqual([1, 2])
     expect(progress()).toMatchObject({ done: ['acme/shop#1'], finishedAt: null })
     expect(logger.error).toHaveBeenCalledTimes(1)
+    expect(logger.error).toHaveBeenCalledWith(
+      '[review] The recovery of the published reviews stopped; trying again in 10 minutes:',
+      expect.any(Error)
+    )
 
     await vi.runAllTimersAsync()
     await running
 
     expect(recoveredNumbers()).toEqual([1, 2, 2])
     expect(progress()).toMatchObject({ finishedAt: expect.any(String), counts: { pullRequests: 2 } })
+  })
+
+  it('does not hold against a pull request the failures that happen while github cannot be reached', async () => {
+    const offline = Object.assign(new Error('getaddrinfo EAI_AGAIN api.github.com'), { code: 'EAI_AGAIN' })
+    searchReviewedPullRequests.mockImplementation(byWindow({ '2026-12-15T00:00:00.000Z': [pull(1)] }))
+    recoverPullRequest
+      .mockRejectedValueOnce(offline)
+      .mockRejectedValueOnce(offline)
+      .mockRejectedValueOnce(offline)
+      .mockResolvedValue(SAVED)
+    for (let attempt = 0; attempt < 3; attempt += 1)
+      getRateLimits.mockResolvedValueOnce(FULL).mockResolvedValueOnce(FULL).mockRejectedValueOnce(offline)
+
+    await runToEnd()
+
+    expect(recoveredNumbers()).toEqual([1, 1, 1, 1])
+    expect(progress()).toMatchObject({ failures: {}, counts: { pullRequests: 1, skippedPullRequests: 0 } })
   })
 
   it('skips and counts a pull request github no longer serves, and one that fails every time', async () => {

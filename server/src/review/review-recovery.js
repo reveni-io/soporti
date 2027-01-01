@@ -9,7 +9,7 @@ const WINDOW_MS = 7 * 24 * 60 * 60_000
 const PAUSE_BETWEEN_PULL_REQUESTS_MS = 2000
 const RETRY_DELAY_MS = 10 * 60_000
 const MAX_DEFERRED_ROUNDS = 18
-const MAX_ATTEMPTS = 3
+const MAX_FAILURES = 3
 const RATE_LIMIT_RESERVE = 1000
 const RATE_LIMIT_MARGIN_MS = 5000
 const UNREADABLE_STATUSES = new Set([404, 410, 451])
@@ -24,7 +24,6 @@ const COUNTS = [
 ]
 
 let controller = null
-const attempts = new Map()
 
 function sleep(ms, signal) {
   if (signal.aborted) return Promise.reject(signal.reason)
@@ -59,6 +58,7 @@ function startProgress() {
     windowStart: RECOVERY_SINCE.toISOString(),
     done: [],
     deferred: [],
+    failures: {},
     counts: Object.fromEntries(COUNTS.map(name => [name, 0])),
     finishedAt: null,
   }
@@ -89,14 +89,25 @@ function addCounts(progress, counts) {
   if (reviews + completed > 0) progress.counts.pullRequests += 1
 }
 
-function isSkipped(err, key) {
+async function isReachable() {
+  try {
+    await getRateLimits()
+    await loadProgress()
+
+    return true
+  } catch {
+    return false
+  }
+}
+
+async function isSkipped({ progress }, key, err) {
   if (UNREADABLE_STATUSES.has(err?.status)) return true
+  if (!(await isReachable())) return false
 
-  const tries = (attempts.get(key) ?? 0) + 1
+  progress.failures[key] = (progress.failures[key] ?? 0) + 1
+  await saveProgress(progress)
 
-  attempts.set(key, tries)
-
-  return tries >= MAX_ATTEMPTS
+  return progress.failures[key] >= MAX_FAILURES
 }
 
 async function recoverOne(run, key, loadPull) {
@@ -110,14 +121,14 @@ async function recoverOne(run, key, loadPull) {
   try {
     const counts = await recoverPullRequest(await loadPull(), options)
 
-    attempts.delete(key)
+    delete progress.failures[key]
 
     if (counts.deferred) progress.deferred.push(key)
     else addCounts(progress, counts)
   } catch (err) {
-    if (run.signal.aborted || !isSkipped(err, key)) throw err
+    if (run.signal.aborted || !(await isSkipped(run, key, err))) throw err
 
-    attempts.delete(key)
+    delete progress.failures[key]
     progress.counts.skippedPullRequests += 1
     logger.error(`[review] Skipped ${key} in the recovery of the published reviews:`, err)
   }
@@ -169,7 +180,7 @@ async function recoverWindows(run) {
 
     if (!window.to) return
 
-    Object.assign(progress, { windowStart: window.to.toISOString(), done: [] })
+    progress.windowStart = window.to.toISOString()
     await saveProgress(progress)
     window = windowFrom(progress.windowStart)
   }
@@ -187,9 +198,10 @@ async function recoverDeferred(run) {
   for (let round = 0; progress.deferred.length > 0 && round < MAX_DEFERRED_ROUNDS; round += 1) {
     await sleep(RETRY_DELAY_MS, signal)
 
-    for (const key of [...progress.deferred]) await recoverOne(run, key, () => loadDeferred(key))
-
-    await saveProgress(progress)
+    for (const key of [...progress.deferred]) {
+      await recoverOne(run, key, () => loadDeferred(key))
+      await saveProgress(progress)
+    }
   }
 
   if (progress.deferred.length === 0) return
