@@ -14,7 +14,7 @@ function pullRequest(id, fields) {
     prNumber: 1200 + id,
     title: `Change number ${id}`,
     state: 'open',
-    openedAt: '2026-12-31T10:00:00Z',
+    openedAt: '2026-12-31T12:00:00Z',
     mergedAt: null,
     closedAt: null,
     commitsSinceReview: 0,

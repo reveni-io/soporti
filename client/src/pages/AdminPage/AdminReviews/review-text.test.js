@@ -33,7 +33,7 @@ describe('describePlace', () => {
 
 describe('describeOpened', () => {
   it('says when the pull request was merged, closed or opened', () => {
-    const pr = { state: 'open', openedAt: '2026-12-31T10:00:00Z', mergedAt: null, closedAt: null }
+    const pr = { state: 'open', openedAt: '2026-12-31T12:00:00Z', mergedAt: null, closedAt: null }
 
     expect(describeOpened(pr, NOW)).toBe('opened yesterday')
     expect(describeOpened({ ...pr, state: 'merged', mergedAt: '2027-01-01T07:00:00Z' }, NOW)).toBe('merged 5 h ago')
@@ -85,7 +85,7 @@ describe('describeRowState', () => {
     expect(
       describeRowState(
         rowWith(
-          { status: 'done', approved: true, finishedAt: '2026-12-31T10:00:00Z' },
+          { status: 'done', approved: true, finishedAt: '2026-12-31T12:00:00Z' },
           { reviewsDone: 2, commitsSinceReview: 3, hasCommitsSinceReview: true }
         ),
         ACTIVITY
