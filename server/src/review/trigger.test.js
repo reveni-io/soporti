@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { detectTrigger } from './trigger.js'
+import { detectPullRequestChange, detectTrigger } from './trigger.js'
 
 const REVIEWER = 'soporti-bot'
 const LABEL = 'soporti-review'
@@ -184,5 +184,41 @@ describe('detectTrigger', () => {
   it('ignores a push when no review label is configured', () => {
     const trigger = detectTrigger({ eventName: 'pull_request', payload: pushPayload(), reviewOnPush: true })
     expect(trigger).toBeNull()
+  })
+})
+
+describe('detectPullRequestChange', () => {
+  function changePayload(action, overrides = {}) {
+    return {
+      action,
+      repository: { full_name: 'acme/shop' },
+      pull_request: { number: 12, state: 'closed', merged_at: '2026-12-31T09:30:00Z', head: { sha: 'c0ffee1' } },
+      ...overrides,
+    }
+  }
+
+  it.each(['closed', 'reopened', 'edited', 'synchronize'])('reports a %s pull request', action => {
+    const payload = changePayload(action)
+
+    expect(detectPullRequestChange({ eventName: 'pull_request', payload })).toEqual({
+      action,
+      repoFullName: 'acme/shop',
+      pr: payload.pull_request,
+    })
+  })
+
+  it('ignores other actions, other events and malformed payloads', () => {
+    expect(detectPullRequestChange({ eventName: 'pull_request', payload: changePayload('labeled') })).toBeNull()
+    expect(detectPullRequestChange({ eventName: 'issue_comment', payload: changePayload('closed') })).toBeNull()
+    expect(
+      detectPullRequestChange({
+        eventName: 'pull_request',
+        payload: changePayload('closed', { repository: { full_name: 'acme/shop/../x' } }),
+      })
+    ).toBeNull()
+    expect(
+      detectPullRequestChange({ eventName: 'pull_request', payload: changePayload('closed', { pull_request: null }) })
+    ).toBeNull()
+    expect(detectPullRequestChange({ eventName: 'pull_request', payload: null })).toBeNull()
   })
 })

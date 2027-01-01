@@ -915,6 +915,7 @@ export const reviewedPullRequests = pgTable(
     openedAt: timestamp('opened_at', { withTimezone: true }),
     mergedAt: timestamp('merged_at', { withTimezone: true }),
     closedAt: timestamp('closed_at', { withTimezone: true }),
+    githubUpdatedAt: timestamp('github_updated_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

@@ -2,7 +2,15 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { REVIEW_OUTPUT_ERROR, REVIEW_TURN_LIMIT_ERROR } from '../constants.js'
 
 const mockUpdateRunningReview = vi.fn()
-vi.mock('../db/pr-reviews.js', () => ({ updateRunningReview: mockUpdateRunningReview }))
+const mockCompleteRunningReview = vi.fn()
+const mockUpdateStoredPullRequest = vi.fn()
+const mockCountCommitsSince = vi.fn()
+vi.mock('./pr-changes.js', () => ({ countCommitsSince: mockCountCommitsSince }))
+vi.mock('../db/pr-reviews.js', () => ({
+  updateRunningReview: mockUpdateRunningReview,
+  completeRunningReview: mockCompleteRunningReview,
+  updateStoredPullRequest: mockUpdateStoredPullRequest,
+}))
 
 const { createReviewRecord } = await import('./record.js')
 
@@ -15,7 +23,7 @@ const MODEL_ID = 'claude-haiku-5-5'
 const NO_TOKENS = { inputTokens: 0, outputTokens: 0, cachedInputTokens: 0, cacheWriteTokens: 0 }
 
 function writes() {
-  return mockUpdateRunningReview.mock.calls.map(([, fields]) => fields)
+  return [...mockUpdateRunningReview.mock.calls, ...mockCompleteRunningReview.mock.calls].map(([, fields]) => fields)
 }
 
 function lastWrite() {
@@ -32,6 +40,9 @@ describe('createReviewRecord', () => {
     vi.useFakeTimers()
     vi.setSystemTime(START)
     mockUpdateRunningReview.mockResolvedValue(undefined)
+    mockCompleteRunningReview.mockResolvedValue(undefined)
+    mockUpdateStoredPullRequest.mockResolvedValue({ id: 5, state: 'open' })
+    mockCountCommitsSince.mockResolvedValue(undefined)
   })
 
   afterEach(() => {
@@ -147,7 +158,7 @@ describe('createReviewRecord', () => {
     await record.done({ headSha: HEAD_SHA, summary: 'Saves the scroll.', approved: false })
     await vi.advanceTimersByTimeAsync(5000)
 
-    expect(mockUpdateRunningReview).toHaveBeenCalledTimes(2)
+    expect(mockUpdateRunningReview).toHaveBeenCalledTimes(1)
     expect(lastWrite()).toEqual({
       step: 'posting',
       steps: [{ name: 'posting', startedAt: START_ISO, durationMs: 8000 }],
@@ -163,12 +174,76 @@ describe('createReviewRecord', () => {
       finishedAt: new Date('2026-12-31T10:00:08.000Z'),
     })
     expect(writes().filter(fields => fields.status)).toHaveLength(1)
+    expect(mockCompleteRunningReview).toHaveBeenCalledTimes(1)
+    expect(mockCompleteRunningReview).toHaveBeenCalledWith(RUN, lastWrite())
+  })
+
+  it('resolves without counting commits when the PR is still on the reviewed commit', async () => {
+    mockCompleteRunningReview.mockResolvedValue(null)
+    const logger = { error: vi.fn() }
+
+    const record = createReviewRecord(RUN, { repoFullName: 'acme/shop', logger })
+
+    await expect(record.done({ headSha: 'b71e04d' })).resolves.toBeUndefined()
+    expect(logger.error).not.toHaveBeenCalled()
+    expect(mockCountCommitsSince).not.toHaveBeenCalled()
+  })
+
+  it('counts the commits pushed while it ran from the commit it reviewed', async () => {
+    const moved = { pullRequestId: 5, reviewedSha: 'b71e04d', headSha: 'c0ffee1' }
+    mockCompleteRunningReview.mockResolvedValue(moved)
+
+    await createReviewRecord(RUN, { repoFullName: 'acme/shop' }).done({ headSha: 'b71e04d' })
+
+    expect(mockCountCommitsSince).toHaveBeenCalledTimes(1)
+    expect(mockCountCommitsSince).toHaveBeenCalledWith('acme/shop', moved)
+  })
+
+  it('logs commits that cannot be counted and still ends the review', async () => {
+    mockCompleteRunningReview.mockResolvedValue({ pullRequestId: 5, reviewedSha: 'b71e04d', headSha: 'c0ffee1' })
+    mockCountCommitsSince.mockRejectedValue(new Error('Bad gateway'))
+    const logger = { error: vi.fn() }
+
+    const record = createReviewRecord(RUN, { repoFullName: 'acme/shop', logger })
+
+    await expect(record.done({ headSha: 'b71e04d' })).resolves.toBeUndefined()
+    expect(logger.error).toHaveBeenCalledTimes(1)
+    expect(logger.error).toHaveBeenCalledWith(
+      `[review] Failed to save the new commits of review ${RUN.id}:`,
+      expect.any(Error)
+    )
+  })
+
+  it('stores what GitHub says about the PR of the review', async () => {
+    const pr = { number: 12, state: 'open', title: 'Keep the cart scroll', head: { sha: 'b71e04d' } }
+
+    await createReviewRecord(RUN, { repoFullName: 'acme/shop' }).pullRequest(pr)
+    await createReviewRecord(null, { repoFullName: 'acme/shop' }).pullRequest(pr)
+
+    expect(mockUpdateStoredPullRequest).toHaveBeenCalledTimes(1)
+    expect(mockUpdateStoredPullRequest).toHaveBeenCalledWith('acme/shop', pr)
+  })
+
+  it('logs a PR that cannot be stored and carries on', async () => {
+    mockUpdateStoredPullRequest.mockRejectedValue(new Error('db down'))
+    const logger = { error: vi.fn() }
+
+    const record = createReviewRecord(RUN, { repoFullName: 'acme/shop', logger })
+
+    await expect(record.pullRequest({ number: 12 })).resolves.toBeUndefined()
+
+    expect(logger.error).toHaveBeenCalledTimes(1)
+    expect(logger.error).toHaveBeenCalledWith(
+      `[review] Failed to save the pull request of review ${RUN.id}:`,
+      expect.any(Error)
+    )
   })
 
   it('redacts secrets from the summary before storing it', async () => {
     await createReviewRecord(RUN).done({ summary: 'Reads ghp_abcdefghijklmnopqrstuvwxyz0123 from the env.' })
 
-    expect(mockUpdateRunningReview).toHaveBeenCalledTimes(1)
+    expect(mockUpdateRunningReview).not.toHaveBeenCalled()
+    expect(mockCompleteRunningReview).toHaveBeenCalledTimes(1)
     expect(lastWrite().summary).toBe('Reads [redacted] from the env.')
   })
 

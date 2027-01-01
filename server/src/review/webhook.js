@@ -1,7 +1,8 @@
 import express from 'express'
 import rateLimit from 'express-rate-limit'
 import { verifySignature } from './signature.js'
-import { detectTrigger } from './trigger.js'
+import { detectPullRequestChange, detectTrigger } from './trigger.js'
+import { recordPullRequestChange } from './pr-changes.js'
 import { detectMention } from './mention-trigger.js'
 import { createIssueCommentReaction, createReviewCommentReaction } from '../github/client.js'
 import { REVIEW_KIND_MENTION_COMMAND } from '../constants.js'
@@ -64,6 +65,9 @@ export function createGithubWebhookRouter({
 
     const eventName = req.get('x-github-event')
     const reviewerLogin = getReviewerLogin()
+    const change = detectPullRequestChange({ eventName, payload })
+
+    if (change) await recordPullRequestChange(change, { logger })
 
     const job =
       detectTrigger({ eventName, payload, reviewerLogin, label, reviewOnPush, pushDebounceMs }) ??

@@ -1,5 +1,6 @@
 import { listPullRequestReviews, listReviewThreads, listIssueComments, compareCommits } from '../github/client.js'
 import { isSameLogin, shortSha } from '../github/sanitize.js'
+import { COMPARE_ANCESTOR_STATUSES } from '../constants.js'
 
 const MAX_OWN_REVIEWS = 3
 const MAX_HUMAN_REVIEWS = 10
@@ -9,7 +10,6 @@ const MAX_CONVERSATION_COMMENTS = 20
 const MAX_REVIEW_BODY_CHARS = 3000
 const MAX_COMMENT_CHARS = 1000
 const THREAD_REF_PREFIX = 'T'
-const ANCESTOR_STATUSES = new Set(['ahead', 'identical'])
 
 export async function loadReviewHistory(
   { repoFullName, prNumber, headSha, reviewerLogin, files },
@@ -79,7 +79,7 @@ function buildHistory({ reviews, threads, comments, reviewerLogin }) {
 async function loadChangesSince({ repoFullName, baseSha, headSha, files }, logger) {
   try {
     const comparison = await compareCommits(repoFullName, baseSha, headSha)
-    if (!ANCESTOR_STATUSES.has(comparison.status)) return { status: 'diverged' }
+    if (!COMPARE_ANCESTOR_STATUSES.has(comparison.status)) return { status: 'diverged' }
 
     const prFilenames = new Set(files.map(file => file.filename))
     const changed = comparison.files.filter(file => prFilenames.has(file.filename))

@@ -1,7 +1,8 @@
-import { updateRunningReview } from '../db/pr-reviews.js'
+import { completeRunningReview, updateRunningReview, updateStoredPullRequest } from '../db/pr-reviews.js'
 import { createThrottledWriter } from '../progress/throttled-writer.js'
 import { sumUsage } from '../llm/usage.js'
 import { redactSecrets } from './output-guard.js'
+import { countCommitsSince } from './pr-changes.js'
 import {
   REVIEW_FAILURE_GITHUB,
   REVIEW_FAILURE_MODEL,
@@ -44,7 +45,7 @@ function describeUsage(usage) {
   }
 }
 
-export function createReviewRecord(review, { logger = console } = {}) {
+export function createReviewRecord(review, { repoFullName = null, logger = console } = {}) {
   const state = { step: null, stepStartedMs: null, steps: [], passes: [], checksDone: 0, checksTotal: 0 }
   const spent = { model: null, usage: null }
 
@@ -54,15 +55,20 @@ export function createReviewRecord(review, { logger = console } = {}) {
     return { step, steps, passes, checksDone, checksTotal, model: spent.model, ...describeUsage(spent.usage) }
   }
 
-  async function save(fields, what) {
+  async function trySaving(what, write) {
     try {
-      await updateRunningReview(review, fields)
+      return await write()
     } catch (err) {
       logger.error(`[review] Failed to save ${what} of review ${review.id}:`, err)
+      return null
     }
   }
 
-  const writer = createThrottledWriter(() => save(snapshot(), 'the progress'), { intervalMs: WRITE_INTERVAL_MS })
+  function saveProgress() {
+    return trySaving('the progress', () => updateRunningReview(review, snapshot()))
+  }
+
+  const writer = createThrottledWriter(saveProgress, { intervalMs: WRITE_INTERVAL_MS })
 
   function changed() {
     if (review) writer.schedule()
@@ -128,29 +134,41 @@ export function createReviewRecord(review, { logger = console } = {}) {
     changed()
   }
 
-  async function finish(fields) {
+  async function pullRequest(pr) {
     if (!review) return
+
+    await trySaving('the pull request', () => updateStoredPullRequest(repoFullName, pr))
+  }
+
+  async function finish(fields, write = updateRunningReview) {
+    if (!review) return null
 
     writer.cancel()
     closeStep()
-    await save({ ...snapshot(), ...fields, finishedAt: new Date() }, 'the end')
+
+    return trySaving('the end', () => write(review, { ...snapshot(), ...fields, finishedAt: new Date() }))
   }
 
-  function done(result) {
-    return finish({ ...result, summary: redactSecrets(result.summary), status: REVIEW_STATUS_DONE })
+  async function done(result) {
+    const fields = { ...result, summary: redactSecrets(result.summary), status: REVIEW_STATUS_DONE }
+    const moved = await finish(fields, completeRunningReview)
+
+    if (!moved?.headSha) return
+
+    await trySaving('the new commits', () => countCommitsSince(repoFullName, moved))
   }
 
-  function fail(err) {
-    return finish({ status: REVIEW_STATUS_FAILED, reason: classifyFailure(err, state.step) })
+  async function fail(err) {
+    await finish({ status: REVIEW_STATUS_FAILED, reason: classifyFailure(err, state.step) })
   }
 
-  function cancel(reason) {
-    return finish({ status: REVIEW_STATUS_CANCELLED, reason })
+  async function cancel(reason) {
+    await finish({ status: REVIEW_STATUS_CANCELLED, reason })
   }
 
   function abandon() {
     writer.cancel()
   }
 
-  return { step, planPasses, startPass, planChecks, checkDone, addUsage, done, fail, cancel, abandon }
+  return { step, pullRequest, planPasses, startPass, planChecks, checkDone, addUsage, done, fail, cancel, abandon }
 }

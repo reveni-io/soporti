@@ -1,7 +1,13 @@
-import { and, asc, eq, gte, inArray, isNull, lte, notInArray, or, sql } from 'drizzle-orm'
+import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, notInArray, or, sql } from 'drizzle-orm'
 import { getDb } from './index.js'
 import { reviewJobs } from './schema.js'
-import { closeUnfinishedReview, recordReviewRequest, requeueInterruptedReviews, startReview } from './pr-reviews.js'
+import {
+  cancelClosedPullRequestReviews,
+  closeUnfinishedReview,
+  recordReviewRequest,
+  requeueInterruptedReviews,
+  startReview,
+} from './pr-reviews.js'
 
 const QUEUED = 'queued'
 const RUNNING = 'running'
@@ -48,13 +54,15 @@ function isFree(busySupersedeKeys) {
   return or(isNull(reviewJobs.supersedeKey), notInArray(reviewJobs.supersedeKey, busySupersedeKeys))
 }
 
+function lockJobsOf(tx, key) {
+  return tx.execute(sql`select pg_advisory_xact_lock(${REVIEW_JOB_LOCK_NAMESPACE}, hashtext(${key}))`)
+}
+
 export async function saveReviewJob(job) {
   const now = new Date()
 
   return getDb().transaction(async tx => {
-    await tx.execute(
-      sql`select pg_advisory_xact_lock(${REVIEW_JOB_LOCK_NAMESPACE}, hashtext(${job.supersedeKey ?? job.dedupeKey}))`
-    )
+    await lockJobsOf(tx, job.supersedeKey ?? job.dedupeKey)
 
     const rows = await tx.select(MATCHED_COLUMNS).from(reviewJobs).where(matchesJob(job)).for('update')
     const duplicate = rows.find(row => row.dedupeKey === job.dedupeKey)
@@ -135,6 +143,23 @@ export async function findReviewJobIds(ids) {
   const rows = await getDb().select({ id: reviewJobs.id }).from(reviewJobs).where(inArray(reviewJobs.id, ids))
 
   return new Set(rows.map(row => row.id))
+}
+
+export async function dropWaitingReviewJobs(supersedeKey) {
+  return getDb().transaction(async tx => {
+    await lockJobsOf(tx, supersedeKey)
+
+    const dropped = await tx
+      .delete(reviewJobs)
+      .where(
+        and(eq(reviewJobs.supersedeKey, supersedeKey), eq(reviewJobs.status, QUEUED), isNotNull(reviewJobs.reviewId))
+      )
+      .returning({ reviewId: reviewJobs.reviewId })
+
+    await cancelClosedPullRequestReviews(tx, reviewIdsOf(dropped))
+
+    return dropped.length
+  })
 }
 
 export async function finishReviewJob(id, review) {

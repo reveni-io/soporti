@@ -1,9 +1,28 @@
-import { REVIEW_KIND_SYNCHRONIZE } from '../constants.js'
+import {
+  PR_ACTION_CLOSED,
+  PR_ACTION_EDITED,
+  PR_ACTION_REOPENED,
+  PR_ACTION_SYNCHRONIZE,
+  REVIEW_KIND_SYNCHRONIZE,
+} from '../constants.js'
 
 const REPO_FULL_NAME = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/
+const PULL_REQUEST_EVENT = 'pull_request'
+const TRACKED_CHANGES = new Set([PR_ACTION_CLOSED, PR_ACTION_REOPENED, PR_ACTION_EDITED, PR_ACTION_SYNCHRONIZE])
+
+export function detectPullRequestChange({ eventName, payload }) {
+  if (eventName !== PULL_REQUEST_EVENT || !TRACKED_CHANGES.has(payload?.action)) return null
+
+  const pr = payload.pull_request
+  const repoFullName = payload.repository?.full_name
+
+  if (!pr?.number || !repoFullName || !REPO_FULL_NAME.test(repoFullName)) return null
+
+  return { action: payload.action, repoFullName, pr }
+}
 
 export function detectTrigger({ eventName, payload, reviewerLogin, label, reviewOnPush = false, pushDebounceMs = 0 }) {
-  if (eventName !== 'pull_request') return null
+  if (eventName !== PULL_REQUEST_EVENT) return null
 
   const pr = payload?.pull_request
   if (!pr || pr.state !== 'open') return null
