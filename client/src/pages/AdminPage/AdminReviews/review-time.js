@@ -4,23 +4,36 @@ const SECONDS_PER_HOUR = 3600
 const MS_PER_MINUTE = MS_PER_SECOND * SECONDS_PER_MINUTE
 const MS_PER_HOUR = MS_PER_SECOND * SECONDS_PER_HOUR
 const HOURS_PER_DAY = 24
+const MS_PER_DAY = MS_PER_HOUR * HOURS_PER_DAY
 
 function elapsedMs(from, to) {
   return Math.max(0, new Date(to) - new Date(from))
+}
+
+function startOfDay(value) {
+  const date = new Date(value)
+
+  date.setHours(0, 0, 0, 0)
+
+  return date
+}
+
+function calendarDaysBetween(from, to) {
+  return Math.round((startOfDay(to) - startOfDay(from)) / MS_PER_DAY)
 }
 
 export function describeAgo(value, now) {
   const elapsed = elapsedMs(value, now)
   const hours = Math.floor(elapsed / MS_PER_HOUR)
   const minutes = Math.floor(elapsed / MS_PER_MINUTE)
-  const days = Math.floor(hours / HOURS_PER_DAY)
 
   if (minutes < 1) return 'just now'
   if (hours < 1) return `${minutes} min ago`
-  if (days < 1) return `${hours} h ago`
-  if (days === 1) return 'yesterday'
+  if (hours < HOURS_PER_DAY) return `${hours} h ago`
 
-  return `${days} days ago`
+  const days = calendarDaysBetween(value, now)
+
+  return days === 1 ? 'yesterday' : `${days} days ago`
 }
 
 export function formatDuration(ms) {

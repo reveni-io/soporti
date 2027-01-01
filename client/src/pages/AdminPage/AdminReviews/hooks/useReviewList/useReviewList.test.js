@@ -1,8 +1,9 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { useReviewList } from './useReviewList.js'
 
 const CLOCK_AHEAD_MS = 60_000
+const POLL_INTERVAL_MS = 5000
 const IDLE_ACTIVITY = { concurrency: 1, webhookConfigured: true, running: [], waiting: [], lastFinishedAt: null }
 
 function respond(body, status = 200) {
@@ -29,6 +30,10 @@ function listUrls() {
 
 beforeEach(() => {
   vi.restoreAllMocks()
+})
+
+afterEach(() => {
+  vi.useRealTimers()
 })
 
 describe('useReviewList', () => {
@@ -58,6 +63,7 @@ describe('useReviewList', () => {
     const { result } = renderHook(() => useReviewList({ token: 'tok', onLogout: vi.fn() }))
     await waitFor(() => expect(result.current.loading).toBe(false))
     act(() => result.current.setPage(2))
+
     await waitFor(() => expect(result.current.isUpdating).toBe(false))
 
     act(() => result.current.selectTab('closed'))
@@ -67,6 +73,7 @@ describe('useReviewList', () => {
     await waitFor(() => expect(listUrls()).toHaveLength(3))
     expect(listUrls()[2]).toContain('tab=closed&page=1')
     await act(async () => closed.resolve())
+
     expect(result.current.isUpdating).toBe(false)
     expect(result.current.data.list.total).toBe(3)
   })
@@ -76,6 +83,7 @@ describe('useReviewList', () => {
     const { result } = renderHook(() => useReviewList({ token: 'tok', onLogout: vi.fn() }))
     await waitFor(() => expect(result.current.loading).toBe(false))
     act(() => result.current.setPage(2))
+
     await waitFor(() => expect(listUrls()).toHaveLength(2))
     await waitFor(() => expect(result.current.isUpdating).toBe(false))
 
@@ -84,6 +92,36 @@ describe('useReviewList', () => {
     expect(result.current.isUpdating).toBe(false)
     expect(listUrls()).toHaveLength(2)
     expect(listUrls()[1]).toContain('tab=open&page=2')
+  })
+
+  it('keeps polling while a listed review is still queued or running, though nothing runs or waits', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const running = { id: 1, repoFullName: 'acme/shop', prNumber: 1284, review: { id: 31, status: 'running' } }
+    global.fetch = routeFetch(() => listBody({ pullRequests: [running] }))
+    const { result } = renderHook(() => useReviewList({ token: 'tok', onLogout: vi.fn() }))
+    await waitFor(() => expect(result.current.loading).toBe(false))
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS)
+    })
+
+    expect(listUrls()).toHaveLength(2)
+    expect(listUrls()[1]).toContain('tab=open&page=1')
+  })
+
+  it('stops polling when nothing runs, waits or shows as live in the list', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const reviewed = { id: 1, repoFullName: 'acme/shop', prNumber: 1284, review: { id: 31, status: 'done' } }
+    global.fetch = routeFetch(() => listBody({ pullRequests: [reviewed] }))
+    const { result } = renderHook(() => useReviewList({ token: 'tok', onLogout: vi.fn() }))
+    await waitFor(() => expect(result.current.loading).toBe(false))
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS * 3)
+    })
+
+    expect(listUrls()).toHaveLength(1)
+    expect(listUrls()[0]).toContain('tab=open&page=1')
   })
 
   it('goes back to the last page when the list got shorter than the page it is on', async () => {

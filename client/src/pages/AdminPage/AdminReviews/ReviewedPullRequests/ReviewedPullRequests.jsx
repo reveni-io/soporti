@@ -16,7 +16,7 @@ const TABS = [
   { value: REVIEWED_PR_TAB_ALL, label: 'All', empty: 'No pull request has been reviewed.' },
 ]
 
-export default function ReviewedPullRequests({ list, activity, now, tab, isUpdating, onSelectTab, onPage }) {
+export default function ReviewedPullRequests({ list, activity, now, tab, shownTab, isUpdating, onSelectTab, onPage }) {
   if (list.counts.all === 0) {
     return (
       <section className="card reviewed-prs__none">
@@ -51,7 +51,7 @@ export default function ReviewedPullRequests({ list, activity, now, tab, isUpdat
           pageSize={list.pageSize}
           total={list.total}
           onPage={onPage}
-          empty={TABS.find(entry => entry.value === tab).empty}
+          empty={TABS.find(entry => entry.value === shownTab).empty}
         />
       </div>
     </section>

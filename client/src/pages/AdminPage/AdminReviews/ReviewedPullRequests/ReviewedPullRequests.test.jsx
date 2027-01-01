@@ -72,6 +72,7 @@ describe('ReviewedPullRequests', () => {
         activity={activity}
         now={NOW}
         tab="all"
+        shownTab="all"
         isUpdating={false}
         onSelectTab={vi.fn()}
         onPage={vi.fn()}
@@ -102,6 +103,7 @@ describe('ReviewedPullRequests', () => {
         activity={NO_ACTIVITY}
         now={NOW}
         tab="open"
+        shownTab="open"
         isUpdating={false}
         onSelectTab={onSelectTab}
         onPage={vi.fn()}
@@ -125,6 +127,7 @@ describe('ReviewedPullRequests', () => {
         activity={NO_ACTIVITY}
         now={NOW}
         tab="closed"
+        shownTab="closed"
         isUpdating
         onSelectTab={vi.fn()}
         onPage={vi.fn()}
@@ -145,6 +148,7 @@ describe('ReviewedPullRequests', () => {
         activity={NO_ACTIVITY}
         now={NOW}
         tab="open"
+        shownTab="open"
         isUpdating={false}
         onSelectTab={vi.fn()}
         onPage={onPage}
@@ -164,6 +168,7 @@ describe('ReviewedPullRequests', () => {
         activity={NO_ACTIVITY}
         now={NOW}
         tab="open"
+        shownTab="open"
         isUpdating={false}
         onSelectTab={vi.fn()}
         onPage={vi.fn()}
@@ -173,6 +178,24 @@ describe('ReviewedPullRequests', () => {
     expect(screen.getByText('No open pull request has been reviewed.')).toBeInTheDocument()
   })
 
+  it('keeps the empty sentence of the tab still shown while the picked one loads', () => {
+    render(
+      <ReviewedPullRequests
+        list={listWith([], { counts: { open: 0, closed: 4, all: 4 } })}
+        activity={NO_ACTIVITY}
+        now={NOW}
+        tab="closed"
+        shownTab="open"
+        isUpdating
+        onSelectTab={vi.fn()}
+        onPage={vi.fn()}
+      />
+    )
+
+    expect(screen.getByText('No open pull request has been reviewed.')).toBeInTheDocument()
+    expect(screen.queryByText('No reviewed pull request has been merged or closed yet.')).not.toBeInTheDocument()
+  })
+
   it('explains how to get a first review when there are none at all', () => {
     render(
       <ReviewedPullRequests
@@ -180,6 +203,7 @@ describe('ReviewedPullRequests', () => {
         activity={NO_ACTIVITY}
         now={NOW}
         tab="open"
+        shownTab="open"
         isUpdating={false}
         onSelectTab={vi.fn()}
         onPage={vi.fn()}

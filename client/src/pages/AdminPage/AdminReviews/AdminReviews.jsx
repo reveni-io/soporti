@@ -27,6 +27,7 @@ export default function AdminReviews({ token, onLogout }) {
         activity={activity}
         now={now}
         tab={tab}
+        shownTab={data.tab}
         isUpdating={isUpdating}
         onSelectTab={selectTab}
         onPage={setPage}

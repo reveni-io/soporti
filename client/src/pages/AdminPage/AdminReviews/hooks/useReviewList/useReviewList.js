@@ -2,12 +2,17 @@ import { useCallback, useEffect, useState } from 'react'
 import { usePolledResource } from '../../../../../hooks/usePolledResource/usePolledResource.js'
 import { REVIEWED_PR_TAB_OPEN } from '../../../../../constants.js'
 import { getReviewActivity, listReviewedPullRequests } from '../../../../../services/services.js'
+import { isUnfinished } from '../../review-text.js'
 
 const POLL_INTERVAL_MS = 5000
 const FIRST_PAGE = 1
 
 function isActive(activity) {
   return activity.running.length + activity.waiting.length > 0
+}
+
+function hasLiveRow(list) {
+  return list.pullRequests.some(pr => pr.review && isUnfinished(pr.review))
 }
 
 function lastPageOf(list) {
@@ -37,7 +42,7 @@ export function useReviewList({ token, onLogout }) {
   const { data, loading, error } = usePolledResource(fetchScreen, {
     token,
     intervalMs: POLL_INTERVAL_MS,
-    shouldPoll: screen => isActive(screen.activity) || !isShowing(screen),
+    shouldPoll: screen => isActive(screen.activity) || hasLiveRow(screen.list) || !isShowing(screen),
     onLogout,
   })
 

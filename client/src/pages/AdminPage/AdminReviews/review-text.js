@@ -61,6 +61,10 @@ function describeChecksShort(done, total) {
 const LONG_PROGRESS = { [REVIEW_STEP_FINDING]: describePassesDone, [REVIEW_STEP_CHECKING]: describeChecksDone }
 const SHORT_PROGRESS = { [REVIEW_STEP_FINDING]: describePassesShort, [REVIEW_STEP_CHECKING]: describeChecksShort }
 
+export function isUnfinished(review) {
+  return review.status === REVIEW_STATUS_QUEUED || review.status === REVIEW_STATUS_RUNNING
+}
+
 export function pullRequestUrl({ repoFullName, prNumber }) {
   return `${GITHUB_URL}/${repoFullName}/pull/${prNumber}`
 }

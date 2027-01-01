@@ -191,16 +191,21 @@ describe('AdminReviews', () => {
         <AdminReviews token="tok" onLogout={vi.fn()} />
       </MemoryRouter>
     )
+
     await advance(0)
+
     expect(screen.getByText('6 of 49 passes')).toBeInTheDocument()
 
     await advance(POLL_INTERVAL_MS)
+
     expect(screen.getByText('Next in line')).toBeInTheDocument()
 
     await advance(POLL_INTERVAL_MS)
+
     expect(screen.getByText('Reviewed')).toBeInTheDocument()
 
     await advance(POLL_INTERVAL_MS * 4)
+
     expect(global.fetch).toHaveBeenCalledTimes(6)
     expect(global.fetch.mock.calls.map(([url]) => url.replace(API_PREFIX_RE, '/api'))).toEqual([
       '/api/admin/reviews/activity',
@@ -270,6 +275,7 @@ describe('AdminReviews', () => {
     )
 
     await vi.waitFor(() => expect(onLogout).toHaveBeenCalledTimes(1))
+    expect(onLogout).toHaveBeenCalledWith()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 

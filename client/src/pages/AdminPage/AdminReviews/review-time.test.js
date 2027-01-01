@@ -1,18 +1,18 @@
 import { describe, it, expect } from 'vitest'
 import { capitalize, describeAgo, formatDuration } from './review-time.js'
 
-const NOW = new Date('2027-01-01T12:00:00Z')
-
 describe('describeAgo', () => {
   it.each([
-    ['2027-01-01T11:59:30Z', 'just now'],
-    ['2027-01-01T11:48:00Z', '12 min ago'],
-    ['2027-01-01T09:00:00Z', '3 h ago'],
-    ['2026-12-31T10:00:00Z', 'yesterday'],
-    ['2026-12-28T12:00:00Z', '4 days ago'],
-    ['2027-01-01T12:00:20Z', 'just now'],
-  ])('describes %s as %s', (value, expected) => {
-    expect(describeAgo(value, NOW)).toBe(expected)
+    [new Date(2027, 0, 1, 11, 59, 30), new Date(2027, 0, 1, 12), 'just now'],
+    [new Date(2027, 0, 1, 11, 48), new Date(2027, 0, 1, 12), '12 min ago'],
+    [new Date(2027, 0, 1, 9), new Date(2027, 0, 1, 12), '3 h ago'],
+    [new Date(2026, 11, 31, 23, 30), new Date(2027, 0, 1, 1, 30), '2 h ago'],
+    [new Date(2026, 11, 31, 10), new Date(2027, 0, 1, 12), 'yesterday'],
+    [new Date(2026, 11, 30, 23, 50), new Date(2027, 0, 1, 0, 10), '2 days ago'],
+    [new Date(2026, 11, 28, 12), new Date(2027, 0, 1, 12), '4 days ago'],
+    [new Date(2027, 0, 1, 12, 0, 20), new Date(2027, 0, 1, 12), 'just now'],
+  ])('describes %s, seen at %s, as %s', (value, now, expected) => {
+    expect(describeAgo(value, now)).toBe(expected)
   })
 })
 
