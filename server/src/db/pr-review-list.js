@@ -1,0 +1,343 @@
+import { and, asc, desc, eq, ilike, inArray, ne, or, sql } from 'drizzle-orm'
+import { getDb } from './index.js'
+import { prReviews, reviewJobs, reviewedPullRequests } from './schema.js'
+import { redactSecrets } from '../review/output-guard.js'
+import { toContainsPattern } from '../sessions/conversation-search.js'
+import {
+  PR_STATE_OPEN,
+  REVIEW_JOB_RUNNING,
+  REVIEW_KIND_MENTION,
+  REVIEW_PASS_COMPLETED,
+  REVIEW_PASS_FAILED,
+  REVIEW_STATUS_CANCELLED,
+  REVIEW_STATUS_DONE,
+  REVIEW_STATUS_FAILED,
+  REVIEW_STATUS_QUEUED,
+  REVIEW_STATUS_RUNNING,
+  REVIEWED_PR_TAB_CLOSED,
+  REVIEWED_PR_TAB_OPEN,
+} from '../constants.js'
+
+const UNFINISHED_STATUSES = [REVIEW_STATUS_QUEUED, REVIEW_STATUS_RUNNING]
+const FINISHED_STATUSES = [REVIEW_STATUS_DONE, REVIEW_STATUS_FAILED]
+const DONE_PASS_STATUSES = new Set([REVIEW_PASS_COMPLETED, REVIEW_PASS_FAILED])
+const NUMBER_QUERY_RE = /^#?(\d{1,9})$/
+
+const SHOWN_REVIEW_RANKS = {
+  [REVIEW_STATUS_QUEUED]: 0,
+  [REVIEW_STATUS_RUNNING]: 0,
+  [REVIEW_STATUS_DONE]: 1,
+  [REVIEW_STATUS_FAILED]: 1,
+  [REVIEW_STATUS_CANCELLED]: 2,
+}
+const LOWEST_RANK = 3
+
+const ACTIVITY_COLUMNS = {
+  jobId: reviewJobs.id,
+  jobStatus: reviewJobs.status,
+  requestedAt: reviewJobs.createdAt,
+  startsAt: reviewJobs.notBefore,
+  startedAt: reviewJobs.startedAt,
+  kind: sql`${reviewJobs.job}->>'kind'`,
+  repoFullName: sql`${reviewJobs.job}->>'repoFullName'`,
+  prNumber: sql`(${reviewJobs.job}->>'prNumber')::int`,
+  jobTitle: sql`${reviewJobs.job}->>'title'`,
+  commentAuthor: sql`${reviewJobs.job}->>'commentAuthor'`,
+  reviewId: prReviews.id,
+  requestedBy: prReviews.requestedBy,
+  restarts: prReviews.restarts,
+  step: prReviews.step,
+  passes: sql`case when ${reviewJobs.status} = ${REVIEW_JOB_RUNNING} then ${prReviews.passes} end`.mapWith(
+    prReviews.passes
+  ),
+  checksDone: prReviews.checksDone,
+  checksTotal: prReviews.checksTotal,
+  title: reviewedPullRequests.title,
+  changedFiles: reviewedPullRequests.changedFiles,
+}
+
+const PULL_REQUEST_COLUMNS = {
+  id: reviewedPullRequests.id,
+  repoFullName: reviewedPullRequests.repoFullName,
+  prNumber: reviewedPullRequests.prNumber,
+  title: reviewedPullRequests.title,
+  state: reviewedPullRequests.state,
+  openedAt: reviewedPullRequests.openedAt,
+  mergedAt: reviewedPullRequests.mergedAt,
+  closedAt: reviewedPullRequests.closedAt,
+  commitsSinceReview: reviewedPullRequests.commitsSinceReview,
+  hasCommitsSinceReview: reviewedPullRequests.hasCommitsSinceReview,
+}
+
+const REVIEW_SUMMARY_COLUMNS = {
+  id: prReviews.id,
+  pullRequestId: prReviews.pullRequestId,
+  status: prReviews.status,
+  reason: prReviews.reason,
+  approved: prReviews.approved,
+  requestedAt: prReviews.requestedAt,
+  finishedAt: prReviews.finishedAt,
+}
+
+const REVIEW_COLUMNS = {
+  id: prReviews.id,
+  status: prReviews.status,
+  reason: prReviews.reason,
+  kind: prReviews.kind,
+  requestedBy: prReviews.requestedBy,
+  requestedAt: prReviews.requestedAt,
+  startedAt: prReviews.startedAt,
+  finishedAt: prReviews.finishedAt,
+  restarts: prReviews.restarts,
+  step: prReviews.step,
+  steps: prReviews.steps,
+  passes: prReviews.passes,
+  checksDone: prReviews.checksDone,
+  checksTotal: prReviews.checksTotal,
+  headSha: prReviews.headSha,
+  model: prReviews.model,
+  approved: prReviews.approved,
+  reviewUrl: prReviews.reviewUrl,
+  repoFullName: reviewedPullRequests.repoFullName,
+  prNumber: reviewedPullRequests.prNumber,
+  title: reviewedPullRequests.title,
+  changedFiles: reviewedPullRequests.changedFiles,
+  additions: reviewedPullRequests.additions,
+  deletions: reviewedPullRequests.deletions,
+  prHeadSha: reviewedPullRequests.headSha,
+}
+
+function countDonePasses(passes) {
+  return passes.filter(pass => DONE_PASS_STATUSES.has(pass.status)).length
+}
+
+function describeJob(row) {
+  const askedBy = row.kind === REVIEW_KIND_MENTION ? row.commentAuthor : row.requestedBy
+
+  return {
+    jobId: row.jobId,
+    kind: row.kind,
+    reviewId: row.reviewId,
+    repoFullName: row.repoFullName,
+    prNumber: row.prNumber,
+    title: row.title ?? redactSecrets(row.jobTitle ?? ''),
+    requestedBy: askedBy ?? null,
+    requestedAt: row.requestedAt,
+    restarts: row.restarts ?? 0,
+  }
+}
+
+function describeRunningJob(row) {
+  const passes = row.passes ?? []
+
+  return {
+    ...describeJob(row),
+    startedAt: row.startedAt,
+    step: row.step,
+    passesDone: countDonePasses(passes),
+    passesTotal: passes.length,
+    checksDone: row.checksDone ?? 0,
+    checksTotal: row.checksTotal ?? 0,
+    changedFiles: row.changedFiles,
+  }
+}
+
+function describeWaitingJob(row, index) {
+  return { ...describeJob(row), position: index + 1, startsAt: row.startsAt }
+}
+
+export async function listReviewActivity() {
+  const [jobs, [finished]] = await Promise.all([
+    getDb()
+      .select(ACTIVITY_COLUMNS)
+      .from(reviewJobs)
+      .leftJoin(prReviews, eq(prReviews.id, reviewJobs.reviewId))
+      .leftJoin(reviewedPullRequests, eq(reviewedPullRequests.id, prReviews.pullRequestId))
+      .orderBy(asc(reviewJobs.notBefore), asc(reviewJobs.id)),
+    getDb()
+      .select({ lastFinishedAt: sql`max(${prReviews.finishedAt})`.mapWith(prReviews.finishedAt) })
+      .from(prReviews)
+      .where(inArray(prReviews.status, FINISHED_STATUSES)),
+  ])
+  const isRunning = job => job.jobStatus === REVIEW_JOB_RUNNING
+
+  return {
+    running: jobs.filter(isRunning).map(describeRunningJob),
+    waiting: jobs.filter(job => !isRunning(job)).map(describeWaitingJob),
+    lastFinishedAt: finished?.lastFinishedAt ?? null,
+  }
+}
+
+function matchesNumber(query) {
+  const match = NUMBER_QUERY_RE.exec(query)
+
+  return match ? eq(reviewedPullRequests.prNumber, Number(match[1])) : undefined
+}
+
+function matchesFilters({ query, repo }) {
+  const byRepo = repo ? eq(reviewedPullRequests.repoFullName, repo) : undefined
+  const byQuery = query
+    ? or(ilike(reviewedPullRequests.title, toContainsPattern(query)), matchesNumber(query))
+    : undefined
+
+  return and(byRepo, byQuery)
+}
+
+function isOpen() {
+  return eq(reviewedPullRequests.state, PR_STATE_OPEN)
+}
+
+function isClosed() {
+  return ne(reviewedPullRequests.state, PR_STATE_OPEN)
+}
+
+function matchesTab(tab) {
+  if (tab === REVIEWED_PR_TAB_OPEN) return isOpen()
+  if (tab === REVIEWED_PR_TAB_CLOSED) return isClosed()
+
+  return undefined
+}
+
+function hasUnfinishedReview() {
+  const unfinished = inArray(prReviews.status, UNFINISHED_STATUSES)
+
+  return sql`${reviewedPullRequests.id} in (select ${prReviews.pullRequestId} from ${prReviews} where ${unfinished})`
+}
+
+function shownAt() {
+  const { state, openedAt, mergedAt, closedAt, createdAt } = reviewedPullRequests
+  const stateChangedAt = sql`case when ${state} = ${PR_STATE_OPEN} then ${openedAt} else coalesce(${mergedAt}, ${closedAt}) end`
+
+  return sql`coalesce(${stateChangedAt}, ${createdAt})`
+}
+
+async function countByTab(filters) {
+  const [counts] = await getDb()
+    .select({
+      open: sql`(count(*) filter (where ${isOpen()}))::int`,
+      closed: sql`(count(*) filter (where ${isClosed()}))::int`,
+      all: sql`count(*)::int`,
+    })
+    .from(reviewedPullRequests)
+    .where(filters)
+
+  return counts ?? { open: 0, closed: 0, all: 0 }
+}
+
+async function listRepos() {
+  const rows = await getDb()
+    .selectDistinct({ repoFullName: reviewedPullRequests.repoFullName })
+    .from(reviewedPullRequests)
+    .orderBy(asc(reviewedPullRequests.repoFullName))
+
+  return rows.map(row => row.repoFullName)
+}
+
+function listPage({ tab, filters, page, pageSize }) {
+  return getDb()
+    .select(PULL_REQUEST_COLUMNS)
+    .from(reviewedPullRequests)
+    .where(and(matchesTab(tab), filters))
+    .orderBy(desc(hasUnfinishedReview()), desc(shownAt()), desc(reviewedPullRequests.id))
+    .limit(pageSize)
+    .offset((page - 1) * pageSize)
+}
+
+async function listReviewsOf(pullRequests) {
+  if (pullRequests.length === 0) return []
+
+  const ids = pullRequests.map(pr => pr.id)
+
+  return getDb().select(REVIEW_SUMMARY_COLUMNS).from(prReviews).where(inArray(prReviews.pullRequestId, ids))
+}
+
+function rankOf(review) {
+  return SHOWN_REVIEW_RANKS[review.status] ?? LOWEST_RANK
+}
+
+function outranks(review, other) {
+  if (rankOf(review) !== rankOf(other)) return rankOf(review) < rankOf(other)
+
+  return review.id > other.id
+}
+
+function pickShownReview(reviews) {
+  return reviews.reduce((shown, review) => (!shown || outranks(review, shown) ? review : shown), null)
+}
+
+function describeReviewSummary(review) {
+  if (!review) return null
+
+  const { id, status, reason, approved, requestedAt, finishedAt } = review
+
+  return { id, status, reason, approved, requestedAt, finishedAt }
+}
+
+function describePullRequest(pr, reviews) {
+  const own = reviews.filter(review => review.pullRequestId === pr.id)
+
+  return {
+    id: pr.id,
+    repoFullName: pr.repoFullName,
+    prNumber: pr.prNumber,
+    title: pr.title,
+    state: pr.state,
+    openedAt: pr.openedAt,
+    mergedAt: pr.mergedAt,
+    closedAt: pr.closedAt,
+    commitsSinceReview: pr.commitsSinceReview,
+    hasCommitsSinceReview: pr.hasCommitsSinceReview,
+    reviewsDone: own.filter(review => review.status === REVIEW_STATUS_DONE).length,
+    review: describeReviewSummary(pickShownReview(own)),
+  }
+}
+
+export async function listReviewedPullRequests({ tab, query, repo, page, pageSize }) {
+  const filters = matchesFilters({ query, repo })
+  const [counts, pullRequests, repos] = await Promise.all([
+    countByTab(filters),
+    listPage({ tab, filters, page, pageSize }),
+    listRepos(),
+  ])
+  const reviews = await listReviewsOf(pullRequests)
+
+  return {
+    pullRequests: pullRequests.map(pr => describePullRequest(pr, reviews)),
+    counts,
+    total: counts[tab],
+    repos,
+  }
+}
+
+function describePass(pass) {
+  const { lens, part, parts, paths, status, startedAt, durationMs, proposed } = pass
+
+  return { lens, part, parts, paths, status, startedAt, durationMs, proposed }
+}
+
+function describeStep({ name, startedAt, durationMs }) {
+  return { name, startedAt, durationMs }
+}
+
+function describeReview(row) {
+  const isUnfinished = UNFINISHED_STATUSES.includes(row.status)
+  const { prHeadSha, headSha, steps, passes, ...fields } = row
+
+  return {
+    ...fields,
+    commit: headSha ?? (isUnfinished ? prHeadSha : null),
+    steps: steps.map(describeStep),
+    passes: passes.map(describePass),
+  }
+}
+
+export async function findReview(id) {
+  const [row] = await getDb()
+    .select(REVIEW_COLUMNS)
+    .from(prReviews)
+    .innerJoin(reviewedPullRequests, eq(reviewedPullRequests.id, prReviews.pullRequestId))
+    .where(eq(prReviews.id, id))
+    .limit(1)
+
+  return row ? describeReview(row) : null
+}
