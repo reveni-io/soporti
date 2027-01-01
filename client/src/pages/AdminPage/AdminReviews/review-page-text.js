@@ -4,6 +4,8 @@ import {
   REVIEW_STATUS_FAILED,
   REVIEW_STATUS_QUEUED,
   REVIEW_STATUS_RUNNING,
+  REVIEW_STEP_STATE_NEXT,
+  REVIEW_STEP_STATE_WAS,
 } from '../../../constants.js'
 import {
   REVIEW_STEPS,
@@ -20,9 +22,7 @@ const NUMBER_FORMAT = new Intl.NumberFormat('en-US')
 const WAITING_AFTER_UPDATE =
   'Soporti was updated in the middle of this review, so it waits to start again. Nothing was lost.'
 
-export const STEP_WAS = 'was'
 const STEP_NOW = 'now'
-export const STEP_NEXT = 'next'
 const STEP_STOPPED = 'stopped'
 
 export function describeSize({ changedFiles, additions, deletions }) {
@@ -88,8 +88,8 @@ export function stepStates(review) {
   const currentState = isUnfinished(review) ? STEP_NOW : STEP_STOPPED
 
   return REVIEW_STEPS.map((step, index) => {
-    if (index < current) return { ...step, state: STEP_WAS }
+    if (index < current) return { ...step, state: REVIEW_STEP_STATE_WAS }
 
-    return { ...step, state: index === current ? currentState : STEP_NEXT }
+    return { ...step, state: index === current ? currentState : REVIEW_STEP_STATE_NEXT }
   })
 }

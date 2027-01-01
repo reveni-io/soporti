@@ -2,19 +2,28 @@ import { describe, it, expect } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import ReviewSteps from './ReviewSteps.jsx'
 
+function spokenText(element) {
+  return [...element.childNodes]
+    .filter(node => node.nodeType === Node.TEXT_NODE || node.getAttribute('aria-hidden') !== 'true')
+    .map(node => node.textContent)
+    .join('')
+}
+
 describe('ReviewSteps', () => {
   it('lists the five steps in order and marks the one running as the current step', () => {
     render(<ReviewSteps review={{ status: 'running', step: 'finding' }} />)
 
     const steps = within(screen.getByRole('list', { name: 'Steps' })).getAllByRole('listitem')
 
-    expect(steps.map(step => step.textContent)).toEqual([
+    expect(steps.map(spokenText)).toEqual([
       'Getting the code',
       'Reading the pull request',
-      '3Looking for problems',
-      '4Checking the findings',
-      '5Posting',
+      'Looking for problems',
+      'Checking the findings',
+      'Posting',
     ])
+    expect(within(steps[2]).getByText('3')).toBeInTheDocument()
+    expect(within(steps[4]).getByText('5')).toBeInTheDocument()
     expect(steps[2]).toHaveAttribute('aria-current', 'step')
     expect(steps.filter(step => step.hasAttribute('aria-current'))).toHaveLength(1)
   })
@@ -25,7 +34,8 @@ describe('ReviewSteps', () => {
     const steps = within(screen.getByRole('list', { name: 'Steps' })).getAllByRole('listitem')
 
     expect(steps[1]).toHaveAttribute('aria-current', 'step')
-    expect(steps[1]).toHaveTextContent('2Reading the pull request')
+    expect(spokenText(steps[1])).toBe('Reading the pull request')
+    expect(within(steps[1]).getByText('2')).toBeInTheDocument()
   })
 
   it('marks no current step once the review finished', () => {
@@ -34,7 +44,7 @@ describe('ReviewSteps', () => {
     const steps = within(screen.getByRole('list', { name: 'Steps' })).getAllByRole('listitem')
 
     expect(steps.some(step => step.hasAttribute('aria-current'))).toBe(false)
-    expect(steps.map(step => step.textContent)).toEqual([
+    expect(steps.map(spokenText)).toEqual([
       'Getting the code',
       'Reading the pull request',
       'Looking for problems',

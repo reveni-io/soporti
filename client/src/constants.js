@@ -286,5 +286,8 @@ export const REVIEW_STEPS = [
   { id: 'posting', label: 'Posting' },
 ]
 
+export const REVIEW_STEP_STATE_WAS = 'was'
+export const REVIEW_STEP_STATE_NEXT = 'next'
+
 export const WRAPPED_SEEN_KEY = 'soporti_wrapped_seen'
 export const WRAPPED_BANNER_DISMISSED_KEY = 'soporti_wrapped_banner_dismissed'

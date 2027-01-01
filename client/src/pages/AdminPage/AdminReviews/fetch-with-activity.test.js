@@ -4,6 +4,7 @@ import { fetchWithActivity } from './fetch-with-activity.js'
 
 const CLOCK_AHEAD_MS = 90_000
 const ACTIVITY_PATH = '/api/admin/reviews/activity'
+const CLOCK_TOLERANCE_MS = 1000
 
 beforeEach(() => {
   vi.restoreAllMocks()
@@ -25,7 +26,7 @@ describe('fetchWithActivity', () => {
 
     expect(screen.main).toEqual({ id: 40 })
     expect(screen.activity).toEqual({ now: serverNow, ...idleReviewActivityFixture })
-    expect(Math.abs(screen.clockOffsetMs - CLOCK_AHEAD_MS)).toBeLessThan(1000)
+    expect(Math.abs(screen.clockOffsetMs - CLOCK_AHEAD_MS)).toBeLessThan(CLOCK_TOLERANCE_MS)
     expect(fetchMain).toHaveBeenCalledTimes(1)
     expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(global.fetch.mock.calls[0][0]).toContain(ACTIVITY_PATH)
