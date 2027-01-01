@@ -141,15 +141,16 @@ describe('updateStoredPullRequest', () => {
     user: { login: 'dana' },
   }
 
-  it('updates a stored PR with what GitHub says about it, without its author, and returns its id', async () => {
-    results = [[{ id: 5 }]]
+  it('updates a stored PR with what GitHub says about it, without its author, and returns its id and state', async () => {
+    results = [[{ id: 5, state: 'merged' }]]
 
-    const id = await updateStoredPullRequest('acme/shop', MERGED)
+    const stored = await updateStoredPullRequest('acme/shop', MERGED)
 
     const [update] = updatesOf(reviewedPullRequests)
 
     expect(updatesOf(reviewedPullRequests)).toHaveLength(1)
-    expect(id).toBe(5)
+    expect(calls.filter(call => call.op === 'select')).toHaveLength(0)
+    expect(stored).toEqual({ id: 5, state: 'merged' })
     expect(update.steps.set).toEqual({
       title: 'Keep the cart scroll',
       branch: 'fix/cart-scroll',
@@ -208,10 +209,10 @@ describe('updateStoredPullRequest', () => {
     expect(updatesOf(reviewedPullRequests)[0].steps.set).toEqual({ state: 'open', mergedAt: null, updatedAt: NOW })
   })
 
-  it('only writes a payload that is not older than the one stored, so a late delivery never reopens a merged PR', async () => {
-    results = [[]]
+  it('only writes a payload that is not older than the one stored, and returns the newer stored state', async () => {
+    results = [[], [{ id: 5, state: 'merged' }]]
 
-    const id = await updateStoredPullRequest('acme/shop', {
+    const stored = await updateStoredPullRequest('acme/shop', {
       ...MERGED,
       state: 'open',
       merged_at: null,
@@ -219,15 +220,18 @@ describe('updateStoredPullRequest', () => {
     })
 
     const [update] = updatesOf(reviewedPullRequests)
+    const lookups = calls.filter(call => call.op === 'select')
 
     expect(updatesOf(reviewedPullRequests)).toHaveLength(1)
-    expect(id).toBeNull()
     expect(update.steps.set.githubUpdatedAt).toEqual(new Date('2026-12-31T09:00:00Z'))
     expect(boundValues(update)).toEqual(['acme/shop', 12, '2026-12-31T09:00:00.000Z'])
+    expect(lookups).toHaveLength(1)
+    expect(boundValues(lookups[0])).toEqual(['acme/shop', 12])
+    expect(stored).toEqual({ id: 5, state: 'merged' })
   })
 
   it('creates nothing and returns null for a PR Soporti never reviewed', async () => {
-    results = [[]]
+    results = [[], []]
 
     expect(await updateStoredPullRequest('acme/shop', MERGED)).toBeNull()
     expect(calls.filter(call => call.op === 'insert')).toHaveLength(0)
@@ -242,6 +246,7 @@ describe('findLastReviewedSha', () => {
 
     const [select] = calls
 
+    expect(calls).toHaveLength(1)
     expect(sha).toBe('b71e04d')
     expect(boundValues(select)).toEqual([5, 'done'])
     expect(select.steps.limit).toBe(1)

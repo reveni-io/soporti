@@ -1847,7 +1847,7 @@ describe('runReview record', () => {
     vi.clearAllMocks()
     mockUpdateRunningReview.mockResolvedValue(undefined)
     mockCompleteRunningReview.mockResolvedValue(undefined)
-    mockUpdateStoredPullRequest.mockResolvedValue(5)
+    mockUpdateStoredPullRequest.mockResolvedValue({ id: 5, state: 'open' })
   })
 
   it('stores what GitHub says about the PR as soon as it loads it', async () => {

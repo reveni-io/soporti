@@ -54,13 +54,14 @@ describe('countCommitsSince', () => {
 describe('recordPullRequestChange', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    mockUpdateStoredPullRequest.mockResolvedValue(5)
+    mockUpdateStoredPullRequest.mockResolvedValue({ id: 5, state: 'open' })
     mockFindLastReviewedSha.mockResolvedValue('b71e04d')
     mockCompareCommits.mockResolvedValue({ status: 'ahead', aheadBy: 2, files: [], mergeBaseSha: 'b71e04d' })
   })
 
   it('updates a stored PR that was merged and takes its waiting reviews out of the queue', async () => {
     const merged = { ...PR, state: 'closed', merged_at: '2026-12-31T09:30:00Z' }
+    mockUpdateStoredPullRequest.mockResolvedValue({ id: 5, state: 'merged' })
 
     await recordPullRequestChange(change('closed', merged))
 
@@ -69,6 +70,24 @@ describe('recordPullRequestChange', () => {
     expect(mockDropWaitingReviewJobs).toHaveBeenCalledTimes(1)
     expect(mockDropWaitingReviewJobs).toHaveBeenCalledWith('acme/shop#12')
     expect(mockCompareCommits).not.toHaveBeenCalled()
+  })
+
+  it('still takes the waiting reviews out of the queue when a late close delivery finds the PR already closed', async () => {
+    mockUpdateStoredPullRequest.mockResolvedValue({ id: 5, state: 'closed' })
+
+    await recordPullRequestChange(change('closed', { ...PR, state: 'closed', updated_at: '2026-12-31T09:00:00Z' }))
+
+    expect(mockDropWaitingReviewJobs).toHaveBeenCalledTimes(1)
+    expect(mockDropWaitingReviewJobs).toHaveBeenCalledWith('acme/shop#12')
+  })
+
+  it('keeps the waiting reviews of a PR that was reopened after a late close delivery', async () => {
+    mockUpdateStoredPullRequest.mockResolvedValue({ id: 5, state: 'open' })
+
+    await recordPullRequestChange(change('closed', { ...PR, state: 'closed', updated_at: '2026-12-31T09:00:00Z' }))
+
+    expect(mockUpdateStoredPullRequest).toHaveBeenCalledTimes(1)
+    expect(mockDropWaitingReviewJobs).not.toHaveBeenCalled()
   })
 
   it('does nothing else for a PR Soporti never reviewed', async () => {

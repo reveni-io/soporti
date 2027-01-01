@@ -41,7 +41,7 @@ describe('createReviewRecord', () => {
     vi.setSystemTime(START)
     mockUpdateRunningReview.mockResolvedValue(undefined)
     mockCompleteRunningReview.mockResolvedValue(undefined)
-    mockUpdateStoredPullRequest.mockResolvedValue(5)
+    mockUpdateStoredPullRequest.mockResolvedValue({ id: 5, state: 'open' })
     mockCountCommitsSince.mockResolvedValue(undefined)
   })
 

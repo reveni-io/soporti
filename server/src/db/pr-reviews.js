@@ -179,13 +179,19 @@ export async function updateStoredPullRequest(repoFullName, pr) {
     eq(reviewedPullRequests.prNumber, pr.number)
   )
 
-  const [stored] = await getDb()
+  const storedFields = { id: reviewedPullRequests.id, state: reviewedPullRequests.state }
+
+  const [updated] = await getDb()
     .update(reviewedPullRequests)
     .set({ ...describePullRequest(pr), updatedAt: new Date() })
     .where(and(samePullRequest, isNotNewerThan(pr.updated_at)))
-    .returning({ id: reviewedPullRequests.id })
+    .returning(storedFields)
 
-  return stored?.id ?? null
+  if (updated) return updated
+
+  const [stored] = await getDb().select(storedFields).from(reviewedPullRequests).where(samePullRequest).limit(1)
+
+  return stored ?? null
 }
 
 export async function findLastReviewedSha(pullRequestId) {
