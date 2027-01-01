@@ -297,8 +297,10 @@ async function ensureCommit(localPath, sha) {
     return
   } catch {}
 
+  const fetchArgs = ['-C', localPath, 'fetch', '--depth', '1', 'origin', sha]
+
   try {
-    await execFileAsync('git', ['-C', localPath, 'fetch', '--depth', '1', 'origin', sha], { timeout: 120_000 })
+    await pool.fetchInTurn(localPath, () => execFileAsync('git', fetchArgs, { timeout: 120_000 }))
   } catch (err) {
     throw new Error(`Could not fetch the base commit ${sha}.`, { cause: err })
   }

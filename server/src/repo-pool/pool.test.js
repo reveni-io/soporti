@@ -289,6 +289,36 @@ describe('RepoPool', () => {
       await worktree.release()
     })
 
+    it('runs a fetch from a checked out worktree in the turn of its clone, and right away once released', async () => {
+      const first = pool.acquireWorktree('owner/repo', 7)
+      await vi.waitFor(() => expect(heldFetches).toHaveLength(1))
+      heldFetches[0].finish()
+      const worktree = await first
+      const second = pool.acquireWorktree('owner/repo', 9)
+      await vi.waitFor(() => expect(heldFetches).toHaveLength(2))
+      const baseFetch = vi.fn(async () => 'base fetched')
+
+      const fetching = pool.fetchInTurn(worktree.localPath, baseFetch)
+      await settleQueuedWork()
+
+      expect(baseFetch).not.toHaveBeenCalled()
+
+      heldFetches[1].finish()
+      const other = await second
+
+      expect(await fetching).toBe('base fetched')
+
+      await worktree.release()
+      const third = pool.acquireWorktree('owner/repo', 11)
+      await vi.waitFor(() => expect(heldFetches).toHaveLength(3))
+
+      expect(await pool.fetchInTurn(worktree.localPath, async () => 'fetched at once')).toBe('fetched at once')
+
+      heldFetches[2].finish()
+      const worktrees = [other, await third]
+      await Promise.all(worktrees.map(held => held.release()))
+    })
+
     it('keeps the clone in use while a checkout waits for its turn', async () => {
       const first = pool.acquireWorktree('owner/repo', 7)
       const waiting = pool.acquireWorktree('owner/repo', 9)

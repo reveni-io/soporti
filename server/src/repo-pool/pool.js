@@ -70,17 +70,12 @@ async function deleteLocalRef(clonePath, localRef) {
   await execFileAsync('git', args, { timeout: WORKTREE_TIMEOUT_MS }).catch(() => {})
 }
 
-function worktreeRelease(base, { worktreePath, localRef = null }) {
-  let released = false
+function inTurn(entry, fetch) {
+  const turn = entry.fetchTurn.then(fetch)
 
-  return async () => {
-    if (released) return
-    released = true
+  entry.fetchTurn = turn.catch(() => {})
 
-    await removeWorktree(base.localPath, worktreePath)
-    if (localRef) await deleteLocalRef(base.localPath, localRef)
-    base.release()
-  }
+  return turn
 }
 
 export class RepoPool {
@@ -96,6 +91,7 @@ export class RepoPool {
     this.basePath = basePath
     this.getGithubToken = getGithubToken
     this.entries = new Map()
+    this.worktreeEntries = new Map()
     this._cleanupTimer = setInterval(() => this._cleanup(), cleanupMs)
     this._cleanupTimer.unref()
   }
@@ -122,7 +118,7 @@ export class RepoPool {
       lastRelease: 0,
       clonePromise: null,
       ready: false,
-      checkoutTurn: Promise.resolve(),
+      fetchTurn: Promise.resolve(),
     }
 
     entry.clonePromise = this._clone(repoFullName, localPath)
@@ -152,14 +148,14 @@ export class RepoPool {
     const localRef = `refs/reviews/pr-${pr}-${suffix}`
 
     try {
-      await this._checkoutInTurn(repoFullName, { sourceRef: `refs/pull/${pr}/head`, localRef, worktreePath })
+      await this._checkout(repoFullName, { sourceRef: `refs/pull/${pr}/head`, localRef, worktreePath })
     } catch (err) {
       await deleteLocalRef(base.localPath, localRef)
       base.release()
       throw new Error(`Worktree failed for ${repoFullName}#${pr}: ${withoutToken(err.message)}`, { cause: err })
     }
 
-    return { localPath: worktreePath, release: worktreeRelease(base, { worktreePath, localRef }) }
+    return { localPath: worktreePath, release: this._worktreeRelease(base, { worktreePath, localRef }) }
   }
 
   async acquireBranchWorktree(repoFullName, { branch = null } = {}) {
@@ -176,13 +172,13 @@ export class RepoPool {
 
     try {
       const baseBranch = await readCheckedOutBranch(base.localPath)
-      await this._checkoutInTurn(repoFullName, {
+      await this._checkout(repoFullName, {
         sourceRef: `refs/heads/${branch ?? baseBranch}`,
         localRef,
         worktreePath,
       })
 
-      return { localPath: worktreePath, baseBranch, release: worktreeRelease(base, { worktreePath, localRef }) }
+      return { localPath: worktreePath, baseBranch, release: this._worktreeRelease(base, { worktreePath, localRef }) }
     } catch (err) {
       await deleteLocalRef(base.localPath, localRef)
       base.release()
@@ -194,13 +190,31 @@ export class RepoPool {
     }
   }
 
-  _checkoutInTurn(repoFullName, target) {
+  fetchInTurn(worktreePath, fetch) {
+    const entry = this.worktreeEntries.get(worktreePath)
+
+    return entry ? inTurn(entry, fetch) : fetch()
+  }
+
+  async _checkout(repoFullName, target) {
     const entry = this.entries.get(repoFullName)
-    const turn = entry.checkoutTurn.then(() => checkoutWorktree(entry.localPath, target))
 
-    entry.checkoutTurn = turn.catch(() => {})
+    await inTurn(entry, () => checkoutWorktree(entry.localPath, target))
+    this.worktreeEntries.set(target.worktreePath, entry)
+  }
 
-    return turn
+  _worktreeRelease(base, { worktreePath, localRef }) {
+    let released = false
+
+    return async () => {
+      if (released) return
+      released = true
+
+      this.worktreeEntries.delete(worktreePath)
+      await removeWorktree(base.localPath, worktreePath)
+      await deleteLocalRef(base.localPath, localRef)
+      base.release()
+    }
   }
 
   _withoutPaths(text) {
@@ -272,6 +286,7 @@ export class RepoPool {
     clearInterval(this._cleanupTimer)
     await rm(this.basePath, { recursive: true, force: true }).catch(() => {})
     this.entries.clear()
+    this.worktreeEntries.clear()
   }
 }
 

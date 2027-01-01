@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 vi.mock('./pool.js', () => ({
   pool: {
     acquire: vi.fn(),
+    fetchInTurn: vi.fn((worktreePath, fetch) => fetch()),
   },
 }))
 
@@ -926,11 +927,13 @@ describe('gitDiffAt', () => {
     expect(pool.acquire).not.toHaveBeenCalled()
   })
 
-  it('fetches the base commit first when the shallow checkout does not have it', async () => {
+  it('fetches the base commit first, in the turn of its clone, when the shallow checkout does not have it', async () => {
     stubGit({ hasBase: false })
 
     await gitDiffAt('/tmp/wt-pr-7', 'yarn.lock', { baseSha: BASE_SHA })
 
+    expect(pool.fetchInTurn).toHaveBeenCalledTimes(1)
+    expect(pool.fetchInTurn).toHaveBeenCalledWith('/tmp/wt-pr-7', expect.any(Function))
     expect(gitCalls()).toEqual([
       `git -C /tmp/wt-pr-7 cat-file -e ${BASE_SHA}^{commit}`,
       `git -C /tmp/wt-pr-7 fetch --depth 1 origin ${BASE_SHA}`,
