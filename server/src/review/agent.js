@@ -43,6 +43,7 @@ import {
   MAX_SEARCH_QUERY_CHARS,
   MAX_SEARCH_RESULTS,
   REVIEW_SEVERITIES,
+  REVIEW_OUTPUT_ERROR,
   REVIEW_TURN_LIMIT_ERROR,
   AGENT_RUN_TRACING,
   TOOL_NOT_FOUND_BEHAVIOR,
@@ -348,9 +349,10 @@ export async function runReviewAgent({
   maxTurns,
   signal,
   onAnswerStart = null,
+  onUsage = null,
   logger = console,
 }) {
-  const [{ model, modelSettings, finalAnswerModelSettings }, breakpoint] = await Promise.all([
+  const [{ modelId, model, modelSettings, finalAnswerModelSettings }, breakpoint] = await Promise.all([
     resolveModelForAgent({ channel: LLM_CHANNEL_REVIEW }),
     cacheBreakpoint({ channel: LLM_CHANNEL_REVIEW }),
   ])
@@ -402,11 +404,16 @@ export async function runReviewAgent({
 
   try {
     const trace = { sessionId: subject, question: `${name} on ${subject}` }
-    const { result } = await trackAgentRun({ channel, subject, failureReason }, () => traceAgentRun(trace, runAgent))
+    const run = () => traceAgentRun(trace, runAgent)
+    const { result, usage } = await trackAgentRun({ channel, subject, failureReason }, run)
+
+    onUsage?.({ modelId, usage })
 
     return { output: result.finalOutput, wrappedUp, unreadStandards: [...pending.keys()] }
   } catch (err) {
+    if (err.usage) onUsage?.({ modelId, usage: err.usage })
     if (err instanceof MaxTurnsExceededError) throw turnLimitError(maxTurns, err)
+    if (err.message === NO_OUTPUT_ERROR) err.code = REVIEW_OUTPUT_ERROR
     throw err
   }
 }

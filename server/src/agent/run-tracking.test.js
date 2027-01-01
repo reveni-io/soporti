@@ -12,17 +12,27 @@ beforeEach(() => {
 })
 
 describe('trackAgentRun', () => {
-  it('records the usage, duration and tool names the run reported', async () => {
+  it('records the usage, duration and tool names the run reported, and returns the usage', async () => {
     const runResult = {
       finalOutput: 'done',
       state: { usage: { requests: 2, inputTokens: 900, outputTokens: 30 } },
       newItems: [{ type: 'tool_call_item', rawItem: { name: 'search_code' } }],
     }
 
-    const { result, durationMs } = await trackAgentRun({ channel: 'web', subject: 'acme/app#3' }, async () => runResult)
+    const { result, durationMs, usage } = await trackAgentRun(
+      { channel: 'web', subject: 'acme/app#3' },
+      async () => runResult
+    )
 
     expect(result).toBe(runResult)
     expect(durationMs).toBeGreaterThanOrEqual(0)
+    expect(usage).toEqual({
+      requests: 2,
+      inputTokens: 900,
+      outputTokens: 30,
+      cachedInputTokens: 0,
+      cacheWriteTokens: 0,
+    })
     expect(recordAgentRun).toHaveBeenCalledTimes(1)
     expect(recordAgentRun).toHaveBeenCalledWith({
       channel: 'web',
@@ -64,6 +74,52 @@ describe('trackAgentRun', () => {
     expect(result).toBe(runResult)
     expect(failureReason).toHaveBeenCalledWith(runResult)
     expect(recordAgentRun).toHaveBeenCalledWith(expect.objectContaining({ status: 'ok' }))
+  })
+
+  it('rethrows the error of a run that fails midway with the usage its state reported', async () => {
+    const cause = Object.assign(new Error('Max turns (42) exceeded'), {
+      state: { usage: { requests: 42, inputTokens: 850_000, outputTokens: 10_000 } },
+    })
+
+    const failure = await trackAgentRun({ channel: 'pr_review' }, async () => Promise.reject(cause)).catch(err => err)
+
+    expect(failure).toBe(cause)
+    expect(failure.usage).toEqual({
+      requests: 42,
+      inputTokens: 850_000,
+      outputTokens: 10_000,
+      cachedInputTokens: 0,
+      cacheWriteTokens: 0,
+    })
+  })
+
+  it('rethrows an error without a run state untouched', async () => {
+    const cause = new Error('socket hang up')
+
+    const failure = await trackAgentRun({ channel: 'pr_review' }, async () => Promise.reject(cause)).catch(err => err)
+
+    expect(failure).toBe(cause)
+    expect(failure.usage).toBeUndefined()
+  })
+
+  it('throws the reason of a failed validation with the usage it recorded', async () => {
+    const runResult = { finalOutput: '', state: { usage: { requests: 3, inputTokens: 900, outputTokens: 0 } } }
+
+    const failure = await trackAgentRun(
+      { channel: 'pr_review', failureReason: () => 'no output' },
+      async () => runResult
+    )
+      .then(() => null)
+      .catch(err => err)
+
+    expect(failure.message).toBe('no output')
+    expect(failure.usage).toEqual({
+      requests: 3,
+      inputTokens: 900,
+      outputTokens: 0,
+      cachedInputTokens: 0,
+      cacheWriteTokens: 0,
+    })
   })
 
   it('keeps the usage of a completed run that failed validation and throws the reason', async () => {

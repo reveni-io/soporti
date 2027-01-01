@@ -17,7 +17,7 @@ vi.mock('../github/client.js', () => ({
   getFileText: (...args) => mockGetFileText(...args),
 }))
 
-const { loadStandards, standardsForFile } = await import('./standards.js')
+const { listStandardsPaths, loadStandards, standardsForFile } = await import('./standards.js')
 
 const silentLogger = { log: vi.fn(), warn: vi.fn(), error: vi.fn() }
 
@@ -32,6 +32,21 @@ function page(content, truncated = false) {
 function changed(...filenames) {
   return filenames.map(filename => ({ filename }))
 }
+
+describe('listStandardsPaths', () => {
+  it('lists the inlined documents first and then the ones too large to inline', () => {
+    const standards = {
+      documents: [{ path: 'AGENTS.md', content: 'Use tokens.' }],
+      notInlined: [{ path: 'docs/css.md', size: 90_000 }],
+    }
+
+    expect(listStandardsPaths(standards)).toEqual(['AGENTS.md', 'docs/css.md'])
+  })
+
+  it('lists nothing when the review was given no standards', () => {
+    expect(listStandardsPaths(null)).toEqual([])
+  })
+})
 
 describe('standardsForFile', () => {
   it('keeps shared rules and every ancestor in priority order, including linked and non-inlined rules', () => {

@@ -338,6 +338,48 @@ describe('verifyFindings', () => {
     ])
   })
 
+  it('tells the progress how many checks it will run and counts each one done, the failed ones too', async () => {
+    voteWith({
+      'call-path': new Error('model unavailable'),
+      reproduction: { F1: verdict('F1'), F2: verdict('F2') },
+      refutation: { F1: verdict('F1'), F2: verdict('F2') },
+    })
+    const counted = { total: null, done: 0 }
+    const progress = {
+      planChecks: vi.fn(total => {
+        counted.total = total
+      }),
+      checkDone: vi.fn(() => {
+        counted.done += 1
+      }),
+      addUsage: vi.fn(),
+    }
+
+    await verifyFindings([finding(), finding({ line: 40 })], scope({ progress }))
+
+    expect(counted).toEqual({ total: 6, done: 6 })
+    expect(progress.planChecks).toHaveBeenCalledTimes(1)
+  })
+
+  it('hands the model and the tokens every verifier reports to the progress', async () => {
+    const reported = {
+      modelId: 'claude-haiku-5-5',
+      usage: { requests: 1, inputTokens: 900, outputTokens: 40, cachedInputTokens: 700, cacheWriteTokens: 0 },
+    }
+    const progress = { planChecks: vi.fn(), checkDone: vi.fn(), addUsage: vi.fn() }
+
+    mockRunReviewAgent.mockImplementation(async ({ task, onUsage }) => {
+      onUsage(reported)
+
+      return verifierAnswer(entriesOf(task).map(({ id, severity }) => verdict(id, { severity })))
+    })
+
+    await verifyFindings([finding()], scope({ progress }))
+
+    expect(progress.addUsage).toHaveBeenCalledTimes(3)
+    expect(progress.addUsage.mock.calls).toEqual(Array(3).fill([reported]))
+  })
+
   it('lets the verifiers that answered decide when one of them fails', async () => {
     voteWith({
       'call-path': new Error('model unavailable'),

@@ -459,7 +459,7 @@ function renderCappedList(entries) {
   return [...shown.map(entry => `- ${entry}`), renderMore(entries.length, shown.length)].filter(Boolean).join('\n')
 }
 
-function classifyMergeRisk(findings, coverage, passes) {
+export function classifyMergeRisk(findings, coverage, passes) {
   const { notReviewed } = coverage
   const [mostSevere] = sortBySeverity(findings)
   const failedChecks = describeSearchFailure(coverage) ?? describeFailedFinders(passes)
@@ -481,8 +481,12 @@ function describeMergeRisk(findings, coverage, passes, event) {
   return '🟢 Low · no blocking issues found'
 }
 
+export function effortLevel(effort) {
+  return Math.min(EFFORT_LABELS.length, Math.max(1, effort))
+}
+
 function describeEffort({ effort, reviewMinutes }) {
-  const level = Math.min(EFFORT_LABELS.length, Math.max(1, effort))
+  const level = effortLevel(effort)
 
   return `🎯 ${level} (${EFFORT_LABELS[level - 1]}) · ⏱️ ~${Math.max(1, reviewMinutes)} minutes`
 }
