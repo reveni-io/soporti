@@ -3,6 +3,7 @@ import { RepoPool } from './pool.js'
 
 const PR_7_REF_RE = /^refs\/reviews\/pr-7-[a-z0-9]+$/
 const PR_9_REF_RE = /^refs\/reviews\/pr-9-[a-z0-9]+$/
+const TIMEOUT_ERROR = Object.assign(new Error('Command failed: git fetch'), { killed: true, signal: 'SIGTERM' })
 
 vi.mock('node:child_process', () => ({
   execFile: vi.fn((cmd, args, opts, cb) => {
@@ -203,8 +204,6 @@ describe('RepoPool', () => {
   })
 
   describe('checkouts of one clone', () => {
-    const TIMEOUT_ERROR = Object.assign(new Error('Command failed: git fetch'), { killed: true, signal: 'SIGTERM' })
-
     let heldFetches
 
     beforeEach(async () => {

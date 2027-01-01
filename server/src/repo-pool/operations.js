@@ -291,16 +291,26 @@ export async function gitDiffAt(localPath, path, { baseSha }) {
   }
 }
 
-async function ensureCommit(localPath, sha) {
+async function hasCommit(localPath, sha) {
   try {
     await execFileAsync('git', ['-C', localPath, 'cat-file', '-e', `${sha}^{commit}`], { timeout: 30_000 })
-    return
-  } catch {}
+    return true
+  } catch {
+    return false
+  }
+}
 
-  const fetchArgs = ['-C', localPath, 'fetch', '--depth', '1', 'origin', sha]
+async function fetchMissingCommit(localPath, sha) {
+  if (await hasCommit(localPath, sha)) return
+
+  await execFileAsync('git', ['-C', localPath, 'fetch', '--depth', '1', 'origin', sha], { timeout: 120_000 })
+}
+
+async function ensureCommit(localPath, sha) {
+  if (await hasCommit(localPath, sha)) return
 
   try {
-    await pool.fetchInTurn(localPath, () => execFileAsync('git', fetchArgs, { timeout: 120_000 }))
+    await pool.fetchInTurn(localPath, () => fetchMissingCommit(localPath, sha))
   } catch (err) {
     throw new Error(`Could not fetch the base commit ${sha}.`, { cause: err })
   }
