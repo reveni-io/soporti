@@ -189,16 +189,15 @@ describe('claimUnreadReply', () => {
     await claimUnreadReply(LEASE_CUTOFF)
 
     const [pick] = callsOf('select')
-    const [retriedThenUnread] = pick.steps.orderBy
+    const [retriedTooOften] = pick.steps.orderBy
 
-    expect(render(retriedThenUnread)).toBe(
-      'case when "pr_review_finding_replies"."read_attempts" = 0 then 1 when "pr_review_finding_replies"."read_attempts" < $1 then 0 else 2 end'
-    )
-    expect(params(retriedThenUnread)).toEqual([3])
-    expect(pick.steps.orderBy.slice(1).map(render)).toEqual([
+    expect(pick.steps.orderBy.map(render)).toEqual([
+      '"pr_review_finding_replies"."read_attempts" >= $1',
+      '"pr_review_finding_replies"."read_attempts" = 0',
       '"pr_review_finding_replies"."read_started_at" asc nulls first',
       '"pr_review_finding_replies"."github_created_at" desc',
     ])
+    expect(params(retriedTooOften)).toEqual([3])
   })
 
   it('claims nothing when every reply is read or being read', async () => {

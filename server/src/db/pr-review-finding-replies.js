@@ -8,7 +8,8 @@ const RETRIED_FIRST_ATTEMPTS = 3
 
 const IS_NEWER_EDIT = sql`excluded.github_updated_at >= ${prReviewFindingReplies.githubUpdatedAt}`
 const IS_NEW_TEXT = sql`${IS_NEWER_EDIT} and excluded.body is distinct from ${prReviewFindingReplies.body}`
-const RETRIED_THEN_UNREAD_FIRST = sql`case when ${prReviewFindingReplies.readAttempts} = 0 then 1 when ${prReviewFindingReplies.readAttempts} < ${RETRIED_FIRST_ATTEMPTS} then 0 else 2 end`
+const RETRIED_TOO_OFTEN_LAST = sql`${prReviewFindingReplies.readAttempts} >= ${RETRIED_FIRST_ATTEMPTS}`
+const RETRIED_BEFORE_UNREAD = sql`${prReviewFindingReplies.readAttempts} = 0`
 const LONGEST_WAITING_FIRST = sql`${prReviewFindingReplies.readStartedAt} asc nulls first`
 
 export function upsertFindingReplies(handle, rows) {
@@ -65,7 +66,12 @@ export async function claimUnreadReply(leaseCutoff) {
         or(isNull(prReviewFindingReplies.readStartedAt), lt(prReviewFindingReplies.readStartedAt, leaseCutoff))
       )
     )
-    .orderBy(RETRIED_THEN_UNREAD_FIRST, LONGEST_WAITING_FIRST, desc(prReviewFindingReplies.githubCreatedAt))
+    .orderBy(
+      RETRIED_TOO_OFTEN_LAST,
+      RETRIED_BEFORE_UNREAD,
+      LONGEST_WAITING_FIRST,
+      desc(prReviewFindingReplies.githubCreatedAt)
+    )
     .limit(1)
     .for('update', { skipLocked: true })
 
