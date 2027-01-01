@@ -1,7 +1,7 @@
 .review-activity {
   display: flex;
   flex-wrap: wrap;
-  gap: 1px;
+  gap: var(--hairline);
   overflow: hidden;
   background-color: var(--border-default);
 }

@@ -149,7 +149,9 @@ describe('ReviewActivity', () => {
 
     await userEvent.click(toggle)
     expect(toggle).toHaveAttribute('aria-expanded', 'true')
-    expect(document.getElementById(toggle.getAttribute('aria-controls'))).toHaveClass('review-activity__waiting--open')
+    expect(
+      within(document.getElementById(toggle.getAttribute('aria-controls'))).getByRole('list', { name: 'Waiting' })
+    ).toBeInTheDocument()
 
     await userEvent.click(toggle)
     expect(toggle).toHaveAttribute('aria-expanded', 'false')

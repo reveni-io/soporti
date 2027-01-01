@@ -33,23 +33,30 @@ describe('describeProgress', () => {
   })
 })
 
-describe('the progress of the steps', () => {
-  it('fills the current step with what is done and tells which step it is in words', () => {
+describe('stepFillPercent', () => {
+  it('fills the current step with what is done', () => {
     expect(stepFillPercent(RUN)).toBe(12)
     expect(stepFillPercent({ ...RUN, step: 'posting' })).toBe(0)
+  })
+})
+
+describe('describePhases', () => {
+  it('tells which step it is in words', () => {
     expect(describePhases(RUN)).toBe('Third of five steps. Looking for problems, 6 of 49 passes done')
     expect(describePhases({ ...RUN, step: 'posting' })).toBe('Last of five steps. Posting')
     expect(describePhases({ ...RUN, step: null })).toBe('First of five steps. Starting')
   })
 })
 
-describe('the queue', () => {
+describe('describePlace', () => {
   it('names the place in line', () => {
     expect(describePlace(1)).toBe('Next in line')
     expect(describePlace(3)).toBe('Third in line')
     expect(describePlace(12)).toBe('Number 12 in line')
   })
+})
 
+describe('describeQueueTime', () => {
   it('says when a push still waiting for more pushes starts, and otherwise when it was asked', () => {
     const asked = { requestedAt: '2027-01-01T11:58:00Z', startsAt: '2027-01-01T11:58:00Z', position: 1 }
     const delayed = { ...asked, startsAt: '2027-01-01T12:01:30Z' }
@@ -57,7 +64,9 @@ describe('the queue', () => {
     expect(describeQueueTime(asked, NOW)).toBe('asked 2 min ago')
     expect(describeQueueTime(delayed, NOW)).toBe('starts in 1 min')
   })
+})
 
+describe('describePlaces', () => {
   it('does not assume how many reviews fit at once', () => {
     expect(describePlaces(1)).toBe('It takes the only place while it runs.')
     expect(describePlaces(2)).toBe('It takes one of the 2 places while it runs.')

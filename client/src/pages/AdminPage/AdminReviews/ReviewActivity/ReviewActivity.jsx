@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import Icon from '../../../../common/Icon/Icon.jsx'
+import { REVIEW_MARK_LIVE } from '../../../../constants.js'
 import ReviewMark from '../ReviewMark/ReviewMark.jsx'
 import {
   REVIEW_STEPS,
@@ -69,7 +70,7 @@ function RunningList({ activity, now }) {
   return (
     <>
       <h2 className="review-activity__heading review-activity__heading--live">
-        <ReviewMark look="live" />
+        <ReviewMark look={REVIEW_MARK_LIVE} />
         {running.every(isQuestion) ? 'Answering a question' : 'Reviewing now'}
       </h2>
       <ul className="review-activity__runs">
