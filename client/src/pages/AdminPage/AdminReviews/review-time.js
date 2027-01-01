@@ -64,6 +64,10 @@ export function formatElapsed(from, now) {
   return formatDuration(elapsedMs(from, now))
 }
 
+export function formatPreciseElapsed(from, to) {
+  return formatPreciseDuration(elapsedMs(from, to))
+}
+
 export function formatClock(value) {
   return new Date(value).toLocaleTimeString([], CLOCK_OPTIONS)
 }

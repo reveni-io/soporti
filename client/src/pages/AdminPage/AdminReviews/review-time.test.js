@@ -1,5 +1,12 @@
 import { afterEach, describe, it, expect, vi } from 'vitest'
-import { capitalize, describeAgo, formatDuration, formatElapsed, formatPreciseDuration } from './review-time.js'
+import {
+  capitalize,
+  describeAgo,
+  formatDuration,
+  formatElapsed,
+  formatPreciseDuration,
+  formatPreciseElapsed,
+} from './review-time.js'
 
 const NOW = new Date('2027-01-01T12:00:00Z')
 
@@ -46,6 +53,13 @@ describe('formatPreciseDuration', () => {
     expect(formatPreciseDuration(190_000)).toBe('3 min 10 s')
     expect(formatPreciseDuration(120_000)).toBe('2 min')
     expect(formatPreciseDuration(3_720_000)).toBe('1 h 2 min')
+  })
+})
+
+describe('formatPreciseElapsed', () => {
+  it('keeps the seconds of the time between two moments and never goes below zero', () => {
+    expect(formatPreciseElapsed('2027-01-01T11:56:50Z', NOW)).toBe('3 min 10 s')
+    expect(formatPreciseElapsed('2027-01-01T12:00:00.100Z', NOW)).toBe('0 s')
   })
 })
 

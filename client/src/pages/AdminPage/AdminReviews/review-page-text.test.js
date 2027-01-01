@@ -258,6 +258,12 @@ describe('describePassRows', () => {
     ])
   })
 
+  it('shows a pass that started a moment after the page clock as running for 0 s, never below zero', () => {
+    const review = { ...REVIEW, passes: [pass({ status: 'running', startedAt: '2027-01-01T12:00:00.100Z' })] }
+
+    expect(describePassRows(review, NOW)[0].status).toEqual({ text: 'Running, 0 s', isLive: true })
+  })
+
   it('names no folder when the files of a part spread over more than two', () => {
     const review = {
       ...REVIEW,

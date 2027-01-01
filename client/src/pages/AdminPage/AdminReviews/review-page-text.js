@@ -17,7 +17,7 @@ import {
   isUnfinished,
   stepIndex,
 } from './review-text.js'
-import { describeAgo, formatPreciseDuration } from './review-time.js'
+import { describeAgo, formatPreciseDuration, formatPreciseElapsed } from './review-time.js'
 
 const STANDARDS_LENS = 'standards'
 const OVERVIEW_LENS = 'overview'
@@ -162,17 +162,13 @@ function describePassName(pass) {
   return pass.parts ? `${name}, part ${pass.part} of ${pass.parts}` : name
 }
 
-function describeSince(from, to) {
-  return formatPreciseDuration(new Date(to) - new Date(from))
-}
-
 function describeSingleStatus(pass, { review, now }) {
   if (pass.status === PASS_COMPLETED) return { text: `Done in ${formatPreciseDuration(pass.durationMs)}` }
   if (pass.status === PASS_FAILED) return { text: `Failed after ${formatPreciseDuration(pass.durationMs)}` }
   if (pass.status === PASS_WAITING) return { text: isUnfinished(review) ? 'Waiting' : 'Not started', isMuted: true }
-  if (isUnfinished(review)) return { text: `Running, ${describeSince(pass.startedAt, now)}`, isLive: true }
+  if (isUnfinished(review)) return { text: `Running, ${formatPreciseElapsed(pass.startedAt, now)}`, isLive: true }
 
-  return { text: `Stopped at ${describeSince(pass.startedAt, review.finishedAt)}`, isMuted: true }
+  return { text: `Stopped at ${formatPreciseElapsed(pass.startedAt, review.finishedAt)}`, isMuted: true }
 }
 
 function isSettled(pass) {
