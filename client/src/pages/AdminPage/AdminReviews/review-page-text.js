@@ -6,9 +6,9 @@ import {
   REVIEW_STATUS_RUNNING,
   REVIEW_STEP_STATE_NEXT,
   REVIEW_STEP_STATE_WAS,
+  REVIEW_STEPS,
 } from '../../../constants.js'
 import {
-  REVIEW_STEPS,
   describeCancel,
   describeFailure,
   describePlace,
