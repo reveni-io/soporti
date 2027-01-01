@@ -3,6 +3,7 @@ import { usePolledResource } from '../../../../../hooks/usePolledResource/usePol
 import { REVIEWED_PR_TAB_OPEN } from '../../../../../constants.js'
 import { getReviewActivity, listReviewedPullRequests } from '../../../../../services/services.js'
 import { isUnfinished } from '../../review-text.js'
+import { useRetryAfterFailedLoad } from '../useRetryAfterFailedLoad/useRetryAfterFailedLoad.js'
 
 const POLL_INTERVAL_MS = 5000
 const FIRST_PAGE = 1
@@ -39,12 +40,14 @@ export function useReviewList({ token, onLogout }) {
     return screen.tab === tab && screen.page === page
   }
 
-  const { data, loading, error } = usePolledResource(fetchScreen, {
+  const { data, loading, error, reload } = usePolledResource(fetchScreen, {
     token,
     intervalMs: POLL_INTERVAL_MS,
     shouldPoll: screen => isActive(screen.activity) || hasLiveRow(screen.list) || !isShowing(screen),
     onLogout,
   })
+
+  useRetryAfterFailedLoad({ hasData: Boolean(data), error, reload, intervalMs: POLL_INTERVAL_MS })
 
   const isUpdating = Boolean(data) && !isShowing(data)
   const lastPage = data ? lastPageOf(data.list) : FIRST_PAGE

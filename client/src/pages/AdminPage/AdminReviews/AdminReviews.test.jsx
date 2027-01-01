@@ -6,6 +6,7 @@ import AdminReviews from './AdminReviews.jsx'
 
 const SERVER_NOW = '2027-01-01T12:00:00.000Z'
 const POLL_INTERVAL_MS = 5000
+const ACTIVITY_PATH = '/api/admin/reviews/activity'
 const API_PREFIX_RE = /^.*\/api/
 
 const RUNNING_REVIEW = {
@@ -72,14 +73,14 @@ function respond(body, status = 200) {
 
 function routeFetch({ activity = () => respond(activityBody()), list = () => respond(listBody()) } = {}) {
   return vi.fn(async url => {
-    if (url.includes('/api/admin/reviews/activity')) return activity()
+    if (url.includes(ACTIVITY_PATH)) return activity()
 
     return list()
   })
 }
 
 function listCalls() {
-  return global.fetch.mock.calls.filter(([url]) => !url.includes('/activity'))
+  return global.fetch.mock.calls.filter(([url]) => !url.includes(ACTIVITY_PATH))
 }
 
 function advance(ms) {
@@ -113,7 +114,7 @@ describe('AdminReviews', () => {
     expect(screen.getByText('Reviewing')).toBeInTheDocument()
     expect(screen.getByText('6 of 49 passes')).toBeInTheDocument()
     expect(global.fetch).toHaveBeenCalledTimes(2)
-    expect(global.fetch.mock.calls[0][0]).toContain('/api/admin/reviews/activity')
+    expect(global.fetch.mock.calls[0][0]).toContain(ACTIVITY_PATH)
     expect(global.fetch.mock.calls[0][1].headers.Authorization).toBe('Bearer tok')
     expect(listCalls()[0][0]).toContain('/api/admin/reviews?tab=open&page=1')
   })
@@ -121,10 +122,12 @@ describe('AdminReviews', () => {
   it('tells how long ago from the clock of the server, not the one of the browser', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     vi.setSystemTime(new Date('2027-01-01T14:30:00Z'))
+
     const reviewed = {
       ...REVIEWED_PR,
       review: { ...REVIEWED_PR.review, status: 'done', finishedAt: '2027-01-01T11:00:00Z' },
     }
+
     global.fetch = routeFetch({ list: () => respond(listBody({ pullRequests: [reviewed] })) })
 
     render(
@@ -150,12 +153,14 @@ describe('AdminReviews', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Merged and closed 0' }))
 
     await vi.waitFor(() => expect(listCalls()).toHaveLength(3))
+
     expect(listCalls()[1][0]).toContain('tab=open&page=2')
     expect(listCalls()[2][0]).toContain('tab=closed&page=1')
   })
 
   it('goes back to the last page when the list got shorter than the page it is on', async () => {
     const lists = [listBody({ total: 45 }), listBody({ total: 12 })]
+
     global.fetch = routeFetch({ list: () => respond(lists.shift() ?? listBody({ total: 12 })) })
 
     render(
@@ -167,12 +172,14 @@ describe('AdminReviews', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Next' }))
 
     await vi.waitFor(() => expect(listCalls()).toHaveLength(3))
+
     expect(listCalls()[1][0]).toContain('tab=open&page=2')
     expect(listCalls()[2][0]).toContain('tab=open&page=1')
   })
 
   it('polls while something runs or waits and stops once nothing does', async () => {
     vi.useFakeTimers()
+
     const queued = { ...REVIEWED_PR, review: { ...REVIEWED_PR.review, status: 'queued' } }
     const reviewed = { ...REVIEWED_PR, review: { ...REVIEWED_PR.review, status: 'done', finishedAt: SERVER_NOW } }
     const activities = [
@@ -181,6 +188,7 @@ describe('AdminReviews', () => {
       activityBody(),
     ]
     const rows = [REVIEWED_PR, queued, reviewed]
+
     global.fetch = routeFetch({
       activity: () => respond(activities.length > 1 ? activities.shift() : activities[0]),
       list: () => respond(listBody({ pullRequests: [rows.length > 1 ? rows.shift() : rows[0]] })),
@@ -208,11 +216,11 @@ describe('AdminReviews', () => {
 
     expect(global.fetch).toHaveBeenCalledTimes(6)
     expect(global.fetch.mock.calls.map(([url]) => url.replace(API_PREFIX_RE, '/api'))).toEqual([
-      '/api/admin/reviews/activity',
+      ACTIVITY_PATH,
       '/api/admin/reviews?tab=open&page=1',
-      '/api/admin/reviews/activity',
+      ACTIVITY_PATH,
       '/api/admin/reviews?tab=open&page=1',
-      '/api/admin/reviews/activity',
+      ACTIVITY_PATH,
       '/api/admin/reviews?tab=open&page=1',
     ])
     expect(global.fetch.mock.calls.every(([, options]) => options.headers.Authorization === 'Bearer tok')).toBe(true)
@@ -220,13 +228,16 @@ describe('AdminReviews', () => {
 
   it('keeps the rows it shows and tries again when the picked tab fails to load', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
+
     const closed = { ...REVIEWED_PR, id: 9, title: 'Translate the return portal', state: 'merged' }
     const results = [
       respond(listBody()),
       respond({ error: 'Database is down.' }, 500),
       respond(listBody({ pullRequests: [closed] })),
     ]
+
     global.fetch = routeFetch({ list: () => results.shift() })
+
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
 
     render(
@@ -234,6 +245,7 @@ describe('AdminReviews', () => {
         <AdminReviews token="tok" onLogout={vi.fn()} />
       </MemoryRouter>
     )
+
     await user.click(await screen.findByRole('button', { name: /Merged and closed/ }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Database is down.')
@@ -266,6 +278,7 @@ describe('AdminReviews', () => {
 
   it('logs out when the session expired', async () => {
     const onLogout = vi.fn()
+
     global.fetch = routeFetch({ activity: () => respond({ error: 'Unauthorized' }, 401) })
 
     render(
@@ -275,12 +288,17 @@ describe('AdminReviews', () => {
     )
 
     await vi.waitFor(() => expect(onLogout).toHaveBeenCalledTimes(1))
+
     expect(onLogout).toHaveBeenCalledWith()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
-  it('shows the error when the first load fails', async () => {
-    global.fetch = routeFetch({ list: () => respond({ error: 'Failed to load the pull requests.' }, 500) })
+  it('shows the error when the first load fails and the list once a later try loads', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+
+    const lists = [respond({ error: 'Failed to load the pull requests.' }, 500)]
+
+    global.fetch = routeFetch({ list: () => lists.shift() ?? respond(listBody({ pullRequests: [REVIEWED_PR] })) })
 
     render(
       <MemoryRouter>
@@ -289,5 +307,10 @@ describe('AdminReviews', () => {
     )
 
     expect(await screen.findByText('Failed to load the pull requests.')).toBeInTheDocument()
+
+    await advance(POLL_INTERVAL_MS)
+
+    expect(screen.queryByText('Failed to load the pull requests.')).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Refund the shipping cost on partial returns' })).toBeInTheDocument()
   })
 })

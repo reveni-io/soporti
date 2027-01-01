@@ -111,6 +111,7 @@ describe('ReviewedPullRequests', () => {
     )
 
     const tabs = screen.getByRole('group', { name: 'Which pull requests' })
+
     expect(within(tabs).getByRole('button', { name: 'Open 2' })).toHaveAttribute('aria-pressed', 'true')
     expect(within(tabs).getByRole('button', { name: 'All 3' })).toHaveAttribute('aria-pressed', 'false')
 
