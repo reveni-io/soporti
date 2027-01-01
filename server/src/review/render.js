@@ -90,9 +90,7 @@ export function renderReviewBody({
   coverage,
   context,
 }) {
-  const inline = capFindings(findings.inline, MAX_LIST_ENTRIES)
-  const outside = capFindings(findings.outside, MAX_LIST_ENTRIES)
-  const nits = capFindings(findings.nits, MAX_NITS)
+  const { inline, outside, nits } = capReviewFindings(findings)
   const inlineTitle = isInlineInBody ? 'Actionable comments' : 'Inline comments'
 
   const sections = [
@@ -114,6 +112,14 @@ export function renderReviewBody({
   ]
 
   return redactSecrets(fitSections(sections))
+}
+
+export function capReviewFindings({ inline, outside, nits }) {
+  return {
+    inline: capFindings(inline, MAX_LIST_ENTRIES),
+    outside: capFindings(outside, MAX_LIST_ENTRIES),
+    nits: capFindings(nits, MAX_NITS),
+  }
 }
 
 export function renderWalkthrough({

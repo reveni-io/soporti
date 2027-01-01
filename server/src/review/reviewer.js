@@ -19,6 +19,7 @@ import { resolveFixedThreads, selectFixedThreads } from './fixed-threads.js'
 import { buildReviewGuards, decideAutoApprove } from './auto-approve.js'
 import { shortSha } from '../github/sanitize.js'
 import { createReviewRecord } from './record.js'
+import { describeFindings } from './finding-records.js'
 import {
   PR_HEAD_PLACEHOLDER,
   REVIEW_BLOCKING_SEVERITIES,
@@ -153,13 +154,14 @@ export async function runReview(trigger, { logger = console, reviewerLogin = nul
 
     signal?.throwIfAborted()
 
-    const posted = await postReview(trigger, { review, reviewedSha, logger })
+    const { posted, isInlineInBody } = await postReview(trigger, { review, reviewedSha, logger })
 
     await resolveFixedThreads(
       { repoFullName, prNumber, headSha: reviewedSha, threads: fixedThreads },
       { logger, signal }
     )
 
+    await record.findings(() => describeFindings({ outcomes: verification.outcomes, placed, isInlineInBody }))
     await record.done(describeResult({ review, posted, workspace, ciStatus, spec }))
     logger.log(`[review] Done ${dedupeKey}: ${event}, ${findings.length} finding(s)`)
   } catch (err) {
@@ -206,20 +208,24 @@ function worstCheckState(ciStatus) {
 
 async function postReview({ repoFullName, prNumber, dedupeKey }, { review, reviewedSha, logger }) {
   try {
-    return await createPullRequestReview(repoFullName, prNumber, {
+    const posted = await createPullRequestReview(repoFullName, prNumber, {
       commitId: reviewedSha,
       body: renderReviewBody(review),
       event: review.event,
       comments: review.findings.inline.map(toReviewComment),
     })
+
+    return { posted, isInlineInBody: false }
   } catch (err) {
     if (err.status !== 422) throw err
     logger.warn(`[review] Inline review rejected for ${dedupeKey} (${err.message}); retrying body-only`)
-    return createPullRequestReview(repoFullName, prNumber, {
+    const posted = await createPullRequestReview(repoFullName, prNumber, {
       commitId: reviewedSha,
       body: renderReviewBody({ ...review, isInlineInBody: true }),
       event: review.event,
     })
+
+    return { posted, isInlineInBody: true }
   }
 }
 

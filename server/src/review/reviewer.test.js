@@ -105,6 +105,9 @@ vi.mock('../db/pr-reviews.js', () => ({
   updateStoredPullRequest: mockUpdateStoredPullRequest,
 }))
 
+const mockSaveReviewFindings = vi.fn()
+vi.mock('../db/pr-review-findings.js', () => ({ saveReviewFindings: mockSaveReviewFindings }))
+
 const { runReview } = await import('./reviewer.js')
 
 const REVIEW_RUN = { id: 40, attempt: 1 }
@@ -199,9 +202,14 @@ function reviewed({ findings = [], passes = PASSES, ...overview } = {}, reviewed
   return { overview: overviewOutput(overview), candidates: findings, passes, reviewedPaths: new Set(reviewedPaths) }
 }
 
+function unchecked(proposed) {
+  return { proposed, finding: proposed, votes: [], dropReason: null }
+}
+
 function verified(findings, stats = {}) {
   return {
     findings,
+    outcomes: findings.map(unchecked),
     stats: {
       proposed: findings.length,
       confirmed: findings.length,
@@ -1848,6 +1856,61 @@ describe('runReview record', () => {
     mockUpdateRunningReview.mockResolvedValue(undefined)
     mockCompleteRunningReview.mockResolvedValue(undefined)
     mockUpdateStoredPullRequest.mockResolvedValue({ id: 5, state: 'open' })
+    mockSaveReviewFindings.mockResolvedValue(undefined)
+  })
+
+  function savedFindings() {
+    return mockSaveReviewFindings.mock.calls[0][1]
+  }
+
+  it('saves every finding the review proposed once it is posted and before it ends, the dropped ones too', async () => {
+    const posted = finding()
+    const refuted = finding({ line: 12, title: 'Refuted.' })
+    setupHappyPath({ findings: [posted, refuted] })
+    mockVerifyFindings.mockResolvedValue({
+      ...verified([posted], { proposed: 2, dropped: 1 }),
+      outcomes: [unchecked(posted), { proposed: refuted, finding: null, votes: [], dropReason: 'rejected' }],
+    })
+
+    await runReview(trigger(), { logger: silentLogger, review: REVIEW_RUN })
+
+    const [saveOrder] = mockSaveReviewFindings.mock.invocationCallOrder
+
+    expect(mockSaveReviewFindings).toHaveBeenCalledTimes(1)
+    expect(mockSaveReviewFindings.mock.calls[0][0]).toBe(REVIEW_RUN)
+    expect(savedFindings().map(({ title, placement, dropReason }) => [title, placement, dropReason])).toEqual([
+      ['sumItems throws on an empty cart.', 'thread', null],
+      ['Refuted.', 'dropped', 'rejected'],
+    ])
+    expect(saveOrder).toBeGreaterThan(mockCreatePullRequestReview.mock.invocationCallOrder[0])
+    expect(saveOrder).toBeLessThan(mockCompleteRunningReview.mock.invocationCallOrder[0])
+  })
+
+  it('saves the comments GitHub rejected as posted in the review text', async () => {
+    setupHappyPath({ findings: [finding()] })
+    mockCreatePullRequestReview
+      .mockRejectedValueOnce(Object.assign(new Error('Unprocessable'), { status: 422 }))
+      .mockResolvedValueOnce({ id: 2, html_url: REVIEW_URL })
+
+    await runReview(trigger(), { logger: silentLogger, review: REVIEW_RUN })
+
+    expect(savedFindings().map(({ placement }) => placement)).toEqual(['inline_in_body'])
+  })
+
+  it('still ends the review as done when its findings cannot be saved', async () => {
+    setupHappyPath({ findings: [finding()] })
+    mockSaveReviewFindings.mockRejectedValue(new Error('db down'))
+    const logger = { log: vi.fn(), warn: vi.fn(), error: vi.fn() }
+
+    await runReview(trigger(), { logger, review: REVIEW_RUN })
+
+    expect(mockCreatePullRequestReview).toHaveBeenCalledTimes(1)
+    expect(finalWrite()).toMatchObject({ status: 'done' })
+    expect(logger.error).toHaveBeenCalledTimes(1)
+    expect(logger.error).toHaveBeenCalledWith(
+      `[review] Failed to save the findings of review ${REVIEW_RUN.id}:`,
+      expect.objectContaining({ message: 'db down' })
+    )
   })
 
   it('stores what GitHub says about the PR as soon as it loads it', async () => {

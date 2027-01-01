@@ -5,6 +5,8 @@ const mockUpdateRunningReview = vi.fn()
 const mockCompleteRunningReview = vi.fn()
 const mockUpdateStoredPullRequest = vi.fn()
 const mockCountCommitsSince = vi.fn()
+const mockSaveReviewFindings = vi.fn()
+vi.mock('../db/pr-review-findings.js', () => ({ saveReviewFindings: mockSaveReviewFindings }))
 vi.mock('./pr-changes.js', () => ({ countCommitsSince: mockCountCommitsSince }))
 vi.mock('../db/pr-reviews.js', () => ({
   updateRunningReview: mockUpdateRunningReview,
@@ -43,6 +45,7 @@ describe('createReviewRecord', () => {
     mockCompleteRunningReview.mockResolvedValue(undefined)
     mockUpdateStoredPullRequest.mockResolvedValue({ id: 5, state: 'open' })
     mockCountCommitsSince.mockResolvedValue(undefined)
+    mockSaveReviewFindings.mockResolvedValue(undefined)
   })
 
   afterEach(() => {
@@ -331,5 +334,46 @@ describe('createReviewRecord', () => {
 
     expect(logger.error).toHaveBeenCalledTimes(1)
     expect(logger.error).toHaveBeenCalledWith(`[review] Failed to save the end of review ${RUN.id}:`, expect.any(Error))
+  })
+
+  it('saves the findings it is handed for the running attempt', async () => {
+    const rows = [{ title: 'The total ignores the discount.', placement: 'thread' }]
+
+    await createReviewRecord(RUN).findings(async () => rows)
+
+    expect(mockSaveReviewFindings).toHaveBeenCalledTimes(1)
+    expect(mockSaveReviewFindings).toHaveBeenCalledWith(RUN, rows)
+  })
+
+  it('logs findings that cannot be described or saved instead of throwing', async () => {
+    const logger = { error: vi.fn() }
+    const record = createReviewRecord(RUN, { logger })
+
+    await expect(
+      record.findings(() => {
+        throw new Error('bad outcome')
+      })
+    ).resolves.toBeUndefined()
+    mockSaveReviewFindings.mockRejectedValueOnce(new Error('db down'))
+    await expect(record.findings(() => [])).resolves.toBeUndefined()
+
+    expect(logger.error).toHaveBeenCalledTimes(2)
+    expect(logger.error).toHaveBeenCalledWith(
+      `[review] Failed to save the findings of review ${RUN.id}:`,
+      expect.objectContaining({ message: 'bad outcome' })
+    )
+    expect(logger.error).toHaveBeenCalledWith(
+      `[review] Failed to save the findings of review ${RUN.id}:`,
+      expect.objectContaining({ message: 'db down' })
+    )
+  })
+
+  it('never describes the findings of a review it does not store', async () => {
+    const describeRows = vi.fn(() => [])
+
+    await createReviewRecord(null).findings(describeRows)
+
+    expect(describeRows).not.toHaveBeenCalled()
+    expect(mockSaveReviewFindings).not.toHaveBeenCalled()
   })
 })
