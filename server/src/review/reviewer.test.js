@@ -1894,6 +1894,8 @@ describe('runReview record', () => {
 
     await runReview(trigger(), { logger: silentLogger, review: REVIEW_RUN })
 
+    expect(mockSaveReviewFindings).toHaveBeenCalledTimes(1)
+    expect(mockSaveReviewFindings.mock.calls[0][0]).toBe(REVIEW_RUN)
     expect(savedFindings().map(({ placement }) => placement)).toEqual(['inline_in_body'])
   })
 
@@ -1905,6 +1907,14 @@ describe('runReview record', () => {
     await runReview(trigger(), { logger, review: REVIEW_RUN })
 
     expect(mockCreatePullRequestReview).toHaveBeenCalledTimes(1)
+    expect(mockCreatePullRequestReview).toHaveBeenCalledWith(
+      'acme-io/app',
+      7,
+      expect.objectContaining({
+        commitId: 'deadbeef',
+        comments: [expect.objectContaining({ path: 'src/checkout.js', line: 11 })],
+      })
+    )
     expect(finalWrite()).toMatchObject({ status: 'done' })
     expect(logger.error).toHaveBeenCalledTimes(1)
     expect(logger.error).toHaveBeenCalledWith(

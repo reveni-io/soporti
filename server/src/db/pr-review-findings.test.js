@@ -16,6 +16,7 @@ function makeChain(op, table) {
       return chain
     }
   }
+
   const chain = {
     from: record('from'),
     where: record('where'),
@@ -94,6 +95,7 @@ describe('saveReviewFindings', () => {
     await saveReviewFindings(RUN, [])
 
     expect(callsOf('delete')).toHaveLength(1)
+    expect(boundValues(callsOf('delete')[0])).toEqual([40])
     expect(callsOf('insert')).toEqual([])
   })
 })

@@ -28,8 +28,9 @@ function createLocator(placed, isInlineInBody) {
   return function locate(finding) {
     if (textPlacements.has(finding)) return textPlacements.get(finding)
 
-    const posted = claimPostedCopy(unclaimed, finding)
     if (!isInlineInBody) return REVIEW_FINDING_THREAD
+
+    const posted = claimPostedCopy(unclaimed, finding)
 
     return shown.inline.shown.includes(posted) ? REVIEW_FINDING_INLINE_IN_BODY : REVIEW_FINDING_CUT
   }
