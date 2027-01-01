@@ -26,6 +26,13 @@ export function traceAgentRun(
   })
 }
 
+function withUsage(err) {
+  const usage = extractUsage(err?.state?.usage)
+  if (usage) err.usage = usage
+
+  return err
+}
+
 export async function trackAgentRun(
   {
     channel,
@@ -46,7 +53,7 @@ export async function trackAgentRun(
   } catch (err) {
     if (!signal?.aborted) await recordAgentRun({ channel, status: RUN_STATUS_ERROR, subject, userId })
 
-    throw err
+    throw withUsage(err)
   }
 
   const durationMs = Date.now() - startTime

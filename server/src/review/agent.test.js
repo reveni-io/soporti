@@ -689,6 +689,24 @@ describe('runReviewAgent', () => {
     })
   })
 
+  it('hands the tokens a run spent to the caller before reporting that it hit the turn limit', async () => {
+    mockResolveModel.mockResolvedValueOnce({ ...resolvedModel({}), modelId: 'claude-haiku-5-5' })
+    const cause = Object.assign(new MockMaxTurnsExceededError('Max turns (42) exceeded'), {
+      state: { usage: { requests: 42, inputTokens: 850_000, outputTokens: 10_000 } },
+    })
+    mockRunStreamed.mockRejectedValue(cause)
+    const onUsage = vi.fn()
+
+    const err = await runReviewAgent(agentRun({ onUsage })).catch(e => e)
+
+    expect(err.code).toBe('REVIEW_TURN_LIMIT')
+    expect(onUsage).toHaveBeenCalledTimes(1)
+    expect(onUsage).toHaveBeenCalledWith({
+      modelId: 'claude-haiku-5-5',
+      usage: { requests: 42, inputTokens: 850_000, outputTokens: 10_000, cachedInputTokens: 0, cacheWriteTokens: 0 },
+    })
+  })
+
   it('reports the turn limit when the run exceeds it', async () => {
     const cause = new MockMaxTurnsExceededError('Max turns (42) exceeded')
     mockRunStreamed.mockRejectedValue(cause)

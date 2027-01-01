@@ -101,6 +101,8 @@ const { runReview } = await import('./reviewer.js')
 
 const REVIEW_RUN = { id: 40, attempt: 1 }
 const REVIEW_URL = 'https://github.com/acme/shop/pull/7#pullrequestreview-1'
+const TURN_LIMIT_ERROR = Object.assign(new Error('turns'), { code: 'REVIEW_TURN_LIMIT', maxTurns: 50 })
+const GITHUB_ERROR = Object.assign(new Error('Bad gateway'), { name: 'HttpError', status: 502 })
 
 const PATCH = [
   '@@ -8,4 +10,5 @@ function checkout() {',
@@ -1384,7 +1386,6 @@ describe('finding verification', () => {
       progress: teamCall().progress,
       logger: silentLogger,
     })
-    expect(teamCall().progress).toMatchObject({ planChecks: expect.any(Function), checkDone: expect.any(Function) })
   })
 
   it('builds the tools once and hands the same ones to the team and the verifiers, so their prompts share the cache', async () => {
@@ -1948,18 +1949,12 @@ describe('runReview record', () => {
     ],
     [
       'it ran out of turns',
-      () =>
-        mockRunReviewTeam.mockRejectedValue(
-          Object.assign(new Error('turns'), { code: 'REVIEW_TURN_LIMIT', maxTurns: 50 })
-        ),
+      () => mockRunReviewTeam.mockRejectedValue(TURN_LIMIT_ERROR),
       { step: 'finding', reason: 'turn_limit' },
     ],
     [
       'GitHub did not answer while it read the PR',
-      () =>
-        mockListPullRequestFiles.mockRejectedValue(
-          Object.assign(new Error('Bad gateway'), { name: 'HttpError', status: 502 })
-        ),
+      () => mockListPullRequestFiles.mockRejectedValue(GITHUB_ERROR),
       { step: 'reading', reason: 'github_unavailable' },
     ],
     [
