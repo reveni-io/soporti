@@ -85,6 +85,7 @@ describe('recordPullRequestChange', () => {
   it('counts the commits pushed since the last review of a stored PR', async () => {
     await recordPullRequestChange(change('synchronize'))
 
+    expect(mockFindLastReviewedSha).toHaveBeenCalledTimes(1)
     expect(mockFindLastReviewedSha).toHaveBeenCalledWith(5)
     expect(mockCompareCommits).toHaveBeenCalledTimes(1)
     expect(mockCompareCommits).toHaveBeenCalledWith('acme/shop', 'b71e04d', 'c0ffee1')

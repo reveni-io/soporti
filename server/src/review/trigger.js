@@ -14,6 +14,7 @@ export function detectPullRequestChange({ eventName, payload }) {
 
   const pr = payload.pull_request
   const repoFullName = payload.repository?.full_name
+
   if (!pr?.number || !repoFullName || !REPO_FULL_NAME.test(repoFullName)) return null
 
   return { action: payload.action, repoFullName, pr }

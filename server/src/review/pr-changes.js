@@ -11,6 +11,7 @@ export async function countCommitsSince(repoFullName, { pullRequestId, reviewedS
 
 async function countCommitsSinceReview(pullRequestId, { repoFullName, pr }) {
   const reviewedSha = await findLastReviewedSha(pullRequestId)
+
   if (!reviewedSha) return
 
   await countCommitsSince(repoFullName, { pullRequestId, reviewedSha, headSha: pr.head.sha })
@@ -22,6 +23,7 @@ export async function recordPullRequestChange(change, { logger = console } = {})
 
   try {
     const pullRequestId = await updateStoredPullRequest(repoFullName, pr)
+
     if (!pullRequestId) return
 
     if (action === PR_ACTION_CLOSED) await dropWaitingReviewJobs(subject)

@@ -2068,6 +2068,7 @@ describe('runReview record', () => {
     await expect(runReview(trigger(), { logger, review: REVIEW_RUN })).resolves.toBeUndefined()
 
     expect(mockCreatePullRequestReview).toHaveBeenCalledTimes(1)
+    expect(logger.error).toHaveBeenCalledTimes(3)
     expect(logger.error).toHaveBeenCalledWith(
       `[review] Failed to save the pull request of review ${REVIEW_RUN.id}:`,
       expect.any(Error)

@@ -148,6 +148,7 @@ describe('updateStoredPullRequest', () => {
 
     const [update] = updatesOf(reviewedPullRequests)
 
+    expect(updatesOf(reviewedPullRequests)).toHaveLength(1)
     expect(id).toBe(5)
     expect(update.steps.set).toEqual({
       title: 'Keep the cart scroll',
@@ -173,6 +174,7 @@ describe('updateStoredPullRequest', () => {
 
     const [closed, reopened] = updatesOf(reviewedPullRequests)
 
+    expect(updatesOf(reviewedPullRequests)).toHaveLength(2)
     expect(closed.steps.set).toMatchObject({ state: 'closed', mergedAt: null })
     expect(reopened.steps.set).toMatchObject({ state: 'open', mergedAt: null, closedAt: null })
   })
@@ -187,6 +189,7 @@ describe('updateStoredPullRequest', () => {
       head: { ref: 'fix/ghp_abcdefghijklmnopqrstuvwxyz0123', sha: 'b71e04d' },
     })
 
+    expect(updatesOf(reviewedPullRequests)).toHaveLength(1)
     expect(updatesOf(reviewedPullRequests)[0].steps.set).toEqual({
       title: 'Rotate [redacted]',
       branch: 'fix/[redacted]',
@@ -201,6 +204,7 @@ describe('updateStoredPullRequest', () => {
 
     await updateStoredPullRequest('acme/shop', { number: 12, state: 'open', merged_at: null })
 
+    expect(updatesOf(reviewedPullRequests)).toHaveLength(1)
     expect(updatesOf(reviewedPullRequests)[0].steps.set).toEqual({ state: 'open', mergedAt: null, updatedAt: NOW })
   })
 
@@ -216,6 +220,7 @@ describe('updateStoredPullRequest', () => {
 
     const [update] = updatesOf(reviewedPullRequests)
 
+    expect(updatesOf(reviewedPullRequests)).toHaveLength(1)
     expect(id).toBeNull()
     expect(update.steps.set.githubUpdatedAt).toEqual(new Date('2026-12-31T09:00:00Z'))
     expect(boundValues(update)).toEqual(['acme/shop', 12, '2026-12-31T09:00:00.000Z'])
@@ -260,12 +265,14 @@ describe('saveCommitsSinceReview', () => {
 
     const [update] = updatesOf(reviewedPullRequests)
 
+    expect(updatesOf(reviewedPullRequests)).toHaveLength(1)
     expect(update.steps.set).toEqual({ commitsSinceReview, hasCommitsSinceReview, updatedAt: NOW })
   })
 
   it('writes the count only while the PR is still on the head it was measured to', async () => {
     await saveCommitsSinceReview({ pullRequestId: 5, headSha: 'c0ffee1' }, { status: 'ahead', aheadBy: 1 })
 
+    expect(updatesOf(reviewedPullRequests)).toHaveLength(1)
     expect(boundValues(updatesOf(reviewedPullRequests)[0])).toEqual([5, 'c0ffee1'])
   })
 })
@@ -276,6 +283,7 @@ describe('cancelClosedPullRequestReviews', () => {
 
     const [update] = updatesOf(prReviews)
 
+    expect(updatesOf(prReviews)).toHaveLength(1)
     expect(update.steps.set).toEqual({ status: 'cancelled', reason: 'pr_closed', finishedAt: NOW, updatedAt: NOW })
     expect(boundValues(update)).toEqual([40, 41, 'queued'])
   })
@@ -297,6 +305,8 @@ describe('completeRunningReview', () => {
     const [pr] = updatesOf(reviewedPullRequests)
     const locked = calls.find(call => call.op === 'select')
 
+    expect(updatesOf(prReviews)).toHaveLength(1)
+    expect(updatesOf(reviewedPullRequests)).toHaveLength(1)
     expect(moved).toBeNull()
     expect(review.steps.set).toEqual({ headSha: 'b71e04d', finishedAt: NOW, status: 'done', updatedAt: NOW })
     expect(boundValues(review)).toEqual([40, 'running', 2])
