@@ -5,7 +5,9 @@ import { useAnswerAsk } from '../hooks/useAnswerAsk/useAnswerAsk.js'
 import './AnswerForm.css'
 
 const AREA_ROWS = 8
+
 const LATE = { [FLOW_ASK_APPROVAL]: 'it counts as a No', [FLOW_ASK_QUESTION]: 'the run stops and tells you' }
+
 const QUESTION_HELP = 'Write it as you would tell a colleague. The next blocks use it as it is.'
 
 export default function AnswerForm({ ask, token, onLogout, onAnswered }) {

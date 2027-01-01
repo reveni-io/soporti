@@ -122,6 +122,7 @@ describe('usePolledResource', () => {
     const { result } = renderHook(() => {
       return usePolledResource(listVideos, { token: 'tok', intervalMs: INTERVAL_MS, shouldPoll: isRunning })
     })
+
     await advance(0)
 
     expect(result.current.error).toBe('Failed to load your videos')

@@ -3,9 +3,11 @@ import { dataFor, describeData, fieldsOf } from '../../../block-fields.js'
 import { countTimes, linesOutOf } from '../../../flow-graph.js'
 
 const NO_BLOCK = { data: [], about: {}, lines: null, basic: [], advanced: [] }
+
 const SPENT_ENDING = 'the run stops and tells you'
 const ENDING = 'the flow ends here'
 const ANOTHER = 'another at the same time'
+
 const BACK_UP_TO = 'back, up to'
 const CONNECT = 'Connect'
 const TO_ANOTHER_BLOCK = 'to another block'

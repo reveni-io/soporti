@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { TOO_MANY_REQUESTS_STATUS } from '../constants.js'
 
 const getZendeskConnection = vi.fn()
 const isZendeskConfigured = vi.fn()
@@ -341,10 +342,10 @@ describe('getTicket', () => {
     await expect(getTicket(7, '123')).rejects.toMatchObject({ status: 503 })
 
     routeFetch({
-      '/tickets/123.json': jsonResponse({ error: 'Slow down' }, 429),
+      '/tickets/123.json': jsonResponse({ error: 'Slow down' }, TOO_MANY_REQUESTS_STATUS),
       '/tickets/123/comments.json': comments,
     })
-    await expect(getTicket(7, '123')).rejects.toMatchObject({ status: 429 })
+    await expect(getTicket(7, '123')).rejects.toMatchObject({ status: TOO_MANY_REQUESTS_STATUS })
 
     routeFetch({
       '/tickets/123.json': jsonResponse({ error: 'RecordNotFound' }, 404),

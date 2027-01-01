@@ -542,10 +542,11 @@ describe('runFlowPollOnce', () => {
     for (let check = 0; check < 8; check++) await runFlowPollOnce()
 
     expect(notifyFlowCannotCheck).toHaveBeenCalledTimes(2)
-    expect(notifyFlowCannotCheck).toHaveBeenNthCalledWith(
-      2,
-      expect.objectContaining({ id: 3 }),
-      'Soporti failed to check it 3 times in a row, so no run started meanwhile. It keeps trying and catches up once a check works. The last error was: Zendesk is not connected.'
+    expect(notifyFlowCannotCheck.mock.calls).toEqual(
+      Array(2).fill([
+        expect.objectContaining({ id: 3 }),
+        'Soporti failed to check it 3 times in a row, so no run started meanwhile. It keeps trying and catches up once a check works. The last error was: Zendesk is not connected.',
+      ])
     )
     expect(consoleError).toHaveBeenCalledTimes(7)
     expect(consoleError.mock.calls).toEqual(

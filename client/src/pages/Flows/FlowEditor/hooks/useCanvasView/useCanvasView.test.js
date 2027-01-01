@@ -7,8 +7,10 @@ const START = { id: 'a', type: 'zendesk_tickets', title: 'New tickets', ref: 'ti
 const CHECK = { id: 'b', type: 'condition', title: 'Is it urgent?', ref: 'check', values: {} }
 const REPLY = { id: 'c', type: 'zendesk_note', title: 'Note', ref: 'note', values: {} }
 const TO_CHECK = { from: 'a', port: 'out', to: 'b', max: null }
+
 const NODES = [START, CHECK, REPLY].map(toNode)
 const EDGES = [TO_CHECK].map(toEdge)
+
 const MARKS = { blocks: { a: 'done', b: 'waiting' }, ports: new Set(['a:out']) }
 
 describe('useCanvasView', () => {
