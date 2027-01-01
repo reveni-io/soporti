@@ -160,6 +160,38 @@ describe('AdminReviews', () => {
     expect(listCalls()[2][0].replace(API_PREFIX_RE, '/api')).toBe(CLOSED_FIRST_PAGE_PATH)
   })
 
+  it('searches by title or number from the first page of the same tab, once the typing stops', async () => {
+    global.fetch = routeFetch({ list: () => respond(listBody({ total: 45 })) })
+
+    render(
+      <MemoryRouter>
+        <AdminReviews token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Next' }))
+    await vi.waitFor(() => expect(listCalls()).toHaveLength(2))
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search pull requests' }), '#1284')
+
+    await vi.waitFor(() => expect(listCalls()).toHaveLength(3))
+    expect(listCalls()[2][0]).toContain('/api/admin/reviews?tab=open&page=1&q=%231284')
+  })
+
+  it('shows only the pull requests of the repository picked, from the first page', async () => {
+    global.fetch = routeFetch({ list: () => respond(listBody({ repos: ['acme/api', 'acme/shop'] })) })
+
+    render(
+      <MemoryRouter>
+        <AdminReviews token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+
+    await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Repository' }), 'acme/api')
+
+    await vi.waitFor(() => expect(listCalls()).toHaveLength(2))
+    expect(listCalls()[1][0]).toContain('/api/admin/reviews?tab=open&page=1&repo=acme%2Fapi')
+  })
+
   it('goes back to the last page when the list got shorter than the page it is on', async () => {
     const lists = [listBody({ total: 45 }), listBody({ total: 12 })]
 

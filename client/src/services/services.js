@@ -163,8 +163,11 @@ export function getReviewActivity(token) {
   return request('/api/admin/reviews/activity', { token, errorMessage: 'Failed to load the reviews in progress' })
 }
 
-export function listReviewedPullRequests(token, { tab, page }) {
+export function listReviewedPullRequests(token, { tab, page, query, repo }) {
   const params = new URLSearchParams({ tab, page: String(page) })
+
+  if (query) params.set('q', query)
+  if (repo) params.set('repo', repo)
 
   return request(`/api/admin/reviews?${params}`, { token, errorMessage: 'Failed to load the pull requests' })
 }

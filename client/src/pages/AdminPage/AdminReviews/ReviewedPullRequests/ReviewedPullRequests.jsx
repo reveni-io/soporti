@@ -1,6 +1,7 @@
 import SegmentedControl from '../../../../common/SegmentedControl/SegmentedControl.jsx'
 import { REVIEWED_PR_TAB_ALL, REVIEWED_PR_TAB_CLOSED, REVIEWED_PR_TAB_OPEN } from '../../../../constants.js'
 import PaginatedTable from '../../PaginatedTable/PaginatedTable.jsx'
+import ReviewFilters from '../ReviewFilters/ReviewFilters.jsx'
 import ReviewMark from '../ReviewMark/ReviewMark.jsx'
 import { describeOpened, describeRowState, pullRequestName, pullRequestUrl } from '../review-text.js'
 import './ReviewedPullRequests.css'
@@ -15,9 +16,23 @@ const TABS = [
   },
   { value: REVIEWED_PR_TAB_ALL, label: 'All', empty: 'No pull request has been reviewed.' },
 ]
+const NO_MATCH = 'No pull request matches. Try another word or clear the filters.'
 
-export default function ReviewedPullRequests({ list, activity, now, tab, shownTab, isUpdating, onSelectTab, onPage }) {
-  if (list.counts.all === 0) {
+export default function ReviewedPullRequests({
+  list,
+  activity,
+  now,
+  filters,
+  shownTab,
+  search,
+  isUpdating,
+  isFiltered,
+  onSelectTab,
+  onSearch,
+  onSelectRepo,
+  onPage,
+}) {
+  if (!isFiltered && list.counts.all === 0) {
     return (
       <section className="card reviewed-prs__none">
         <h2 className="reviewed-prs__none-title">No reviews yet</h2>
@@ -42,7 +57,16 @@ export default function ReviewedPullRequests({ list, activity, now, tab, shownTa
 
   return (
     <section className="reviewed-prs" aria-label="Pull requests">
-      <SegmentedControl label="Which pull requests" options={options} value={tab} onChange={onSelectTab} />
+      <div className="reviewed-prs__toolbar">
+        <SegmentedControl label="Which pull requests" options={options} value={filters.tab} onChange={onSelectTab} />
+        <ReviewFilters
+          search={search}
+          repo={filters.repo}
+          repos={list.repos}
+          onSearch={onSearch}
+          onSelectRepo={onSelectRepo}
+        />
+      </div>
       <div className={tableClass} aria-busy={isUpdating}>
         <PaginatedTable
           headers={HEADERS}
@@ -51,7 +75,7 @@ export default function ReviewedPullRequests({ list, activity, now, tab, shownTa
           pageSize={list.pageSize}
           total={list.total}
           onPage={onPage}
-          empty={TABS.find(entry => entry.value === shownTab).empty}
+          empty={isFiltered ? NO_MATCH : TABS.find(entry => entry.value === shownTab).empty}
           isBusy={isUpdating}
         />
       </div>
