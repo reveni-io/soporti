@@ -10,6 +10,8 @@ const POLL_INTERVAL_MS = 5000
 const ACTIVITY_PATH = '/api/admin/reviews/activity'
 const OPEN_FIRST_PAGE_PATH = '/api/admin/reviews?tab=open&page=1'
 const CLOSED_FIRST_PAGE_PATH = '/api/admin/reviews?tab=closed&page=1'
+const SEARCH_DEBOUNCE_MS = 300
+const LESS_THAN_DEBOUNCE_MS = 50
 const API_PREFIX_RE = /^.*\/api/
 
 const REVIEWED_PR = {
@@ -189,11 +191,12 @@ describe('AdminReviews', () => {
     )
     const search = await screen.findByRole('searchbox', { name: 'Search pull requests' })
     await user.type(search, 'refund')
-    await advance(300)
+    await advance(SEARCH_DEBOUNCE_MS)
+
     expect(listCalls()).toHaveLength(2)
 
     await user.clear(search)
-    await advance(50)
+    await advance(LESS_THAN_DEBOUNCE_MS)
 
     expect(listCalls()).toHaveLength(3)
     expect(listCalls()[2][0].replace(API_PREFIX_RE, '/api')).toBe('/api/admin/reviews?tab=open&page=1')

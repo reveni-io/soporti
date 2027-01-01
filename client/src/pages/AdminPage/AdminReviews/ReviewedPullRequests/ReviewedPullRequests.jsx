@@ -54,6 +54,7 @@ export default function ReviewedPullRequests({
     }
   })
   const tableClass = isUpdating ? 'card reviewed-prs__table reviewed-prs__table--updating' : 'card reviewed-prs__table'
+  const emptyMessage = isFiltered ? NO_MATCH : TABS.find(entry => entry.value === shownTab).empty
 
   return (
     <section className="reviewed-prs" aria-label="Pull requests">
@@ -75,7 +76,7 @@ export default function ReviewedPullRequests({
           pageSize={list.pageSize}
           total={list.total}
           onPage={onPage}
-          empty={isFiltered ? NO_MATCH : TABS.find(entry => entry.value === shownTab).empty}
+          empty={emptyMessage}
           isBusy={isUpdating}
         />
       </div>
