@@ -37,6 +37,7 @@ async function resolveFixedThread({ repoFullName, subject, headSha, thread }, lo
     return true
   } catch (err) {
     logger.warn(`[review] Could not resolve the fixed thread ${thread.ref} on ${subject} (${err.message})`)
+
     return false
   }
 }

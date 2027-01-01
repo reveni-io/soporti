@@ -163,6 +163,7 @@ export async function runReview(trigger, { logger = console, reviewerLogin = nul
       { repoFullName, prNumber, headSha: reviewedSha, threads: fixedThreads },
       { logger, signal }
     )
+
     await record.checkedFixes(resolvedThreads, { headSha: reviewedSha })
 
     const delivered = { outcomes: verification.outcomes, placed, posted, isInlineInBody }

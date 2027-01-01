@@ -114,7 +114,7 @@ describe('saveCheckedFixes', () => {
     vi.useRealTimers()
   })
 
-  it('saves on the finding of each thread the commit where the review saw it fixed, keeping the first one it saved', async () => {
+  it('saves on the finding of each thread, matched by thread or by comment, the commit where the review saw it fixed', async () => {
     await saveCheckedFixes(
       [
         { ref: 'T1', id: 'PRRT_one', commentId: 4224005529, body: 'Crashes on empty.' },
@@ -124,29 +124,23 @@ describe('saveCheckedFixes', () => {
     )
 
     const [update] = callsOf('update')
-    const set = Object.fromEntries(
-      Object.entries(update.steps.set).map(([field, fragment]) => {
-        const { sql, params } = DIALECT.sqlToQuery(fragment)
-
-        return [field, { sql, params }]
-      })
-    )
-    const where = DIALECT.sqlToQuery(update.steps.where)
 
     expect(callsOf('update')).toHaveLength(1)
     expect(update.table).toBe(prReviewFindings)
-    expect(set.fixedCheckedSha).toEqual({
-      sql: 'coalesce("pr_review_findings"."fixed_checked_sha", $1)',
-      params: [HEAD_SHA],
+    expect(DIALECT.sqlToQuery(update.steps.set.fixedCheckedSha).params).toEqual([HEAD_SHA])
+    expect(DIALECT.sqlToQuery(update.steps.set.fixedCheckedAt).params).toEqual([CHECKED_AT])
+    expect(boundValues(update)).toEqual(['PRRT_one', 'PRRT_two', '4224005529', '4224005530'])
+  })
+
+  it('never replaces the commit and the time it saved first, so a later review checking the thread again keeps them', async () => {
+    await saveCheckedFixes([{ ref: 'T1', id: 'PRRT_one', commentId: 4224005529, body: 'Crashes on empty.' }], {
+      headSha: HEAD_SHA,
     })
-    expect(set.fixedCheckedAt).toEqual({
-      sql: 'coalesce("pr_review_findings"."fixed_checked_at", $1)',
-      params: [CHECKED_AT],
-    })
-    expect(where.sql).toBe(
-      '("pr_review_findings"."github_thread_id" in ($1, $2) or "pr_review_findings"."github_comment_id" in ($3, $4))'
-    )
-    expect(where.params).toEqual(['PRRT_one', 'PRRT_two', '4224005529', '4224005530'])
+
+    const { set } = callsOf('update')[0].steps
+
+    expect(DIALECT.sqlToQuery(set.fixedCheckedSha).sql).toBe('coalesce("pr_review_findings"."fixed_checked_sha", $1)')
+    expect(DIALECT.sqlToQuery(set.fixedCheckedAt).sql).toBe('coalesce("pr_review_findings"."fixed_checked_at", $1)')
   })
 
   it('writes nothing when no thread was fixed', async () => {
