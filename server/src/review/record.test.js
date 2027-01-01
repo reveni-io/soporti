@@ -2,7 +2,13 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { REVIEW_OUTPUT_ERROR, REVIEW_TURN_LIMIT_ERROR } from '../constants.js'
 
 const mockUpdateRunningReview = vi.fn()
-vi.mock('../db/pr-reviews.js', () => ({ updateRunningReview: mockUpdateRunningReview }))
+const mockCompleteRunningReview = vi.fn()
+const mockUpdateStoredPullRequest = vi.fn()
+vi.mock('../db/pr-reviews.js', () => ({
+  updateRunningReview: mockUpdateRunningReview,
+  completeRunningReview: mockCompleteRunningReview,
+  updateStoredPullRequest: mockUpdateStoredPullRequest,
+}))
 
 const { createReviewRecord } = await import('./record.js')
 
@@ -15,7 +21,7 @@ const MODEL_ID = 'claude-haiku-5-5'
 const NO_TOKENS = { inputTokens: 0, outputTokens: 0, cachedInputTokens: 0, cacheWriteTokens: 0 }
 
 function writes() {
-  return mockUpdateRunningReview.mock.calls.map(([, fields]) => fields)
+  return [...mockUpdateRunningReview.mock.calls, ...mockCompleteRunningReview.mock.calls].map(([, fields]) => fields)
 }
 
 function lastWrite() {
@@ -32,6 +38,8 @@ describe('createReviewRecord', () => {
     vi.useFakeTimers()
     vi.setSystemTime(START)
     mockUpdateRunningReview.mockResolvedValue(undefined)
+    mockCompleteRunningReview.mockResolvedValue(undefined)
+    mockUpdateStoredPullRequest.mockResolvedValue(5)
   })
 
   afterEach(() => {
@@ -163,6 +171,31 @@ describe('createReviewRecord', () => {
       finishedAt: new Date('2026-12-31T10:00:08.000Z'),
     })
     expect(writes().filter(fields => fields.status)).toHaveLength(1)
+    expect(mockCompleteRunningReview).toHaveBeenCalledTimes(1)
+    expect(mockCompleteRunningReview).toHaveBeenCalledWith(RUN, lastWrite())
+  })
+
+  it('stores what GitHub says about the PR of the review', async () => {
+    const pr = { number: 12, state: 'open', title: 'Keep the cart scroll', head: { sha: 'b71e04d' } }
+
+    await createReviewRecord(RUN).pullRequest('acme/shop', pr)
+    await createReviewRecord(null).pullRequest('acme/shop', pr)
+
+    expect(mockUpdateStoredPullRequest).toHaveBeenCalledTimes(1)
+    expect(mockUpdateStoredPullRequest).toHaveBeenCalledWith('acme/shop', pr)
+  })
+
+  it('logs a PR that cannot be stored and carries on', async () => {
+    mockUpdateStoredPullRequest.mockRejectedValue(new Error('db down'))
+    const logger = { error: vi.fn() }
+
+    await expect(createReviewRecord(RUN, { logger }).pullRequest('acme/shop', { number: 12 })).resolves.toBeUndefined()
+
+    expect(logger.error).toHaveBeenCalledTimes(1)
+    expect(logger.error).toHaveBeenCalledWith(
+      '[review] Failed to save the pull request of review 40:',
+      expect.any(Error)
+    )
   })
 
   it('redacts secrets from the summary before storing it', async () => {

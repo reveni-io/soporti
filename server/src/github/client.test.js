@@ -954,10 +954,11 @@ describe('resolveReviewThread', () => {
 describe('compareCommits', () => {
   beforeEach(() => vi.clearAllMocks())
 
-  it('compares the two commits and returns the status and the changed files', async () => {
+  it('compares the two commits and returns the status, how many commits the head is ahead and the changed files', async () => {
     mockCompareCommitsWithBasehead.mockResolvedValue({
       data: {
         status: 'ahead',
+        ahead_by: 3,
         files: [{ filename: 'src/a.js', patch: '@@' }],
         commits: [],
         merge_base_commit: { sha: 'base000' },
@@ -968,6 +969,7 @@ describe('compareCommits', () => {
 
     expect(comparison).toEqual({
       status: 'ahead',
+      aheadBy: 3,
       files: [{ filename: 'src/a.js', patch: '@@' }],
       mergeBaseSha: 'base000',
     })
@@ -983,6 +985,7 @@ describe('compareCommits', () => {
 
     expect(await compareCommits('acme-io/app', 'aaa111', 'aaa111')).toEqual({
       status: 'identical',
+      aheadBy: 0,
       files: [],
       mergeBaseSha: null,
     })

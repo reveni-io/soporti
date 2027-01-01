@@ -1,4 +1,4 @@
-import { updateRunningReview } from '../db/pr-reviews.js'
+import { completeRunningReview, updateRunningReview, updateStoredPullRequest } from '../db/pr-reviews.js'
 import { createThrottledWriter } from '../progress/throttled-writer.js'
 import { sumUsage } from '../llm/usage.js'
 import { redactSecrets } from './output-guard.js'
@@ -54,15 +54,19 @@ export function createReviewRecord(review, { logger = console } = {}) {
     return { step, steps, passes, checksDone, checksTotal, model: spent.model, ...describeUsage(spent.usage) }
   }
 
-  async function save(fields, what) {
+  async function trySaving(what, write) {
     try {
-      await updateRunningReview(review, fields)
+      await write()
     } catch (err) {
       logger.error(`[review] Failed to save ${what} of review ${review.id}:`, err)
     }
   }
 
-  const writer = createThrottledWriter(() => save(snapshot(), 'the progress'), { intervalMs: WRITE_INTERVAL_MS })
+  function saveProgress() {
+    return trySaving('the progress', () => updateRunningReview(review, snapshot()))
+  }
+
+  const writer = createThrottledWriter(saveProgress, { intervalMs: WRITE_INTERVAL_MS })
 
   function changed() {
     if (review) writer.schedule()
@@ -128,16 +132,25 @@ export function createReviewRecord(review, { logger = console } = {}) {
     changed()
   }
 
-  async function finish(fields) {
+  async function pullRequest(repoFullName, pr) {
+    if (!review) return
+
+    await trySaving('the pull request', () => updateStoredPullRequest(repoFullName, pr))
+  }
+
+  async function finish(fields, write = updateRunningReview) {
     if (!review) return
 
     writer.cancel()
     closeStep()
-    await save({ ...snapshot(), ...fields, finishedAt: new Date() }, 'the end')
+    await trySaving('the end', () => write(review, { ...snapshot(), ...fields, finishedAt: new Date() }))
   }
 
   function done(result) {
-    return finish({ ...result, summary: redactSecrets(result.summary), status: REVIEW_STATUS_DONE })
+    return finish(
+      { ...result, summary: redactSecrets(result.summary), status: REVIEW_STATUS_DONE },
+      completeRunningReview
+    )
   }
 
   function fail(err) {
@@ -152,5 +165,5 @@ export function createReviewRecord(review, { logger = console } = {}) {
     writer.cancel()
   }
 
-  return { step, planPasses, startPass, planChecks, checkDone, addUsage, done, fail, cancel, abandon }
+  return { step, pullRequest, planPasses, startPass, planChecks, checkDone, addUsage, done, fail, cancel, abandon }
 }

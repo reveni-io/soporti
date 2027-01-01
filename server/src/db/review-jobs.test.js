@@ -444,3 +444,27 @@ describe('finishReviewJob', () => {
     expect(boundValues(closed)).toEqual([40, 'running', 2])
   })
 })
+
+describe('dropWaitingReviewJobs', () => {
+  it('takes the waiting reviews of a closed PR out of the queue and cancels them', async () => {
+    queue = [[{ reviewId: 40 }, { reviewId: 41 }]]
+
+    const dropped = await db.dropWaitingReviewJobs('acme/app#7')
+
+    const [deleted] = callsOf('delete', reviewJobs)
+    const [cancelled] = callsOf('update', prReviews)
+
+    expect(dropped).toBe(2)
+    expect(lockedKeys()).toEqual([[72_043, 'acme/app#7']])
+    expect(boundValues(deleted)).toEqual(['acme/app#7', 'queued'])
+    expect(cancelled.steps.set).toEqual({ status: 'cancelled', reason: 'pr_closed', finishedAt: NOW, updatedAt: NOW })
+    expect(boundValues(cancelled)).toEqual([40, 41, 'queued'])
+  })
+
+  it('cancels nothing when no review of the PR is waiting', async () => {
+    queue = [[]]
+
+    expect(await db.dropWaitingReviewJobs('acme/app#7')).toBe(0)
+    expect(callsOf('update')).toHaveLength(0)
+  })
+})

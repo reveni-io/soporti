@@ -21,6 +21,9 @@ function makeChain(op, table) {
     values: record('values'),
     where: record('where'),
     onConflictDoUpdate: record('onConflictDoUpdate'),
+    from: record('from'),
+    orderBy: record('orderBy'),
+    limit: record('limit'),
     returning: () => chain,
     then: (resolve, reject) => Promise.resolve(results.shift() ?? []).then(resolve, reject),
   }
@@ -31,12 +34,22 @@ function makeChain(op, table) {
 const handle = {
   insert: table => makeChain('insert', table),
   update: table => makeChain('update', table),
+  select: () => makeChain('select', null),
+  transaction: work => work(handle),
 }
 
 vi.mock('./index.js', () => ({ getDb: () => handle }))
 
-const { recordReviewRequest, updateRunningReview } = await import('./pr-reviews.js')
-const { prReviews } = await import('./schema.js')
+const {
+  cancelClosedPullRequestReviews,
+  completeRunningReview,
+  findLastReviewedSha,
+  recordReviewRequest,
+  saveCommitsSinceReview,
+  updateRunningReview,
+  updateStoredPullRequest,
+} = await import('./pr-reviews.js')
+const { prReviews, reviewedPullRequests } = await import('./schema.js')
 
 const NOW = new Date('2026-12-31T10:00:00Z')
 const DIALECT = new PgDialect()
@@ -109,5 +122,163 @@ describe('updateRunningReview', () => {
 
     expect(update.steps.set).toEqual({ status: 'done', finishedAt: NOW, updatedAt: NOW })
     expect(boundValues(update)).toEqual([40, 'running', 2])
+  })
+})
+
+describe('updateStoredPullRequest', () => {
+  const MERGED = {
+    number: 12,
+    title: 'Keep the cart scroll',
+    state: 'closed',
+    head: { ref: 'fix/cart-scroll', sha: 'b71e04d' },
+    changed_files: 3,
+    additions: 40,
+    deletions: 12,
+    created_at: '2026-12-30T09:00:00Z',
+    merged_at: '2026-12-31T09:30:00Z',
+    closed_at: '2026-12-31T09:30:00Z',
+    user: { login: 'dana' },
+  }
+
+  it('updates a stored PR with what GitHub says about it, without its author, and returns its id', async () => {
+    results = [[{ id: 5 }]]
+
+    const id = await updateStoredPullRequest('acme/shop', MERGED)
+
+    const [update] = updatesOf(reviewedPullRequests)
+
+    expect(id).toBe(5)
+    expect(update.steps.set).toEqual({
+      title: 'Keep the cart scroll',
+      branch: 'fix/cart-scroll',
+      changedFiles: 3,
+      additions: 40,
+      deletions: 12,
+      headSha: 'b71e04d',
+      state: 'merged',
+      openedAt: new Date('2026-12-30T09:00:00Z'),
+      mergedAt: new Date('2026-12-31T09:30:00Z'),
+      closedAt: new Date('2026-12-31T09:30:00Z'),
+      updatedAt: NOW,
+    })
+    expect(boundValues(update)).toEqual(['acme/shop', 12])
+  })
+
+  it('stores a PR closed without merging as closed, and a reopened one as open with no close date', async () => {
+    results = [[{ id: 5 }], [{ id: 5 }]]
+
+    await updateStoredPullRequest('acme/shop', { ...MERGED, merged_at: null })
+    await updateStoredPullRequest('acme/shop', { ...MERGED, state: 'open', merged_at: null, closed_at: null })
+
+    const [closed, reopened] = updatesOf(reviewedPullRequests)
+
+    expect(closed.steps.set).toMatchObject({ state: 'closed', mergedAt: null })
+    expect(reopened.steps.set).toMatchObject({ state: 'open', mergedAt: null, closedAt: null })
+  })
+
+  it('keeps the stored values GitHub did not send and redacts secrets from the title and the branch', async () => {
+    results = [[{ id: 5 }]]
+
+    await updateStoredPullRequest('acme/shop', {
+      number: 12,
+      state: 'open',
+      title: 'Rotate ghp_abcdefghijklmnopqrstuvwxyz0123',
+      head: { ref: 'fix/ghp_abcdefghijklmnopqrstuvwxyz0123', sha: 'b71e04d' },
+    })
+
+    expect(updatesOf(reviewedPullRequests)[0].steps.set).toEqual({
+      title: 'Rotate [redacted]',
+      branch: 'fix/[redacted]',
+      headSha: 'b71e04d',
+      state: 'open',
+      openedAt: null,
+      mergedAt: null,
+      closedAt: null,
+      updatedAt: NOW,
+    })
+  })
+
+  it('creates nothing and returns null for a PR Soporti never reviewed', async () => {
+    results = [[]]
+
+    expect(await updateStoredPullRequest('acme/shop', MERGED)).toBeNull()
+    expect(calls.filter(call => call.op === 'insert')).toHaveLength(0)
+  })
+})
+
+describe('findLastReviewedSha', () => {
+  it('returns the commit of the latest done review of the PR', async () => {
+    results = [[{ headSha: 'b71e04d' }]]
+
+    const sha = await findLastReviewedSha(5)
+
+    const [select] = calls
+
+    expect(sha).toBe('b71e04d')
+    expect(boundValues(select)).toEqual([5, 'done'])
+    expect(select.steps.limit).toBe(1)
+  })
+
+  it('returns null when the PR has no done review', async () => {
+    results = [[]]
+
+    expect(await findLastReviewedSha(5)).toBeNull()
+  })
+})
+
+describe('saveCommitsSinceReview', () => {
+  it.each([
+    ['counts the commits pushed on top of the reviewed one', { status: 'ahead', aheadBy: 3 }, 3, true],
+    ['counts none when the head is the reviewed commit', { status: 'identical', aheadBy: 0 }, 0, false],
+    ['records that there are some after a rebase, without a count', { status: 'diverged', aheadBy: 2 }, null, true],
+  ])('%s', async (_label, comparison, commitsSinceReview, hasCommitsSinceReview) => {
+    await saveCommitsSinceReview(5, comparison)
+
+    const [update] = updatesOf(reviewedPullRequests)
+
+    expect(update.steps.set).toEqual({ commitsSinceReview, hasCommitsSinceReview, updatedAt: NOW })
+    expect(boundValues(update)).toEqual([5])
+  })
+})
+
+describe('cancelClosedPullRequestReviews', () => {
+  it('cancels the given reviews that are still waiting because their PR closed', async () => {
+    await cancelClosedPullRequestReviews(handle, [40, 41])
+
+    const [update] = updatesOf(prReviews)
+
+    expect(update.steps.set).toEqual({ status: 'cancelled', reason: 'pr_closed', finishedAt: NOW, updatedAt: NOW })
+    expect(boundValues(update)).toEqual([40, 41, 'queued'])
+  })
+
+  it('writes nothing without reviews', async () => {
+    await cancelClosedPullRequestReviews(handle, [])
+
+    expect(calls).toHaveLength(0)
+  })
+})
+
+describe('completeRunningReview', () => {
+  it('marks the current run done and clears the commits since the review when the PR is still on that commit', async () => {
+    results = [[{ pullRequestId: 5, headSha: 'b71e04d' }]]
+
+    await completeRunningReview({ id: 40, attempt: 2 }, { headSha: 'b71e04d', finishedAt: NOW })
+
+    const [review] = updatesOf(prReviews)
+    const [pr] = updatesOf(reviewedPullRequests)
+
+    expect(review.steps.set).toEqual({ headSha: 'b71e04d', finishedAt: NOW, status: 'done', updatedAt: NOW })
+    expect(boundValues(review)).toEqual([40, 'running', 2])
+    expect(pr.steps.set).toEqual({ commitsSinceReview: 0, hasCommitsSinceReview: false, updatedAt: NOW })
+    expect(boundValues(pr)).toEqual([5, 'b71e04d'])
+  })
+
+  it('leaves the PR alone when the run was no longer current', async () => {
+    results = [[]]
+
+    await completeRunningReview({ id: 40, attempt: 2 }, { headSha: 'b71e04d' })
+
+    expect(updatesOf(prReviews)).toHaveLength(1)
+    expect(updatesOf(reviewedPullRequests)).toHaveLength(0)
   })
 })

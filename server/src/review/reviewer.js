@@ -52,6 +52,7 @@ export async function runReview(trigger, { logger = console, reviewerLogin = nul
     record.step(REVIEW_STEP_CODE)
 
     const pr = await getPullRequest(repoFullName, prNumber)
+    await record.pullRequest(repoFullName, pr)
     if (pr.state !== 'open') {
       logger.log(`[review] Skipping ${dedupeKey}: PR is ${pr.state}`)
       await record.cancel(REVIEW_CANCELLED_PR_CLOSED)

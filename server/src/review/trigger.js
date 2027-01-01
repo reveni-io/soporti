@@ -1,6 +1,17 @@
 import { REVIEW_KIND_SYNCHRONIZE } from '../constants.js'
 
 const REPO_FULL_NAME = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/
+const TRACKED_CHANGES = new Set(['closed', 'reopened', 'edited', 'synchronize'])
+
+export function detectPullRequestChange({ eventName, payload }) {
+  if (eventName !== 'pull_request' || !TRACKED_CHANGES.has(payload?.action)) return null
+
+  const pr = payload.pull_request
+  const repoFullName = payload.repository?.full_name
+  if (!pr?.number || !repoFullName || !REPO_FULL_NAME.test(repoFullName)) return null
+
+  return { action: payload.action, repoFullName, pr }
+}
 
 export function detectTrigger({ eventName, payload, reviewerLogin, label, reviewOnPush = false, pushDebounceMs = 0 }) {
   if (eventName !== 'pull_request') return null

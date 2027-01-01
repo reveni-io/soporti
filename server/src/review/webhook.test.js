@@ -5,11 +5,14 @@ import request from 'supertest'
 
 const mockCreateIssueCommentReaction = vi.fn()
 const mockCreateReviewCommentReaction = vi.fn()
+const mockRecordPullRequestChange = vi.fn()
 
 vi.mock('../github/client.js', () => ({
   createIssueCommentReaction: mockCreateIssueCommentReaction,
   createReviewCommentReaction: mockCreateReviewCommentReaction,
 }))
+
+vi.mock('./pr-changes.js', () => ({ recordPullRequestChange: mockRecordPullRequestChange }))
 
 const { createGithubWebhookRouter } = await import('./webhook.js')
 
@@ -107,6 +110,32 @@ describe('POST /api/webhooks/github', () => {
         supersedeKey: 'acme-io/app#7',
       })
     )
+  })
+
+  it('saves the change of a merged PR without queueing anything', async () => {
+    const logger = { log: vi.fn(), warn: vi.fn(), error: vi.fn() }
+    const payload = {
+      ...triggerPayload(),
+      action: 'closed',
+      pull_request: { ...triggerPayload().pull_request, state: 'closed', merged_at: '2026-12-31T09:30:00Z' },
+    }
+
+    const res = await post(buildApp(queue, { logger }), payload)
+
+    expect(res.status).toBe(202)
+    expect(res.body).toEqual({ queued: false })
+    expect(queue.enqueue).not.toHaveBeenCalled()
+    expect(mockRecordPullRequestChange).toHaveBeenCalledTimes(1)
+    expect(mockRecordPullRequestChange).toHaveBeenCalledWith(
+      { action: 'closed', repoFullName: 'acme-io/app', pr: payload.pull_request },
+      { logger }
+    )
+  })
+
+  it('saves nothing about the PR for a review request', async () => {
+    await post(buildApp(queue), triggerPayload())
+
+    expect(mockRecordPullRequestChange).not.toHaveBeenCalled()
   })
 
   it('queues a reply for a signed comment that mentions the reviewer', async () => {
@@ -416,9 +445,14 @@ describe('POST /api/webhooks/github', () => {
       expect(logger.log).toHaveBeenCalledWith(
         '[review] Queued synchronize for acme-io/app#7@f00d to start in 120s unless a newer push replaces it'
       )
+      expect(mockRecordPullRequestChange).toHaveBeenCalledTimes(1)
+      expect(mockRecordPullRequestChange).toHaveBeenCalledWith(
+        expect.objectContaining({ action: 'synchronize', repoFullName: 'acme-io/app' }),
+        { logger }
+      )
     })
 
-    it('does nothing for a push to a PR without the review label', async () => {
+    it('queues nothing for a push to a PR without the review label', async () => {
       const res = await post(buildApp(queue), pushPayload('f00d', { labels: [{ name: 'bug' }] }))
 
       expect(res.status).toBe(202)

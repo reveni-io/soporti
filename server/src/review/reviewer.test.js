@@ -97,7 +97,13 @@ const mockReadFile = vi.fn()
 vi.mock('node:fs/promises', () => ({ stat: mockStat, readFile: mockReadFile }))
 
 const mockUpdateRunningReview = vi.fn()
-vi.mock('../db/pr-reviews.js', () => ({ updateRunningReview: mockUpdateRunningReview }))
+const mockCompleteRunningReview = vi.fn()
+const mockUpdateStoredPullRequest = vi.fn()
+vi.mock('../db/pr-reviews.js', () => ({
+  updateRunningReview: mockUpdateRunningReview,
+  completeRunningReview: mockCompleteRunningReview,
+  updateStoredPullRequest: mockUpdateStoredPullRequest,
+}))
 
 const { runReview } = await import('./reviewer.js')
 
@@ -1826,7 +1832,9 @@ describe('walkthrough comment', () => {
 
 describe('runReview record', () => {
   function statusWrites() {
-    return mockUpdateRunningReview.mock.calls.map(([, fields]) => fields).filter(fields => fields.status)
+    const calls = [...mockUpdateRunningReview.mock.calls, ...mockCompleteRunningReview.mock.calls]
+
+    return calls.map(([, fields]) => fields).filter(fields => fields.status)
   }
 
   function finalWrite() {
@@ -1838,6 +1846,27 @@ describe('runReview record', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockUpdateRunningReview.mockResolvedValue(undefined)
+    mockCompleteRunningReview.mockResolvedValue(undefined)
+    mockUpdateStoredPullRequest.mockResolvedValue(5)
+  })
+
+  it('stores what GitHub says about the PR as soon as it loads it', async () => {
+    setupHappyPath()
+
+    await runReview(trigger(), { logger: silentLogger, review: REVIEW_RUN })
+
+    expect(mockUpdateStoredPullRequest).toHaveBeenCalledTimes(1)
+    expect(mockUpdateStoredPullRequest).toHaveBeenCalledWith('acme-io/app', prData())
+  })
+
+  it('stores a PR merged before its review started as merged', async () => {
+    const merged = prData({ state: 'closed', merged_at: '2026-12-31T09:30:00Z' })
+    setupHappyPath({ pr: merged })
+
+    await runReview(trigger(), { logger: silentLogger, review: REVIEW_RUN })
+
+    expect(mockUpdateStoredPullRequest).toHaveBeenCalledWith('acme-io/app', merged)
+    expect(statusWrites()).toEqual([expect.objectContaining({ status: 'cancelled', reason: 'pr_closed' })])
   })
 
   it('records the review as done once posted, with the link to it on GitHub and what it used', async () => {
@@ -1869,7 +1898,8 @@ describe('runReview record', () => {
 
     expect(mockCreatePullRequestReview).toHaveBeenCalledTimes(1)
     expect(statusWrites()).toHaveLength(1)
-    expect(mockUpdateRunningReview).toHaveBeenLastCalledWith(REVIEW_RUN, finalWrite())
+    expect(mockCompleteRunningReview).toHaveBeenCalledTimes(1)
+    expect(mockCompleteRunningReview).toHaveBeenCalledWith(REVIEW_RUN, finalWrite())
     expect(finalWrite()).toMatchObject({
       status: 'done',
       step: 'posting',
@@ -2017,11 +2047,15 @@ describe('runReview record', () => {
 
     expect(mockCreatePullRequestReview).toHaveBeenCalledTimes(1)
     expect(mockUpdateRunningReview).not.toHaveBeenCalled()
+    expect(mockCompleteRunningReview).not.toHaveBeenCalled()
+    expect(mockUpdateStoredPullRequest).not.toHaveBeenCalled()
   })
 
-  it('still posts the review and logs when neither its progress nor its end can be saved', async () => {
+  it('still posts the review and logs when neither its PR, its progress nor its end can be saved', async () => {
     setupHappyPath()
     mockUpdateRunningReview.mockRejectedValue(new Error('db down'))
+    mockCompleteRunningReview.mockRejectedValue(new Error('db down'))
+    mockUpdateStoredPullRequest.mockRejectedValue(new Error('db down'))
     mockRunReviewTeam.mockImplementation(async () => {
       await new Promise(resolve => setTimeout(resolve, PROGRESS_WRITE_SETTLE_MS))
 
@@ -2033,6 +2067,10 @@ describe('runReview record', () => {
     await expect(runReview(trigger(), { logger, review: REVIEW_RUN })).resolves.toBeUndefined()
 
     expect(mockCreatePullRequestReview).toHaveBeenCalledTimes(1)
+    expect(logger.error).toHaveBeenCalledWith(
+      `[review] Failed to save the pull request of review ${REVIEW_RUN.id}:`,
+      expect.any(Error)
+    )
     expect(logger.error).toHaveBeenCalledWith(
       `[review] Failed to save the progress of review ${REVIEW_RUN.id}:`,
       expect.any(Error)

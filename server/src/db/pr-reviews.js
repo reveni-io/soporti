@@ -1,19 +1,23 @@
-import { and, eq, inArray, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm'
 import { getDb } from './index.js'
 import { prReviews, reviewedPullRequests } from './schema.js'
 import { redactSecrets } from '../review/output-guard.js'
 import {
+  PR_STATE_MERGED,
+  REVIEW_CANCELLED_PR_CLOSED,
   REVIEW_CANCELLED_SUPERSEDED,
   REVIEW_FAILURE_OTHER,
   REVIEW_FAILURE_RESTARTS,
   REVIEW_KIND_MENTION,
   REVIEW_STATUS_CANCELLED,
+  REVIEW_STATUS_DONE,
   REVIEW_STATUS_FAILED,
   REVIEW_STATUS_QUEUED,
   REVIEW_STATUS_RUNNING,
 } from '../constants.js'
 
 const UNFINISHED_STATUSES = [REVIEW_STATUS_QUEUED, REVIEW_STATUS_RUNNING]
+const ANCESTOR_STATUSES = new Set(['ahead', 'identical'])
 
 function isCurrentRun({ id, attempt }) {
   return and(eq(prReviews.id, id), eq(prReviews.status, REVIEW_STATUS_RUNNING), eq(prReviews.attempt, attempt))
@@ -126,6 +130,99 @@ export async function closeUnfinishedReview(tx, run) {
     .update(prReviews)
     .set({ status: REVIEW_STATUS_FAILED, reason: REVIEW_FAILURE_OTHER, finishedAt: now, updatedAt: now })
     .where(isCurrentRun(run))
+}
+
+function toDate(value) {
+  return value ? new Date(value) : null
+}
+
+function describePullRequest(pr) {
+  const fields = {
+    title: redactSecrets(pr.title ?? ''),
+    branch: pr.head?.ref && redactSecrets(pr.head.ref),
+    changedFiles: pr.changed_files,
+    additions: pr.additions,
+    deletions: pr.deletions,
+    headSha: pr.head?.sha,
+    state: pr.merged_at ? PR_STATE_MERGED : pr.state,
+    openedAt: toDate(pr.created_at),
+    mergedAt: toDate(pr.merged_at),
+    closedAt: toDate(pr.closed_at),
+  }
+
+  return Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined))
+}
+
+function describeCommitsSince({ status, aheadBy }) {
+  if (!ANCESTOR_STATUSES.has(status)) return { commitsSinceReview: null, hasCommitsSinceReview: true }
+
+  return { commitsSinceReview: aheadBy, hasCommitsSinceReview: aheadBy > 0 }
+}
+
+export async function updateStoredPullRequest(repoFullName, pr) {
+  const [stored] = await getDb()
+    .update(reviewedPullRequests)
+    .set({ ...describePullRequest(pr), updatedAt: new Date() })
+    .where(and(eq(reviewedPullRequests.repoFullName, repoFullName), eq(reviewedPullRequests.prNumber, pr.number)))
+    .returning({ id: reviewedPullRequests.id })
+
+  return stored?.id ?? null
+}
+
+export async function findLastReviewedSha(pullRequestId) {
+  const [last] = await getDb()
+    .select({ headSha: prReviews.headSha })
+    .from(prReviews)
+    .where(
+      and(
+        eq(prReviews.pullRequestId, pullRequestId),
+        eq(prReviews.status, REVIEW_STATUS_DONE),
+        isNotNull(prReviews.headSha)
+      )
+    )
+    .orderBy(desc(prReviews.finishedAt))
+    .limit(1)
+
+  return last?.headSha ?? null
+}
+
+export async function saveCommitsSinceReview(pullRequestId, comparison) {
+  await getDb()
+    .update(reviewedPullRequests)
+    .set({ ...describeCommitsSince(comparison), updatedAt: new Date() })
+    .where(eq(reviewedPullRequests.id, pullRequestId))
+}
+
+export async function cancelClosedPullRequestReviews(tx, ids) {
+  if (ids.length === 0) return
+
+  const now = new Date()
+
+  await tx
+    .update(prReviews)
+    .set({ status: REVIEW_STATUS_CANCELLED, reason: REVIEW_CANCELLED_PR_CLOSED, finishedAt: now, updatedAt: now })
+    .where(and(inArray(prReviews.id, ids), eq(prReviews.status, REVIEW_STATUS_QUEUED)))
+}
+
+export async function completeRunningReview(run, fields) {
+  const now = new Date()
+
+  await getDb().transaction(async tx => {
+    const [completed] = await tx
+      .update(prReviews)
+      .set({ ...fields, status: REVIEW_STATUS_DONE, updatedAt: now })
+      .where(isCurrentRun(run))
+      .returning({ pullRequestId: prReviews.pullRequestId, headSha: prReviews.headSha })
+
+    if (!completed?.headSha) return
+
+    await tx
+      .update(reviewedPullRequests)
+      .set({ commitsSinceReview: 0, hasCommitsSinceReview: false, updatedAt: now })
+      .where(
+        and(eq(reviewedPullRequests.id, completed.pullRequestId), eq(reviewedPullRequests.headSha, completed.headSha))
+      )
+  })
 }
 
 export async function updateRunningReview(run, fields) {
