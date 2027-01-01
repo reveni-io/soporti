@@ -173,6 +173,7 @@ export const ROUTINE_FREQUENCY_OPTIONS = [...SCHEDULE_FREQUENCY_OPTIONS, { value
 export const FLOW_TIME_HOUR = 'hour'
 export const FLOW_TIME_DAY = 'day'
 export const FLOW_TIME_NONE = 'none'
+
 export const FLOW_NAME_MAX_LENGTH = 80
 export const FLOW_BLOCK_TITLE_MAX_LENGTH = 80
 
@@ -181,6 +182,7 @@ export const FLOW_SUBJECT_FIELD = 'subject'
 export const FLOW_BODY_FIELD = 'body'
 
 export const FLOW_RUNS_POLL_MS = 3000
+export const FLOW_WAITING_RUNS_POLL_MS = 30000
 export const FLOW_TEST_POLL_MS = 1500
 
 export const FLOW_WAIT_TIMES = [

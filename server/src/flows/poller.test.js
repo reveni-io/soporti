@@ -1,5 +1,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { FLOW_RUN_SLOT_MS, LLM_CHANNEL_BOTS } from '../constants.js'
+import {
+  FLOW_AGENT_BLOCK,
+  FLOW_BOT_BLOCK,
+  FLOW_RUN_SLOT_MS,
+  FLOW_SLACK_MESSAGE_BLOCK,
+  FLOW_ZENDESK_TICKETS_BLOCK,
+  LLM_CHANNEL_BOTS,
+} from '../constants.js'
 
 vi.mock('../db/flow-items.js', () => ({ claimFlowItem: vi.fn(), releaseFlowItem: vi.fn() }))
 vi.mock('../db/flow-asks.js', () => ({ answerLateFlowAsks: vi.fn() }))
@@ -43,8 +50,8 @@ const FLOW = {
   userId: 7,
   graph: {
     blocks: [
-      { id: 'a', type: 'zendesk_tickets', values: { view: { id: '1', title: 'Inbox' }, mode: 'ticket' } },
-      { id: 'b', type: 'agent' },
+      { id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, values: { view: { id: '1', title: 'Inbox' }, mode: 'ticket' } },
+      { id: 'b', type: FLOW_AGENT_BLOCK },
     ],
     lines: [],
   },
@@ -103,7 +110,11 @@ describe('runFlowPollOnce', () => {
   })
 
   it('runs the flow once on each new ticket and then moves on what it has checked', async () => {
-    const start = { id: 'a', type: 'zendesk_tickets', values: { view: { id: '1', title: 'Inbox' }, mode: 'ticket' } }
+    const start = {
+      id: 'a',
+      type: FLOW_ZENDESK_TICKETS_BLOCK,
+      values: { view: { id: '1', title: 'Inbox' }, mode: 'ticket' },
+    }
 
     await runFlowPollOnce()
 
@@ -357,7 +368,11 @@ describe('runFlowPollOnce', () => {
   })
 
   it('skips a flow that came to need a model while it waited, when no model is set up', async () => {
-    const start = { id: 'a', type: 'zendesk_tickets', values: { view: { id: '1', title: 'Inbox' }, mode: 'ticket' } }
+    const start = {
+      id: 'a',
+      type: FLOW_ZENDESK_TICKETS_BLOCK,
+      values: { view: { id: '1', title: 'Inbox' }, mode: 'ticket' },
+    }
 
     isChannelConfigured.mockResolvedValue(false)
     listEnabledFlows.mockResolvedValue([{ ...FLOW, graph: { blocks: [start], lines: [] } }])
@@ -520,8 +535,12 @@ describe('runFlowPollOnce', () => {
     const runsSettle = new Promise(resolve => {
       settleRuns = resolve
     })
-    const start = { id: 'a', type: 'zendesk_tickets', values: { view: { id: '1', title: 'Inbox' }, mode: 'ticket' } }
-    const graph = { blocks: [start, { id: 'b', type: 'agent' }], lines: [] }
+    const start = {
+      id: 'a',
+      type: FLOW_ZENDESK_TICKETS_BLOCK,
+      values: { view: { id: '1', title: 'Inbox' }, mode: 'ticket' },
+    }
+    const graph = { blocks: [start, { id: 'b', type: FLOW_AGENT_BLOCK }], lines: [] }
 
     continueFlowRun.mockReturnValue(runsSettle)
     listAnsweredFlowRuns.mockResolvedValue([11, 12, 13, 14].map(id => ({ id, flowId: 3, graph })))
@@ -551,8 +570,8 @@ describe('runFlowPollOnce', () => {
   it('counts a run that goes on after an answer given on the web or in a direct message in the three of its flow', async () => {
     const graph = {
       blocks: [
-        { id: 'a', type: 'zendesk_tickets', values: { view: { id: '1', title: 'Inbox' }, mode: 'ticket' } },
-        { id: 'b', type: 'agent' },
+        { id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, values: { view: { id: '1', title: 'Inbox' }, mode: 'ticket' } },
+        { id: 'b', type: FLOW_AGENT_BLOCK },
       ],
       lines: [],
     }
@@ -573,8 +592,8 @@ describe('runFlowPollOnce', () => {
   it('goes on with a test answered in the side panel in the test places of its flow, while its runs take all three', async () => {
     const graph = {
       blocks: [
-        { id: 'a', type: 'zendesk_tickets', values: { view: { id: '1', title: 'Inbox' }, mode: 'ticket' } },
-        { id: 'b', type: 'agent' },
+        { id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, values: { view: { id: '1', title: 'Inbox' }, mode: 'ticket' } },
+        { id: 'b', type: FLOW_AGENT_BLOCK },
       ],
       lines: [],
     }
@@ -594,9 +613,13 @@ describe('runFlowPollOnce', () => {
   })
 
   it('holds a run answered on the web or in a direct message while its flow needs a model and there is none', async () => {
-    const start = { id: 'a', type: 'zendesk_tickets', values: { view: { id: '1', title: 'Inbox' }, mode: 'ticket' } }
-    const graph = { blocks: [start, { id: 'b', type: 'agent' }], lines: [] }
-    const withoutModel = { blocks: [start, { id: 'b', type: 'slack_message' }], lines: [] }
+    const start = {
+      id: 'a',
+      type: FLOW_ZENDESK_TICKETS_BLOCK,
+      values: { view: { id: '1', title: 'Inbox' }, mode: 'ticket' },
+    }
+    const graph = { blocks: [start, { id: 'b', type: FLOW_AGENT_BLOCK }], lines: [] }
+    const withoutModel = { blocks: [start, { id: 'b', type: FLOW_SLACK_MESSAGE_BLOCK }], lines: [] }
 
     isChannelConfigured.mockResolvedValue(false)
 
@@ -612,8 +635,8 @@ describe('runFlowPollOnce', () => {
 
     const graph = {
       blocks: [
-        { id: 'a', type: 'zendesk_tickets', values: { view: { id: '1', title: 'Inbox' }, mode: 'ticket' } },
-        { id: 'b', type: 'agent' },
+        { id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, values: { view: { id: '1', title: 'Inbox' }, mode: 'ticket' } },
+        { id: 'b', type: FLOW_AGENT_BLOCK },
       ],
       lines: [],
     }
@@ -717,8 +740,8 @@ describe('runFlowPollOnce', () => {
 
     const graph = {
       blocks: [
-        { id: 'a', type: 'zendesk_tickets', values: { view: { id: '1', title: 'Inbox' }, mode: 'ticket' } },
-        { id: 'b', type: 'agent' },
+        { id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, values: { view: { id: '1', title: 'Inbox' }, mode: 'ticket' } },
+        { id: 'b', type: FLOW_AGENT_BLOCK },
       ],
       lines: [],
     }
@@ -861,7 +884,11 @@ describe('runFlowPollOnce', () => {
 
   it('does not check a flow again while the last check is still going', async () => {
     let release
-    const start = { id: 'a', type: 'zendesk_tickets', values: { view: { id: '1', title: 'Inbox' }, mode: 'ticket' } }
+    const start = {
+      id: 'a',
+      type: FLOW_ZENDESK_TICKETS_BLOCK,
+      values: { view: { id: '1', title: 'Inbox' }, mode: 'ticket' },
+    }
 
     findItems.mockReturnValueOnce(new Promise(resolve => (release = resolve)))
 
@@ -911,7 +938,11 @@ describe('runFlowPollOnce', () => {
   it('starts counting the failed checks again for a flow turned off and on in between', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
 
-    const start = { id: 'a', type: 'zendesk_tickets', values: { view: { id: '1', title: 'Inbox' }, mode: 'ticket' } }
+    const start = {
+      id: 'a',
+      type: FLOW_ZENDESK_TICKETS_BLOCK,
+      values: { view: { id: '1', title: 'Inbox' }, mode: 'ticket' },
+    }
 
     findItems.mockRejectedValue(new Error('Zendesk is not connected.'))
     listEnabledFlows
@@ -947,18 +978,22 @@ describe('runFlowPollOnce', () => {
   })
 
   it('without a model, holds the answered runs and the flows that need one, and goes on with the rest', async () => {
-    const start = { id: 'a', type: 'zendesk_tickets', values: { view: { id: '1', title: 'Inbox' }, mode: 'ticket' } }
+    const start = {
+      id: 'a',
+      type: FLOW_ZENDESK_TICKETS_BLOCK,
+      values: { view: { id: '1', title: 'Inbox' }, mode: 'ticket' },
+    }
     const withoutModel = {
       id: 4,
       userId: 7,
-      graph: { blocks: [start, { id: 'b', type: 'slack_message' }], lines: [] },
+      graph: { blocks: [start, { id: 'b', type: FLOW_SLACK_MESSAGE_BLOCK }], lines: [] },
       triggerCheckedAt: CHECKED_AT,
       watchedSince: new Date('2026-12-20T18:00:00Z'),
     }
     const withBot = {
       id: 5,
       userId: 7,
-      graph: { blocks: [start, { id: 'b', type: 'bot' }], lines: [] },
+      graph: { blocks: [start, { id: 'b', type: FLOW_BOT_BLOCK }], lines: [] },
       triggerCheckedAt: CHECKED_AT,
       watchedSince: new Date('2026-12-20T18:00:00Z'),
     }
@@ -998,8 +1033,8 @@ describe('startFlowPoller', () => {
   it('goes on with the runs a restart interrupted, checks the flows and does not start twice', async () => {
     const graph = {
       blocks: [
-        { id: 'a', type: 'zendesk_tickets', values: { view: { id: '1', title: 'Inbox' }, mode: 'ticket' } },
-        { id: 'b', type: 'agent' },
+        { id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, values: { view: { id: '1', title: 'Inbox' }, mode: 'ticket' } },
+        { id: 'b', type: FLOW_AGENT_BLOCK },
       ],
       lines: [],
     }
@@ -1019,10 +1054,14 @@ describe('startFlowPoller', () => {
   })
 
   it('holds an interrupted run that needs a model while there is none, and goes on with it once there is one', async () => {
-    const start = { id: 'a', type: 'zendesk_tickets', values: { view: { id: '1', title: 'Inbox' }, mode: 'ticket' } }
-    const withoutModel = { blocks: [start, { id: 'b', type: 'slack_message' }], lines: [] }
+    const start = {
+      id: 'a',
+      type: FLOW_ZENDESK_TICKETS_BLOCK,
+      values: { view: { id: '1', title: 'Inbox' }, mode: 'ticket' },
+    }
+    const withoutModel = { blocks: [start, { id: 'b', type: FLOW_SLACK_MESSAGE_BLOCK }], lines: [] }
     const interrupted = [
-      { id: 11, flowId: 3, graph: { blocks: [start, { id: 'b', type: 'agent' }], lines: [] } },
+      { id: 11, flowId: 3, graph: { blocks: [start, { id: 'b', type: FLOW_AGENT_BLOCK }], lines: [] } },
       { id: 12, flowId: 4, graph: withoutModel },
     ]
     const resumedIds = []
@@ -1055,8 +1094,8 @@ describe('startFlowPoller', () => {
     const holding = new Promise(() => {})
     const graph = {
       blocks: [
-        { id: 'a', type: 'zendesk_tickets', values: { view: { id: '1', title: 'Inbox' }, mode: 'ticket' } },
-        { id: 'b', type: 'agent' },
+        { id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, values: { view: { id: '1', title: 'Inbox' }, mode: 'ticket' } },
+        { id: 'b', type: FLOW_AGENT_BLOCK },
       ],
       lines: [],
     }
@@ -1082,8 +1121,8 @@ describe('startFlowPoller', () => {
     const ends = []
     const graph = {
       blocks: [
-        { id: 'a', type: 'zendesk_tickets', values: { view: { id: '1', title: 'Inbox' }, mode: 'ticket' } },
-        { id: 'b', type: 'agent' },
+        { id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, values: { view: { id: '1', title: 'Inbox' }, mode: 'ticket' } },
+        { id: 'b', type: FLOW_AGENT_BLOCK },
       ],
       lines: [],
     }
@@ -1119,8 +1158,8 @@ describe('startFlowPoller', () => {
   it('goes on with the tests a restart interrupted in the test places of their flow, apart from its runs', async () => {
     const graph = {
       blocks: [
-        { id: 'a', type: 'zendesk_tickets', values: { view: { id: '1', title: 'Inbox' }, mode: 'ticket' } },
-        { id: 'b', type: 'agent' },
+        { id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, values: { view: { id: '1', title: 'Inbox' }, mode: 'ticket' } },
+        { id: 'b', type: FLOW_AGENT_BLOCK },
       ],
       lines: [],
     }
@@ -1160,8 +1199,8 @@ describe('startFlowPoller', () => {
 
     const graph = {
       blocks: [
-        { id: 'a', type: 'zendesk_tickets', values: { view: { id: '1', title: 'Inbox' }, mode: 'ticket' } },
-        { id: 'b', type: 'agent' },
+        { id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, values: { view: { id: '1', title: 'Inbox' }, mode: 'ticket' } },
+        { id: 'b', type: FLOW_AGENT_BLOCK },
       ],
       lines: [],
     }
@@ -1217,8 +1256,8 @@ describe('startFlowPoller', () => {
 
     const graph = {
       blocks: [
-        { id: 'a', type: 'zendesk_tickets', values: { view: { id: '1', title: 'Inbox' }, mode: 'ticket' } },
-        { id: 'b', type: 'agent' },
+        { id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, values: { view: { id: '1', title: 'Inbox' }, mode: 'ticket' } },
+        { id: 'b', type: FLOW_AGENT_BLOCK },
       ],
       lines: [],
     }

@@ -10,7 +10,6 @@ import {
   ID_RE,
 } from '../constants.js'
 import { findDraftingAgent, nextBlockTitles } from '../flows/graph.js'
-import { summarizeGuardChecks } from '../flows/guard-checks.js'
 import { continueAnsweredRun } from '../flows/poller.js'
 import { refuseApiKeys, refuseWhileImpersonating } from '../middleware/auth.js'
 
@@ -82,7 +81,7 @@ async function findAsk(req) {
 }
 
 function toAskView(ask, userId) {
-  const { graph, ownerId, flowId, trigger, steps, isTest: _isTest, ...view } = ask
+  const { graph, ownerId, flowId, trigger, isTest: _isTest, ...view } = ask
   const isOwner = ownerId === userId
   const wrote = isOwner && trigger?.body ? { who: trigger.customer ?? trigger.from ?? '', text: trigger.body } : null
 
@@ -92,7 +91,6 @@ function toAskView(ask, userId) {
     wrote,
     next: nextBlockTitles(graph, ask.blockId),
     canDraftAgain: canDraftAgain(ask),
-    guard: summarizeGuardChecks(graph, steps),
   }
 }
 

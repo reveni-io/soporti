@@ -19,7 +19,8 @@ export function usePolledResource(fetchResource, { token, intervalMs, shouldPoll
   const appliedRef = useRef(0)
   onLogoutRef.current = onLogout
 
-  const isPolling = Boolean(token) && (data === null ? isRetrying && intervalMs > 0 : shouldPoll(data))
+  const delayMs = typeof intervalMs === 'function' ? intervalMs(data) : intervalMs
+  const isPolling = Boolean(token) && (data === null ? isRetrying && delayMs > 0 : shouldPoll(data))
 
   const refresh = useCallback(
     async isCurrent => {
@@ -92,16 +93,16 @@ export function usePolledResource(fetchResource, { token, intervalMs, shouldPoll
 
     async function poll() {
       await refresh(() => active)
-      if (active) timer = setTimeout(poll, intervalMs)
+      if (active) timer = setTimeout(poll, delayMs)
     }
 
-    timer = setTimeout(poll, intervalMs)
+    timer = setTimeout(poll, delayMs)
 
     return () => {
       active = false
       clearTimeout(timer)
     }
-  }, [isPolling, refresh, intervalMs])
+  }, [isPolling, refresh, delayMs])
 
   return { data, setData, replaceData, loading, error, reload }
 }

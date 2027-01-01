@@ -1,4 +1,18 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import {
+  FLOW_AGENT_BLOCK,
+  FLOW_APPROVAL_BLOCK,
+  FLOW_GUARD_BLOCK,
+  FLOW_OUT_PORT,
+  FLOW_PASS_PORT,
+  FLOW_RUN_DONE,
+  FLOW_RUN_FAILED,
+  FLOW_RUN_RUNNING,
+  FLOW_RUN_STOPPED,
+  FLOW_WAIT_BLOCK,
+  FLOW_WARN_PORT,
+  FLOW_YES_PORT,
+} from '../constants.js'
 
 vi.mock('../db/flow-runs.js', () => ({
   claimAnsweredFlowRun: vi.fn(),
@@ -49,7 +63,13 @@ const CHECKPOINTER = { deleteThread: vi.fn() }
 describe('flow runs', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    createFlowRun.mockResolvedValue({ id: 11, flowId: 3, status: 'running', trigger: { id: '48213' }, isTest: false })
+    createFlowRun.mockResolvedValue({
+      id: 11,
+      flowId: 3,
+      status: FLOW_RUN_RUNNING,
+      trigger: { id: '48213' },
+      isTest: false,
+    })
     getFlowCheckpointer.mockResolvedValue(CHECKPOINTER)
     createExecutor.mockReturnValue('execute')
     claimAnsweredFlowRun.mockResolvedValue(null)
@@ -67,13 +87,13 @@ describe('flow runs', () => {
       graph: {
         blocks: [
           { id: 'a', ref: 'ticket' },
-          { id: 'q', type: 'approval', title: 'You say yes', ref: 'yes', values: { wait: 'hour' } },
+          { id: 'q', type: FLOW_APPROVAL_BLOCK, title: 'You say yes', ref: 'yes', values: { wait: 'hour' } },
         ],
         lines: [],
       },
     }
-    const steps = [{ blockId: 'a', port: 'out', values: trigger }]
-    const createdRun = { id: 11, flowId: 3, status: 'running', trigger, isTest: false }
+    const steps = [{ blockId: 'a', port: FLOW_OUT_PORT, values: trigger }]
+    const createdRun = { id: 11, flowId: 3, status: FLOW_RUN_RUNNING, trigger, isTest: false }
 
     runFlowGraph.mockResolvedValue({ steps, ending: null, asks: [] })
 
@@ -84,7 +104,7 @@ describe('flow runs', () => {
     expect(run).toEqual(createdRun)
     expect(createFlowRun).toHaveBeenCalledTimes(1)
     expect(createFlowRun).toHaveBeenCalledWith(3, {
-      status: 'running',
+      status: FLOW_RUN_RUNNING,
       trigger,
       graph: flow.graph,
       isTest: false,
@@ -100,7 +120,7 @@ describe('flow runs', () => {
       start: null,
     })
     expect(finishFlowRun).toHaveBeenCalledTimes(1)
-    expect(finishFlowRun).toHaveBeenCalledWith(11, { status: 'done', steps, error: null })
+    expect(finishFlowRun).toHaveBeenCalledWith(11, { status: FLOW_RUN_DONE, steps, error: null })
     expect(CHECKPOINTER.deleteThread).toHaveBeenCalledTimes(1)
     expect(CHECKPOINTER.deleteThread).toHaveBeenCalledWith('flow-run-11')
     expect(notifyFlowEnded).not.toHaveBeenCalled()
@@ -114,34 +134,34 @@ describe('flow runs', () => {
       graph: {
         blocks: [
           { id: 'a', ref: 'ticket' },
-          { id: 'q', type: 'approval', title: 'You say yes', ref: 'yes', values: { wait: 'hour' } },
+          { id: 'q', type: FLOW_APPROVAL_BLOCK, title: 'You say yes', ref: 'yes', values: { wait: 'hour' } },
         ],
         lines: [],
       },
     }
-    const steps = [{ blockId: 'a', port: 'out', values: trigger }]
+    const steps = [{ blockId: 'a', port: FLOW_OUT_PORT, values: trigger }]
 
-    runFlowGraph.mockResolvedValue({ steps, ending: { status: 'stopped', reason: 'No tries.' }, asks: [] })
+    runFlowGraph.mockResolvedValue({ steps, ending: { status: FLOW_RUN_STOPPED, reason: 'No tries.' }, asks: [] })
 
     const { finished } = await startFlowRun(flow, { userId: 7, trigger })
 
     await finished
 
     expect(finishFlowRun).toHaveBeenCalledTimes(1)
-    expect(finishFlowRun).toHaveBeenCalledWith(11, { status: 'stopped', steps, error: 'No tries.' })
+    expect(finishFlowRun).toHaveBeenCalledWith(11, { status: FLOW_RUN_STOPPED, steps, error: 'No tries.' })
     expect(notifyFlowEnded).toHaveBeenCalledTimes(1)
     expect(notifyFlowEnded).toHaveBeenCalledWith(
       { id: 3, name: 'Urgent tickets', graph: flow.graph, userId: 7 },
-      { runId: 11, status: 'stopped', reason: 'No tries.' }
+      { runId: 11, status: FLOW_RUN_STOPPED, reason: 'No tries.' }
     )
   })
 
   it('runs no more blocks once the run is stopped or its flow deleted, and tells nobody about a run that is gone', async () => {
     const trigger = { id: '48213' }
-    const approval = { id: 'q', type: 'approval', title: 'You say yes', ref: 'yes', values: { wait: 'hour' } }
-    const wait = { id: 'w', type: 'wait', title: 'Wait a bit', ref: 'wait', values: { time: 'ten_minutes' } }
+    const approval = { id: 'q', type: FLOW_APPROVAL_BLOCK, title: 'You say yes', ref: 'yes', values: { wait: 'hour' } }
+    const wait = { id: 'w', type: FLOW_WAIT_BLOCK, title: 'Wait a bit', ref: 'wait', values: { time: 'ten_minutes' } }
     const flow = { id: 3, name: 'Urgent tickets', graph: { blocks: [{ id: 'a', ref: 'ticket' }, approval], lines: [] } }
-    const executor = vi.fn().mockResolvedValue({ values: {}, port: 'out' })
+    const executor = vi.fn().mockResolvedValue({ values: {}, port: FLOW_OUT_PORT })
 
     createExecutor.mockReturnValue(executor)
     runFlowGraph.mockImplementation(async (_graph, { execute }) => {
@@ -149,7 +169,7 @@ describe('flow runs', () => {
       isFlowRunLive.mockResolvedValue(false)
       const stopped = await execute(wait, { ticket: trigger })
 
-      return { steps: [ran, stopped], ending: { status: 'stopped', reason: stopped.stop }, asks: [] }
+      return { steps: [ran, stopped], ending: { status: FLOW_RUN_STOPPED, reason: stopped.stop }, asks: [] }
     })
     finishFlowRun.mockResolvedValue(false)
 
@@ -163,9 +183,9 @@ describe('flow runs', () => {
     expect(isFlowRunLive).toHaveBeenCalledWith(11)
     expect(finishFlowRun).toHaveBeenCalledTimes(1)
     expect(finishFlowRun).toHaveBeenCalledWith(11, {
-      status: 'stopped',
+      status: FLOW_RUN_STOPPED,
       steps: [
-        { values: {}, port: 'out' },
+        { values: {}, port: FLOW_OUT_PORT },
         { values: {}, stop: RUN_GONE },
       ],
       error: RUN_GONE,
@@ -184,7 +204,7 @@ describe('flow runs', () => {
       graph: {
         blocks: [
           { id: 'a', ref: 'ticket' },
-          { id: 'q', type: 'approval', title: 'You say yes', ref: 'yes', values: { wait: 'hour' } },
+          { id: 'q', type: FLOW_APPROVAL_BLOCK, title: 'You say yes', ref: 'yes', values: { wait: 'hour' } },
         ],
         lines: [],
       },
@@ -198,11 +218,11 @@ describe('flow runs', () => {
     await finished
 
     expect(finishFlowRun).toHaveBeenCalledTimes(1)
-    expect(finishFlowRun).toHaveBeenCalledWith(11, { status: 'failed', error: RUN_BROKE })
+    expect(finishFlowRun).toHaveBeenCalledWith(11, { status: FLOW_RUN_FAILED, error: RUN_BROKE })
     expect(notifyFlowEnded).toHaveBeenCalledTimes(1)
     expect(notifyFlowEnded).toHaveBeenCalledWith(
       { id: 3, name: 'Urgent tickets', graph: flow.graph, userId: 7 },
-      { runId: 11, status: 'failed', reason: RUN_BROKE }
+      { runId: 11, status: FLOW_RUN_FAILED, reason: RUN_BROKE }
     )
     expect(consoleError).toHaveBeenCalledTimes(2)
     expect(consoleError).toHaveBeenCalledWith('[flows] Failed to run flow 3:', new Error('Recursion limit reached'))
@@ -221,12 +241,12 @@ describe('flow runs', () => {
       graph: {
         blocks: [
           { id: 'a', ref: 'ticket' },
-          { id: 'q', type: 'approval', title: 'You say yes', ref: 'yes', values: { wait: 'hour' } },
+          { id: 'q', type: FLOW_APPROVAL_BLOCK, title: 'You say yes', ref: 'yes', values: { wait: 'hour' } },
         ],
         lines: [],
       },
     }
-    const steps = [{ blockId: 'a', port: 'out', values: trigger }]
+    const steps = [{ blockId: 'a', port: FLOW_OUT_PORT, values: trigger }]
     const ask = { blockId: 'q', userId: 9, text: 'Send it?', isEditable: false, interruptId: 'i1' }
 
     runFlowGraph.mockResolvedValue({ steps, ending: null, asks: [ask] })
@@ -238,7 +258,7 @@ describe('flow runs', () => {
 
     expect(waitFlowRun).not.toHaveBeenCalled()
     expect(finishFlowRun).toHaveBeenCalledTimes(1)
-    expect(finishFlowRun).toHaveBeenCalledWith(11, { status: 'failed', steps, error: RUN_BROKE })
+    expect(finishFlowRun).toHaveBeenCalledWith(11, { status: FLOW_RUN_FAILED, steps, error: RUN_BROKE })
     expect(consoleError).toHaveBeenCalledTimes(1)
     expect(consoleError).toHaveBeenCalledWith('[flows] Failed to run flow 3:', new Error('DB down'))
 
@@ -253,14 +273,14 @@ describe('flow runs', () => {
       graph: {
         blocks: [
           { id: 'a', ref: 'ticket' },
-          { id: 'q', type: 'approval', title: 'You say yes', ref: 'yes', values: { wait: 'hour' } },
+          { id: 'q', type: FLOW_APPROVAL_BLOCK, title: 'You say yes', ref: 'yes', values: { wait: 'hour' } },
         ],
         lines: [],
       },
     }
-    const steps = [{ blockId: 'a', port: 'out', values: trigger }]
+    const steps = [{ blockId: 'a', port: FLOW_OUT_PORT, values: trigger }]
     const ask = { blockId: 'q', userId: 9, text: 'Send it?', isEditable: false, interruptId: 'i1' }
-    const ending = { status: 'failed', blockId: 'a', reason: '"New tickets" failed: Zendesk is down' }
+    const ending = { status: FLOW_RUN_FAILED, blockId: 'a', reason: '"New tickets" failed: Zendesk is down' }
 
     runFlowGraph.mockResolvedValue({ steps, ending, asks: [ask] })
 
@@ -271,7 +291,7 @@ describe('flow runs', () => {
     expect(createFlowAsks).not.toHaveBeenCalled()
     expect(waitFlowRun).not.toHaveBeenCalled()
     expect(finishFlowRun).toHaveBeenCalledTimes(1)
-    expect(finishFlowRun).toHaveBeenCalledWith(11, { status: 'failed', steps, error: ending.reason })
+    expect(finishFlowRun).toHaveBeenCalledWith(11, { status: FLOW_RUN_FAILED, steps, error: ending.reason })
     expect(closeFlowAsks).toHaveBeenCalledTimes(1)
     expect(closeFlowAsks).toHaveBeenCalledWith(11)
   })
@@ -285,7 +305,7 @@ describe('flow runs', () => {
       graph: {
         blocks: [
           { id: 'a', ref: 'ticket' },
-          { id: 'q', type: 'approval', title: 'You say yes', ref: 'yes', values: { wait: 'hour' } },
+          { id: 'q', type: FLOW_APPROVAL_BLOCK, title: 'You say yes', ref: 'yes', values: { wait: 'hour' } },
         ],
         lines: [],
       },
@@ -314,12 +334,12 @@ describe('flow runs', () => {
       graph: {
         blocks: [
           { id: 'a', ref: 'ticket' },
-          { id: 'q', type: 'approval', title: 'You say yes', ref: 'yes', values: { wait: 'hour' } },
+          { id: 'q', type: FLOW_APPROVAL_BLOCK, title: 'You say yes', ref: 'yes', values: { wait: 'hour' } },
         ],
         lines: [],
       },
     }
-    const steps = [{ blockId: 'a', port: 'out', values: trigger }]
+    const steps = [{ blockId: 'a', port: FLOW_OUT_PORT, values: trigger }]
     const start = { blockIds: ['q'], steps, outputs: { ticket: trigger } }
 
     runFlowGraph.mockResolvedValue({ steps, ending: null, asks: [] })
@@ -331,7 +351,7 @@ describe('flow runs', () => {
     expect(runFlowGraph).toHaveBeenCalledTimes(1)
     expect(runFlowGraph).toHaveBeenCalledWith(flow.graph, expect.objectContaining({ start, answers: undefined }))
     expect(finishFlowRun).toHaveBeenCalledTimes(1)
-    expect(finishFlowRun).toHaveBeenCalledWith(11, { status: 'done', steps, error: null })
+    expect(finishFlowRun).toHaveBeenCalledWith(11, { status: FLOW_RUN_DONE, steps, error: null })
   })
 
   it('waits for who has to answer, tells them, and keeps the state', async () => {
@@ -342,12 +362,12 @@ describe('flow runs', () => {
       graph: {
         blocks: [
           { id: 'a', ref: 'ticket' },
-          { id: 'q', type: 'approval', title: 'You say yes', ref: 'yes', values: { wait: 'hour' } },
+          { id: 'q', type: FLOW_APPROVAL_BLOCK, title: 'You say yes', ref: 'yes', values: { wait: 'hour' } },
         ],
         lines: [],
       },
     }
-    const steps = [{ blockId: 'a', port: 'out', values: trigger }]
+    const steps = [{ blockId: 'a', port: FLOW_OUT_PORT, values: trigger }]
     const ask = { blockId: 'q', userId: 9, text: 'Send it?', isEditable: false, interruptId: 'i1' }
     const created = { id: 21, blockId: 'q', userId: 9, text: 'Send it?', isEditable: false, interruptId: 'i1' }
 
@@ -366,10 +386,11 @@ describe('flow runs', () => {
         userId: 9,
         interruptId: 'i1',
         blockId: 'q',
-        kind: 'approval',
+        kind: FLOW_APPROVAL_BLOCK,
         title: 'You say yes',
         text: 'Send it?',
         isEditable: false,
+        guard: null,
         expiresAt: new Date('2026-12-21T10:00:00Z'),
       },
     ])
@@ -397,12 +418,12 @@ describe('flow runs', () => {
       graph: {
         blocks: [
           { id: 'a', ref: 'ticket' },
-          { id: 'q', type: 'approval', title: 'You say yes', ref: 'yes', values: { wait: 'hour' } },
+          { id: 'q', type: FLOW_APPROVAL_BLOCK, title: 'You say yes', ref: 'yes', values: { wait: 'hour' } },
         ],
         lines: [],
       },
     }
-    const steps = [{ blockId: 'a', port: 'out', values: trigger }]
+    const steps = [{ blockId: 'a', port: FLOW_OUT_PORT, values: trigger }]
     const ask = { blockId: 'q', userId: 9, text: 'Send it?', isEditable: false, interruptId: 'i1' }
     const stored = { id: 21, blockId: 'q', userId: 9, text: 'Send it?', isEditable: false, interruptId: 'i1' }
 
@@ -434,15 +455,15 @@ describe('flow runs', () => {
     const graph = {
       blocks: [
         { id: 'a', ref: 'ticket' },
-        { id: 'q', type: 'approval', title: 'You say yes', ref: 'yes', values: { wait: 'hour' } },
+        { id: 'q', type: FLOW_APPROVAL_BLOCK, title: 'You say yes', ref: 'yes', values: { wait: 'hour' } },
       ],
       lines: [],
     }
-    const steps = [{ blockId: 'a', port: 'out', values: trigger }]
+    const steps = [{ blockId: 'a', port: FLOW_OUT_PORT, values: trigger }]
 
-    claimAnsweredFlowRun.mockResolvedValue({ id: 11, flowId: 3, status: 'running', trigger, isTest: false })
+    claimAnsweredFlowRun.mockResolvedValue({ id: 11, flowId: 3, status: FLOW_RUN_RUNNING, trigger, isTest: false })
     findFlowToRun.mockResolvedValue({ id: 3, name: 'Urgent tickets', graph, userId: 7 })
-    readFlowAnswers.mockResolvedValue({ i1: { port: 'yes' } })
+    readFlowAnswers.mockResolvedValue({ i1: { port: FLOW_YES_PORT } })
     runFlowGraph.mockResolvedValue({ steps, ending: null, asks: [] })
 
     await continueFlowRun(11)
@@ -450,41 +471,44 @@ describe('flow runs', () => {
     expect(findFlowToRun).toHaveBeenCalledTimes(1)
     expect(findFlowToRun).toHaveBeenCalledWith(3)
     expect(runFlowGraph).toHaveBeenCalledTimes(1)
-    expect(runFlowGraph).toHaveBeenCalledWith(graph, expect.objectContaining({ answers: { i1: { port: 'yes' } } }))
+    expect(runFlowGraph).toHaveBeenCalledWith(
+      graph,
+      expect.objectContaining({ answers: { i1: { port: FLOW_YES_PORT } } })
+    )
     expect(markFlowAnswersUsed).toHaveBeenCalledTimes(1)
     expect(markFlowAnswersUsed).toHaveBeenCalledWith(11, ['i1'])
     expect(finishFlowRun).toHaveBeenCalledTimes(1)
-    expect(finishFlowRun).toHaveBeenCalledWith(11, { status: 'done', steps, error: null })
+    expect(finishFlowRun).toHaveBeenCalledWith(11, { status: FLOW_RUN_DONE, steps, error: null })
   })
 
   it('leaves the answers unused when the run fails before it takes them', async () => {
-    const run = { id: 11, flowId: 3, status: 'running', trigger: { id: '48213' }, isTest: false }
+    const run = { id: 11, flowId: 3, status: FLOW_RUN_RUNNING, trigger: { id: '48213' }, isTest: false }
     const graph = {
       blocks: [
         { id: 'a', ref: 'ticket' },
-        { id: 'q', type: 'approval', title: 'You say yes', ref: 'yes', values: { wait: 'hour' } },
+        { id: 'q', type: FLOW_APPROVAL_BLOCK, title: 'You say yes', ref: 'yes', values: { wait: 'hour' } },
       ],
       lines: [],
     }
 
     claimAnsweredFlowRun.mockResolvedValue(run)
     findFlowToRun.mockResolvedValue({ id: 3, name: 'Urgent tickets', graph, userId: 7 })
-    readFlowAnswers.mockResolvedValue({ i1: { port: 'yes' } })
+    readFlowAnswers.mockResolvedValue({ i1: { port: FLOW_YES_PORT } })
     runFlowGraph.mockRejectedValue(new Error('Connection lost'))
 
     await continueFlowRun(11)
 
     expect(markFlowAnswersUsed).not.toHaveBeenCalled()
     expect(finishFlowRun).toHaveBeenCalledTimes(1)
-    expect(finishFlowRun).toHaveBeenCalledWith(11, { status: 'failed', error: RUN_BROKE })
+    expect(finishFlowRun).toHaveBeenCalledWith(11, { status: FLOW_RUN_FAILED, error: RUN_BROKE })
   })
 
   it('puts a claimed run back to waiting when its answers cannot be read, so a later poll takes it again', async () => {
-    const run = { id: 11, flowId: 3, status: 'running', trigger: { id: '48213' }, isTest: false }
+    const run = { id: 11, flowId: 3, status: FLOW_RUN_RUNNING, trigger: { id: '48213' }, isTest: false }
     const graph = {
       blocks: [
         { id: 'a', ref: 'ticket' },
-        { id: 'q', type: 'approval', title: 'You say yes', ref: 'yes', values: { wait: 'hour' } },
+        { id: 'q', type: FLOW_APPROVAL_BLOCK, title: 'You say yes', ref: 'yes', values: { wait: 'hour' } },
       ],
       lines: [],
     }
@@ -501,7 +525,7 @@ describe('flow runs', () => {
   })
 
   it('leaves a claimed run alone when its flow was deleted meanwhile', async () => {
-    const run = { id: 11, flowId: 3, status: 'running', trigger: { id: '48213' }, isTest: false }
+    const run = { id: 11, flowId: 3, status: FLOW_RUN_RUNNING, trigger: { id: '48213' }, isTest: false }
 
     claimAnsweredFlowRun.mockResolvedValue(run)
     findFlowToRun.mockResolvedValue(null)
@@ -517,22 +541,32 @@ describe('flow runs', () => {
     const graph = {
       blocks: [
         { id: 'a', ref: 'ticket' },
-        { id: 'q', type: 'approval', title: 'You say yes', ref: 'yes', values: { wait: 'hour' } },
+        { id: 'q', type: FLOW_APPROVAL_BLOCK, title: 'You say yes', ref: 'yes', values: { wait: 'hour' } },
       ],
       lines: [],
     }
-    const steps = [{ blockId: 'a', port: 'out', values: trigger }]
+    const steps = [{ blockId: 'a', port: FLOW_OUT_PORT, values: trigger }]
     const edited = { blocks: [{ id: 'a', ref: 'ticket' }], lines: [] }
 
-    claimAnsweredFlowRun.mockResolvedValue({ id: 11, flowId: 3, status: 'running', trigger, isTest: false, graph })
+    claimAnsweredFlowRun.mockResolvedValue({
+      id: 11,
+      flowId: 3,
+      status: FLOW_RUN_RUNNING,
+      trigger,
+      isTest: false,
+      graph,
+    })
     findFlowToRun.mockResolvedValue({ id: 3, name: 'Urgent tickets', graph: edited, userId: 7 })
-    readFlowAnswers.mockResolvedValue({ i1: { port: 'yes' } })
+    readFlowAnswers.mockResolvedValue({ i1: { port: FLOW_YES_PORT } })
     runFlowGraph.mockResolvedValue({ steps, ending: null, asks: [] })
 
     await continueFlowRun(11)
 
     expect(runFlowGraph).toHaveBeenCalledTimes(1)
-    expect(runFlowGraph).toHaveBeenCalledWith(graph, expect.objectContaining({ answers: { i1: { port: 'yes' } } }))
+    expect(runFlowGraph).toHaveBeenCalledWith(
+      graph,
+      expect.objectContaining({ answers: { i1: { port: FLOW_YES_PORT } } })
+    )
     expect(createExecutor).toHaveBeenCalledTimes(1)
     expect(createExecutor).toHaveBeenCalledWith({ userId: 7, trigger, graph, isTest: false })
   })
@@ -542,15 +576,15 @@ describe('flow runs', () => {
     const graph = {
       blocks: [
         { id: 'a', ref: 'ticket' },
-        { id: 'q', type: 'approval', title: 'You say yes', ref: 'yes', values: { wait: 'hour' } },
+        { id: 'q', type: FLOW_APPROVAL_BLOCK, title: 'You say yes', ref: 'yes', values: { wait: 'hour' } },
       ],
       lines: [],
     }
-    const steps = [{ blockId: 'a', port: 'out', values: trigger }]
+    const steps = [{ blockId: 'a', port: FLOW_OUT_PORT, values: trigger }]
 
     listInterruptedFlowRuns.mockResolvedValue([
-      { id: 11, flowId: 3, status: 'running', trigger, isTest: false },
-      { id: 12, flowId: 3, status: 'running', trigger, isTest: false },
+      { id: 11, flowId: 3, status: FLOW_RUN_RUNNING, trigger, isTest: false },
+      { id: 12, flowId: 3, status: FLOW_RUN_RUNNING, trigger, isTest: false },
     ])
     findFlowToRun.mockResolvedValue({ id: 3, name: 'Urgent tickets', graph, userId: 7 })
     runFlowGraph.mockResolvedValue({ steps, ending: null, asks: [] })
@@ -568,14 +602,14 @@ describe('flow runs', () => {
     const graph = {
       blocks: [
         { id: 'a', ref: 'ticket' },
-        { id: 'q', type: 'approval', title: 'You say yes', ref: 'yes', values: { wait: 'hour' } },
+        { id: 'q', type: FLOW_APPROVAL_BLOCK, title: 'You say yes', ref: 'yes', values: { wait: 'hour' } },
       ],
       lines: [],
     }
-    const steps = [{ blockId: 'a', port: 'out', values: trigger }]
+    const steps = [{ blockId: 'a', port: FLOW_OUT_PORT, values: trigger }]
 
     listInterruptedFlowRuns.mockResolvedValue([
-      { id: 11, flowId: 3, status: 'running', trigger, isTest: false, graph: null },
+      { id: 11, flowId: 3, status: FLOW_RUN_RUNNING, trigger, isTest: false, graph: null },
     ])
     findFlowToRun.mockResolvedValue({ id: 3, name: 'Urgent tickets', graph, userId: 7 })
     runFlowGraph.mockResolvedValue({ steps, ending: null, asks: [] })
@@ -602,12 +636,12 @@ describe('flow runs', () => {
       graph: {
         blocks: [
           { id: 'a', ref: 'ticket' },
-          { id: 'q', type: 'approval', title: 'You say yes', ref: 'yes', values: { wait: 'hour' } },
+          { id: 'q', type: FLOW_APPROVAL_BLOCK, title: 'You say yes', ref: 'yes', values: { wait: 'hour' } },
         ],
         lines: [],
       },
     }
-    const steps = [{ blockId: 'a', port: 'out', values: trigger }]
+    const steps = [{ blockId: 'a', port: FLOW_OUT_PORT, values: trigger }]
 
     runFlowGraph.mockImplementationOnce(() => new Promise(resolve => (finishFirst = resolve)))
     runFlowGraph.mockResolvedValue({ steps, ending: null, asks: [] })
@@ -615,9 +649,9 @@ describe('flow runs', () => {
       .mockResolvedValueOnce(null)
       .mockResolvedValue({ id: 3, name: 'Urgent tickets', graph: flow.graph, userId: 7 })
     listInterruptedFlowRuns.mockResolvedValue([
-      { id: 11, flowId: 3, status: 'running', trigger, isTest: false },
-      { id: 12, flowId: 3, status: 'running', trigger, isTest: false },
-      { id: 13, flowId: 3, status: 'running', trigger, isTest: false },
+      { id: 11, flowId: 3, status: FLOW_RUN_RUNNING, trigger, isTest: false },
+      { id: 12, flowId: 3, status: FLOW_RUN_RUNNING, trigger, isTest: false },
+      { id: 13, flowId: 3, status: FLOW_RUN_RUNNING, trigger, isTest: false },
     ])
 
     const { finished } = await startFlowRun(flow, { userId: 7, trigger })
@@ -635,13 +669,13 @@ describe('flow runs', () => {
     const graph = {
       blocks: [
         { id: 'a', ref: 'ticket' },
-        { id: 'q', type: 'approval', title: 'You say yes', ref: 'yes', values: { wait: 'hour' } },
+        { id: 'q', type: FLOW_APPROVAL_BLOCK, title: 'You say yes', ref: 'yes', values: { wait: 'hour' } },
       ],
       lines: [],
     }
-    const steps = [{ blockId: 'a', port: 'out', values: trigger }]
+    const steps = [{ blockId: 'a', port: FLOW_OUT_PORT, values: trigger }]
 
-    listInterruptedFlowRuns.mockResolvedValue([{ id: 11, flowId: 3, status: 'running', trigger, isTest: false }])
+    listInterruptedFlowRuns.mockResolvedValue([{ id: 11, flowId: 3, status: FLOW_RUN_RUNNING, trigger, isTest: false }])
     findFlowToRun.mockResolvedValue({ id: 3, name: 'Urgent tickets', graph, userId: 7 })
     runFlowGraph.mockResolvedValue({ steps, ending: null, asks: [] })
 
@@ -651,7 +685,7 @@ describe('flow runs', () => {
     expect(runFlowGraph).toHaveBeenCalledTimes(1)
     expect(runFlowGraph).toHaveBeenCalledWith(graph, expect.objectContaining({ threadId: 'flow-run-11' }))
     expect(finishFlowRun).toHaveBeenCalledTimes(1)
-    expect(finishFlowRun).toHaveBeenCalledWith(11, { status: 'done', steps, error: null })
+    expect(finishFlowRun).toHaveBeenCalledWith(11, { status: FLOW_RUN_DONE, steps, error: null })
   })
 
   it('closes the questions and clears the saved state of the runs it is given', async () => {
@@ -674,15 +708,15 @@ describe('flow runs', () => {
       graph: {
         blocks: [
           { id: 'a', ref: 'ticket' },
-          { id: 'q', type: 'approval', title: 'You say yes', ref: 'yes', values: { wait: 'hour' } },
+          { id: 'q', type: FLOW_APPROVAL_BLOCK, title: 'You say yes', ref: 'yes', values: { wait: 'hour' } },
         ],
         lines: [],
       },
     }
-    const steps = [{ blockId: 'a', port: 'out', values: trigger }]
+    const steps = [{ blockId: 'a', port: FLOW_OUT_PORT, values: trigger }]
     const ask = { blockId: 'q', userId: 9, text: 'Send it?', isEditable: false, interruptId: 'i1' }
 
-    createFlowRun.mockResolvedValue({ id: 11, flowId: 3, status: 'running', trigger, isTest: true })
+    createFlowRun.mockResolvedValue({ id: 11, flowId: 3, status: FLOW_RUN_RUNNING, trigger, isTest: true })
     runFlowGraph.mockResolvedValue({ steps, ending: null, asks: [ask] })
     waitFlowRun.mockResolvedValue(false)
 
@@ -699,9 +733,62 @@ describe('flow runs', () => {
     expect(claimAnsweredFlowRun).not.toHaveBeenCalled()
   })
 
+  it('keeps with the question what the guard decided before it was asked, and on which try', async () => {
+    const trigger = { id: '48213' }
+    const flow = {
+      id: 3,
+      name: 'Urgent tickets',
+      graph: {
+        blocks: [
+          { id: 'a', ref: 'ticket' },
+          { id: 'b', type: FLOW_AGENT_BLOCK, title: 'Write it', ref: 'draft' },
+          {
+            id: 'g',
+            type: FLOW_GUARD_BLOCK,
+            title: 'Legal',
+            ref: 'check',
+            values: { guard: { id: 'legal', title: 'Legal' } },
+          },
+          { id: 'q', type: FLOW_APPROVAL_BLOCK, title: 'You say yes', ref: 'yes', values: {} },
+        ],
+        lines: [],
+      },
+    }
+    const steps = [
+      { blockId: 'a', port: FLOW_OUT_PORT, values: trigger },
+      { blockId: 'g', port: FLOW_WARN_PORT, values: { warnings: 'Gives a deadline: without its legal basis' } },
+      { blockId: 'b', port: FLOW_OUT_PORT, values: {} },
+      { blockId: 'g', port: FLOW_PASS_PORT, values: { warnings: '' } },
+    ]
+    const ask = { blockId: 'q', userId: 9, text: 'Send it?', isEditable: true, interruptId: 'i1' }
+
+    runFlowGraph.mockResolvedValue({ steps, ending: null, asks: [ask] })
+    listUntoldFlowAsks.mockResolvedValue([])
+
+    const { finished } = await startFlowRun(flow, { userId: 7, trigger })
+
+    await finished
+
+    expect(createFlowAsks).toHaveBeenCalledTimes(1)
+    expect(createFlowAsks).toHaveBeenCalledWith([
+      {
+        runId: 11,
+        userId: 9,
+        interruptId: 'i1',
+        blockId: 'q',
+        kind: FLOW_APPROVAL_BLOCK,
+        title: 'You say yes',
+        text: 'Send it?',
+        isEditable: true,
+        guard: { name: 'Legal', passed: true, tries: 2, warnings: 'Gives a deadline: without its legal basis' },
+        expiresAt: null,
+      },
+    ])
+  })
+
   it('waits the time a Wait block says without telling anyone', async () => {
     const trigger = { id: '48213' }
-    const steps = [{ blockId: 'a', port: 'out', values: trigger }]
+    const steps = [{ blockId: 'a', port: FLOW_OUT_PORT, values: trigger }]
     const pause = { blockId: 'w', userId: 7, text: '', isEditable: false, interruptId: 'i2' }
     const flow = {
       id: 3,
@@ -709,8 +796,8 @@ describe('flow runs', () => {
       graph: {
         blocks: [
           { id: 'a', ref: 'ticket' },
-          { id: 'q', type: 'approval', title: 'You say yes', ref: 'yes', values: { wait: 'hour' } },
-          { id: 'w', type: 'wait', title: 'Wait a bit', ref: 'wait', values: { time: 'ten_minutes' } },
+          { id: 'q', type: FLOW_APPROVAL_BLOCK, title: 'You say yes', ref: 'yes', values: { wait: 'hour' } },
+          { id: 'w', type: FLOW_WAIT_BLOCK, title: 'Wait a bit', ref: 'wait', values: { time: 'ten_minutes' } },
         ],
         lines: [],
       },
@@ -725,7 +812,11 @@ describe('flow runs', () => {
 
     expect(createFlowAsks).toHaveBeenCalledTimes(1)
     expect(createFlowAsks).toHaveBeenCalledWith([
-      expect.objectContaining({ kind: 'wait', title: 'Wait a bit', expiresAt: new Date('2026-12-21T09:10:00Z') }),
+      expect.objectContaining({
+        kind: FLOW_WAIT_BLOCK,
+        title: 'Wait a bit',
+        expiresAt: new Date('2026-12-21T09:10:00Z'),
+      }),
     ])
     expect(waitFlowRun).toHaveBeenCalledTimes(1)
     expect(waitFlowRun).toHaveBeenCalledWith(11, { steps })
@@ -742,20 +833,20 @@ describe('flow runs', () => {
       graph: {
         blocks: [
           { id: 'a', ref: 'ticket' },
-          { id: 'q', type: 'approval', title: 'You say yes', ref: 'yes', values: { wait: 'hour' } },
+          { id: 'q', type: FLOW_APPROVAL_BLOCK, title: 'You say yes', ref: 'yes', values: { wait: 'hour' } },
         ],
         lines: [],
       },
     }
-    const steps = [{ blockId: 'a', port: 'out', values: trigger }]
+    const steps = [{ blockId: 'a', port: FLOW_OUT_PORT, values: trigger }]
     const ask = { blockId: 'q', userId: 9, text: 'Send it?', isEditable: false, interruptId: 'i1' }
-    const testRun = { id: 11, flowId: 3, status: 'running', trigger, isTest: true }
+    const testRun = { id: 11, flowId: 3, status: FLOW_RUN_RUNNING, trigger, isTest: true }
 
     vi.useFakeTimers({ now: new Date('2026-12-21T09:00:00Z'), toFake: ['Date'] })
     createFlowRun.mockResolvedValue(testRun)
     runFlowGraph
       .mockResolvedValueOnce({ steps, ending: null, asks: [ask] })
-      .mockResolvedValueOnce({ steps, ending: { status: 'stopped', reason: 'No tries.' }, asks: [] })
+      .mockResolvedValueOnce({ steps, ending: { status: FLOW_RUN_STOPPED, reason: 'No tries.' }, asks: [] })
 
     const { finished } = await startFlowRun(flow, { userId: 7, trigger, isTest: true })
 
@@ -763,13 +854,13 @@ describe('flow runs', () => {
 
     claimAnsweredFlowRun.mockResolvedValueOnce(testRun)
     findFlowToRun.mockResolvedValue({ id: 3, name: 'Urgent tickets', graph: flow.graph, userId: 7 })
-    readFlowAnswers.mockResolvedValue({ i1: { port: 'yes' } })
+    readFlowAnswers.mockResolvedValue({ i1: { port: FLOW_YES_PORT } })
 
     await continueFlowRun(11)
 
     expect(createFlowRun).toHaveBeenCalledTimes(1)
     expect(createFlowRun).toHaveBeenCalledWith(3, {
-      status: 'running',
+      status: FLOW_RUN_RUNNING,
       trigger,
       graph: flow.graph,
       isTest: true,
@@ -781,7 +872,7 @@ describe('flow runs', () => {
       expect.objectContaining({ runId: 11, expiresAt: new Date('2026-12-21T10:00:00Z') }),
     ])
     expect(finishFlowRun).toHaveBeenCalledTimes(1)
-    expect(finishFlowRun).toHaveBeenCalledWith(11, { status: 'stopped', steps, error: 'No tries.' })
+    expect(finishFlowRun).toHaveBeenCalledWith(11, { status: FLOW_RUN_STOPPED, steps, error: 'No tries.' })
     expect(listUntoldFlowAsks).not.toHaveBeenCalled()
     expect(notifyFlowAsk).not.toHaveBeenCalled()
     expect(notifyFlowEnded).not.toHaveBeenCalled()

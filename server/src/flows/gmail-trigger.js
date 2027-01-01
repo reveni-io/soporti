@@ -1,4 +1,4 @@
-import { FLOW_EACH_MESSAGE_MODE, GMAIL_LOOK_BACK_MS } from '../constants.js'
+import { FLOW_EACH_MESSAGE_MODE, GMAIL_LOOK_BACK_MS, GMAIL_NOT_FROM_ME } from '../constants.js'
 import { getThread, searchMessages } from '../gmail/client.js'
 import { findCandidates } from '../schedules/gmail-input.js'
 import { messageIdOf } from '../schedules/input-keys.js'
@@ -7,7 +7,6 @@ import { windowStart } from './trigger-window.js'
 const SEARCH_TOO_BIG =
   'Its Gmail search finds more emails than a flow can read at once, so it could miss new ones. Narrow the search and turn the flow on again.'
 
-const NOT_FROM_ME = '-from:me'
 const THREAD_KEY_PREFIX = 'thread:'
 const EMAIL_GONE = 'The email that matched is no longer in its conversation: it was deleted or moved.'
 
@@ -33,7 +32,7 @@ export async function readEmailTrigger(userId, { threadId, messageId }) {
 }
 
 export async function readNewestEmail(userId, start) {
-  const query = `(${start.values.query}) ${NOT_FROM_ME}`
+  const query = `(${start.values.query}) ${GMAIL_NOT_FROM_ME}`
   const { messages } = await searchMessages(userId, { query, maxResults: 1 })
 
   if (messages.length === 0) throw new NoEmailMatchError(describeNoMatch(start.values.query))

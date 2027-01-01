@@ -205,6 +205,7 @@ export const flowAsks = pgTable(
     title: text('title').notNull(),
     text: text('text').notNull(),
     isEditable: boolean('is_editable').notNull().default(false),
+    guard: jsonb('guard'),
     answer: jsonb('answer'),
     expiresAt: timestamp('expires_at', { withTimezone: true }),
     answeredAt: timestamp('answered_at', { withTimezone: true }),

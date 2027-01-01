@@ -23,6 +23,7 @@ const {
 const API_TOKEN = 'abcdefghijklmnopqrstuvwxyz0123456789ABCD'
 const CONNECTION = { subdomain: 'acme', email: 'ana@acme.com', apiToken: API_TOKEN, writesEnabled: true }
 const BASE_URL = 'https://acme.zendesk.com/api/v2'
+const COMMENTS_URL = `${BASE_URL}/tickets/123/comments.json?include=users&sort=-created_at`
 const REQUESTER = { id: 11, name: 'Carla Customer', email: 'carla@example.com', role: 'end-user' }
 const AGENT = { id: 22, name: 'Ana Agent', email: 'ana@acme.com', role: 'agent' }
 const TICKET = {
@@ -108,9 +109,7 @@ describe('getLatestComment', () => {
     const latest = await getLatestComment(7, 123)
 
     expect(global.fetch).toHaveBeenCalledTimes(1)
-    expect(global.fetch.mock.calls[0][0]).toBe(
-      `${BASE_URL}/tickets/123/comments.json?include=users&sort=-created_at&page[size]=1`
-    )
+    expect(global.fetch.mock.calls[0][0]).toBe(`${COMMENTS_URL}&page[size]=1`)
     expect(latest).toMatchObject({ id: 9, author: 'Carla Customer', authorRole: 'end-user', public: true })
   })
 
@@ -147,8 +146,8 @@ describe('getCommentsSince', () => {
     expect(found.map(item => item.id)).toEqual([9, 8, 7])
     expect(found[0]).toMatchObject({ author: 'Carla Customer', authorRole: 'end-user', body: 'Message 9' })
     expect(global.fetch.mock.calls.map(([url]) => url)).toEqual([
-      `${BASE_URL}/tickets/123/comments.json?include=users&sort=-created_at&page[size]=100`,
-      `${BASE_URL}/tickets/123/comments.json?include=users&sort=-created_at&page[size]=100&page[after]=older`,
+      `${COMMENTS_URL}&page[size]=100`,
+      `${COMMENTS_URL}&page[size]=100&page[after]=older`,
     ])
   })
 })
@@ -175,8 +174,8 @@ describe('findComment', () => {
     expect(await findComment(7, 123, '5')).toMatchObject({ id: 5, author: 'Carla Customer', body: 'Older' })
     expect(global.fetch).toHaveBeenCalledTimes(2)
     expect(global.fetch.mock.calls.map(([url]) => url)).toEqual([
-      `${BASE_URL}/tickets/123/comments.json?include=users&sort=-created_at&page[size]=100`,
-      `${BASE_URL}/tickets/123/comments.json?include=users&sort=-created_at&page[size]=100&page[after]=older`,
+      `${COMMENTS_URL}&page[size]=100`,
+      `${COMMENTS_URL}&page[size]=100&page[after]=older`,
     ])
   })
 
@@ -185,9 +184,7 @@ describe('findComment', () => {
 
     expect(await findComment(7, 123, '5')).toBeNull()
     expect(global.fetch).toHaveBeenCalledTimes(1)
-    expect(global.fetch.mock.calls[0][0]).toBe(
-      `${BASE_URL}/tickets/123/comments.json?include=users&sort=-created_at&page[size]=100`
-    )
+    expect(global.fetch.mock.calls[0][0]).toBe(`${COMMENTS_URL}&page[size]=100`)
   })
 })
 
@@ -200,9 +197,7 @@ describe('getNewestComments', () => {
     const newest = await getNewestComments(7, 123)
 
     expect(global.fetch).toHaveBeenCalledTimes(1)
-    expect(global.fetch.mock.calls[0][0]).toBe(
-      `${BASE_URL}/tickets/123/comments.json?include=users&sort=-created_at&page[size]=100`
-    )
+    expect(global.fetch.mock.calls[0][0]).toBe(`${COMMENTS_URL}&page[size]=100`)
     expect(newest).toHaveLength(1)
     expect(newest[0]).toMatchObject({ id: 9, author: 'Carla Customer', authorRole: 'end-user', body: 'Still waiting' })
   })
@@ -212,9 +207,7 @@ describe('getNewestComments', () => {
 
     expect(await getNewestComments(7, 123, 20)).toEqual([])
     expect(global.fetch).toHaveBeenCalledTimes(1)
-    expect(global.fetch.mock.calls[0][0]).toBe(
-      `${BASE_URL}/tickets/123/comments.json?include=users&sort=-created_at&page[size]=20`
-    )
+    expect(global.fetch.mock.calls[0][0]).toBe(`${COMMENTS_URL}&page[size]=20`)
   })
 })
 

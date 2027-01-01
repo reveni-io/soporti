@@ -98,13 +98,13 @@ describe('useGoOn', () => {
       return useGoOn({ flowId: 3, run: failedRunFixture, graph: failedRunGraphFixture, token: 'tok', onStale })
     })
 
-    await act(() => result.current.goOn())
+    await act(() => result.current.handleGoOn())
 
     expect(result.current.error).toBe(error)
     expect(onStale).toHaveBeenCalledTimes(1)
     expect(onStale).toHaveBeenCalledWith()
 
-    await act(() => result.current.goOn())
+    await act(() => result.current.handleGoOn())
 
     expect(result.current.error).toBe('Down.')
     expect(onStale).toHaveBeenCalledTimes(1)
@@ -124,7 +124,7 @@ describe('useGoOn', () => {
       return useGoOn({ flowId: 3, run: failedRunFixture, graph: failedRunGraphFixture, token: 'tok', onStarted })
     })
 
-    await act(() => result.current.goOn())
+    await act(() => result.current.handleGoOn())
 
     expect(onStarted).toHaveBeenCalledTimes(1)
     expect(onStarted).toHaveBeenCalledWith({ id: 10, status: 'running' })

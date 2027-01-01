@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { FLOW_AGENT_BLOCK, FLOW_GUARD_BLOCK, FLOW_OUT_PORT, FLOW_PASS_PORT, FLOW_WARN_PORT } from '../constants.js'
 
 vi.mock('../guards/check.js', () => ({ checkContent: vi.fn() }))
 vi.mock('../guards/registry.js', () => ({ listUsableGuards: vi.fn() }))
@@ -14,7 +15,11 @@ describe('checkWithGuard', () => {
   })
 
   it('passes text the guard has no warnings about, checked against what the customer wrote', async () => {
-    const block = { id: 'g', type: 'guard', values: { guard: { id: 'legal', title: 'Legal' }, text: '@draft.reply' } }
+    const block = {
+      id: 'g',
+      type: FLOW_GUARD_BLOCK,
+      values: { guard: { id: 'legal', title: 'Legal' }, text: '@draft.reply' },
+    }
     const run = {
       trigger: { body: 'Delete my data.' },
       fill: text => text.replace('@draft.reply', 'We delete it in 30 days.'),
@@ -31,7 +36,7 @@ describe('checkWithGuard', () => {
 
     const result = await checkWithGuard(block, run)
 
-    expect(result).toEqual({ values: { warnings: '' }, port: 'pass', got: 'We delete it in 30 days.' })
+    expect(result).toEqual({ values: { warnings: '' }, port: FLOW_PASS_PORT, got: 'We delete it in 30 days.' })
     expect(checkContent).toHaveBeenCalledTimes(1)
     expect(checkContent).toHaveBeenCalledWith(legal, {
       request: 'Delete my data.',
@@ -40,7 +45,11 @@ describe('checkWithGuard', () => {
   })
 
   it('warns with what the guard flagged or was not sure about', async () => {
-    const block = { id: 'g', type: 'guard', values: { guard: { id: 'legal', title: 'Legal' }, text: '@draft.reply' } }
+    const block = {
+      id: 'g',
+      type: FLOW_GUARD_BLOCK,
+      values: { guard: { id: 'legal', title: 'Legal' }, text: '@draft.reply' },
+    }
     const run = {
       trigger: {},
       fill: text => text.replace('@draft.reply', 'We delete it in 30 days.'),
@@ -69,7 +78,11 @@ describe('checkWithGuard', () => {
   })
 
   it('warns when the guard could not check it, and fails when the guard is gone', async () => {
-    const block = { id: 'g', type: 'guard', values: { guard: { id: 'legal', title: 'Legal' }, text: '@draft.reply' } }
+    const block = {
+      id: 'g',
+      type: FLOW_GUARD_BLOCK,
+      values: { guard: { id: 'legal', title: 'Legal' }, text: '@draft.reply' },
+    }
     const run = {
       trigger: { body: 'Delete my data.' },
       fill: text => text.replace('@draft.reply', 'We delete it in 30 days.'),
@@ -85,7 +98,7 @@ describe('checkWithGuard', () => {
 
     expect(await checkWithGuard(block, run)).toMatchObject({
       values: { warnings: 'It could not check it: the review could not run.' },
-      port: 'warn',
+      port: FLOW_WARN_PORT,
     })
 
     listUsableGuards.mockResolvedValue([])
@@ -98,15 +111,15 @@ describe('summarizeGuardChecks', () => {
   it('says whether the last guard passed, on which try, and what it warned about before', () => {
     const graph = {
       blocks: [
-        { id: 'g', type: 'guard', values: { guard: { title: 'Legal' } } },
-        { id: 'b', type: 'agent' },
+        { id: 'g', type: FLOW_GUARD_BLOCK, values: { guard: { title: 'Legal' } } },
+        { id: 'b', type: FLOW_AGENT_BLOCK },
       ],
       lines: [],
     }
     const steps = [
-      { blockId: 'g', port: 'warn', values: { warnings: 'No legal basis' } },
-      { blockId: 'b', port: 'out', values: {} },
-      { blockId: 'g', port: 'warn', values: { warnings: 'Still no legal basis' } },
+      { blockId: 'g', port: FLOW_WARN_PORT, values: { warnings: 'No legal basis' } },
+      { blockId: 'b', port: FLOW_OUT_PORT, values: {} },
+      { blockId: 'g', port: FLOW_WARN_PORT, values: { warnings: 'Still no legal basis' } },
     ]
 
     expect(summarizeGuardChecks(graph, steps)).toEqual({
@@ -115,7 +128,7 @@ describe('summarizeGuardChecks', () => {
       tries: 2,
       warnings: 'Still no legal basis',
     })
-    expect(summarizeGuardChecks(graph, [{ blockId: 'g', port: 'pass', values: { warnings: '' } }])).toEqual({
+    expect(summarizeGuardChecks(graph, [{ blockId: 'g', port: FLOW_PASS_PORT, values: { warnings: '' } }])).toEqual({
       name: 'Legal',
       passed: true,
       tries: 1,
@@ -126,13 +139,13 @@ describe('summarizeGuardChecks', () => {
   it('returns null when no guard checked anything in the run', () => {
     const graph = {
       blocks: [
-        { id: 'g', type: 'guard', values: { guard: { title: 'Legal' } } },
-        { id: 'b', type: 'agent' },
+        { id: 'g', type: FLOW_GUARD_BLOCK, values: { guard: { title: 'Legal' } } },
+        { id: 'b', type: FLOW_AGENT_BLOCK },
       ],
       lines: [],
     }
 
-    expect(summarizeGuardChecks(graph, [{ blockId: 'b', port: 'out', values: {} }])).toBeNull()
+    expect(summarizeGuardChecks(graph, [{ blockId: 'b', port: FLOW_OUT_PORT, values: {} }])).toBeNull()
     expect(summarizeGuardChecks(graph, null)).toBeNull()
   })
 })

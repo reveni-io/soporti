@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import express from 'express'
 import request from 'supertest'
+import { FLOW_SCHEDULE_BLOCK } from '../constants.js'
 
 vi.mock('../db/flows.js', () => ({ getFlow: vi.fn() }))
 vi.mock('../flows/templates.js', () => ({ addFlowTemplate: vi.fn(), removeFlowTemplate: vi.fn() }))
@@ -26,7 +27,7 @@ describe('admin flow templates routes', () => {
 
   describe('POST /', () => {
     it('shares a copy of one of your flows with everyone', async () => {
-      const graph = { blocks: [{ id: 'a', type: 'schedule' }], lines: [] }
+      const graph = { blocks: [{ id: 'a', type: FLOW_SCHEDULE_BLOCK }], lines: [] }
       const template = { id: 'a1b2c3d4', name: 'Legal replies', about: 'Answers legal emails.', graph }
 
       getFlow.mockResolvedValue({ id: 3, name: 'Legal replies', graph })
@@ -61,7 +62,7 @@ describe('admin flow templates routes', () => {
       getFlow.mockResolvedValueOnce(null).mockResolvedValueOnce({
         id: 3,
         name: 'Legal replies',
-        graph: { blocks: [{ id: 'a', type: 'schedule' }], lines: [] },
+        graph: { blocks: [{ id: 'a', type: FLOW_SCHEDULE_BLOCK }], lines: [] },
       })
       addFlowTemplate.mockRejectedValue(new Error('down'))
 

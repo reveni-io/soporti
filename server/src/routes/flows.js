@@ -7,6 +7,8 @@ import {
   FLOW_NAME_MAX_LENGTH,
   FLOW_NOT_FOUND,
   FLOW_RUN_WAITING,
+  FLOW_SAMPLE_MAX_LENGTH,
+  FLOW_TICKET_MAX_LENGTH,
   ID_RE,
   LLM_CHANNEL_BOTS,
   SERVER_ERROR_STATUS,
@@ -32,9 +34,6 @@ import { listFlowTemplates } from '../flows/templates.js'
 import { findTriggerSource } from '../flows/triggers.js'
 import { isChannelConfigured } from '../llm/model.js'
 import { refuseApiKeys, refuseWhileImpersonating } from '../middleware/auth.js'
-
-const TICKET_MAX_LENGTH = 200
-const SAMPLE_MAX_LENGTH = 5000
 
 const SAMPLE_FIELDS = ['subject', 'customer', 'body']
 
@@ -75,7 +74,7 @@ function parseEnabled(body) {
 function parseTicketReference(body) {
   const ticket = ['string', 'number'].includes(typeof body?.ticket) ? String(body.ticket).trim() : ''
 
-  if (ticket.length > TICKET_MAX_LENGTH) return { error: 'That Zendesk ticket reference is too long.' }
+  if (ticket.length > FLOW_TICKET_MAX_LENGTH) return { error: 'That Zendesk ticket reference is too long.' }
 
   return { value: ticket }
 }
@@ -87,8 +86,8 @@ function readSampleField(sample, field) {
 function parseSample(body) {
   const sample = Object.fromEntries(SAMPLE_FIELDS.map(field => [field, readSampleField(body?.sample, field)]))
 
-  if (Object.values(sample).some(value => value.length > SAMPLE_MAX_LENGTH)) {
-    return { error: `Each field of the sample can be up to ${SAMPLE_MAX_LENGTH} characters.` }
+  if (Object.values(sample).some(value => value.length > FLOW_SAMPLE_MAX_LENGTH)) {
+    return { error: `Each field of the sample can be up to ${FLOW_SAMPLE_MAX_LENGTH} characters.` }
   }
 
   return { value: sample }
@@ -434,9 +433,9 @@ router.delete('/:id/tests', refuseWhileImpersonating, async (req, res) => {
 router.delete('/:id', refuseWhileImpersonating, async (req, res) => {
   try {
     const waiting = await listWaitingFlowRunIds(req.flowId, req.user.id)
-    const removed = await deleteFlow(req.flowId, req.user.id)
+    const isDeleted = await deleteFlow(req.flowId, req.user.id)
 
-    if (!removed) return res.status(404).json({ error: FLOW_NOT_FOUND })
+    if (!isDeleted) return res.status(404).json({ error: FLOW_NOT_FOUND })
 
     await forgetFlowRuns(waiting)
 

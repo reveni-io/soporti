@@ -1,4 +1,4 @@
-import { SCHEDULE_INPUT_GMAIL } from '../constants.js'
+import { GMAIL_NOT_FROM_ME, SCHEDULE_INPUT_GMAIL } from '../constants.js'
 import { MAX_LIST_RESULTS, getThread, listMessageRefs, threadLink } from '../gmail/client.js'
 import { buildItemKey, messageIdOf } from './input-keys.js'
 
@@ -7,7 +7,7 @@ const MS_PER_SECOND = 1000
 const TRUNCATION_NOTICE = `More than ${(MAX_LIST_PAGES * MAX_LIST_RESULTS).toLocaleString('en-US')} emails match the search since the last run: only the newest ones were checked.`
 
 function windowQuery(query, since) {
-  return `(${query}) after:${Math.floor(since.getTime() / MS_PER_SECOND)} -from:me`
+  return `(${query}) after:${Math.floor(since.getTime() / MS_PER_SECOND)} ${GMAIL_NOT_FROM_ME}`
 }
 
 function toCandidate(threadId, messageId) {

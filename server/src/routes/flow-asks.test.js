@@ -1,7 +1,18 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import express from 'express'
 import request from 'supertest'
-import { FLOW_LONG_TEXT_MAX_LENGTH, FLOW_NOTE_MAX_LENGTH } from '../constants.js'
+import {
+  FLOW_AGAIN_PORT,
+  FLOW_AGENT_BLOCK,
+  FLOW_APPROVAL_BLOCK,
+  FLOW_LONG_TEXT_MAX_LENGTH,
+  FLOW_NOTE_MAX_LENGTH,
+  FLOW_NO_PORT,
+  FLOW_OUT_PORT,
+  FLOW_QUESTION_BLOCK,
+  FLOW_YES_PORT,
+  FLOW_ZENDESK_NOTE_BLOCK,
+} from '../constants.js'
 
 vi.mock('../db/flow-asks.js', async importOriginal => {
   const actual = await importOriginal()
@@ -41,7 +52,7 @@ describe('flow asks routes', () => {
         id: 21,
         runId: 11,
         blockId: 'q',
-        kind: 'approval',
+        kind: FLOW_APPROVAL_BLOCK,
         title: 'You say yes',
         text: 'Sorry!',
         isEditable: true,
@@ -69,12 +80,14 @@ describe('flow asks routes', () => {
   })
 
   describe('GET /:id', () => {
-    it('returns the question with what the customer wrote, what comes next and whether it can go back', async () => {
+    it('returns the question with what the customer wrote, what comes next, whether it can go back and what the guard decided', async () => {
+      const guard = { name: 'Legal', passed: true, tries: 2, warnings: 'Gives a deadline: without its legal basis' }
+
       const approval = {
         id: 21,
         runId: 11,
         blockId: 'q',
-        kind: 'approval',
+        kind: FLOW_APPROVAL_BLOCK,
         title: 'You say yes',
         text: 'Sorry!',
         isEditable: true,
@@ -87,16 +100,17 @@ describe('flow asks routes', () => {
         isTest: false,
         graph: {
           blocks: [
-            { id: 'b', type: 'agent', ref: 'draft', title: 'Write it', values: {} },
-            { id: 'q', type: 'approval', ref: 'yes', title: 'You say yes', values: { text: '@draft.reply' } },
-            { id: 'n', type: 'zendesk_note', ref: 'note', title: 'Leave the reply', values: {} },
+            { id: 'b', type: FLOW_AGENT_BLOCK, ref: 'draft', title: 'Write it', values: {} },
+            { id: 'q', type: FLOW_APPROVAL_BLOCK, ref: 'yes', title: 'You say yes', values: { text: '@draft.reply' } },
+            { id: 'n', type: FLOW_ZENDESK_NOTE_BLOCK, ref: 'note', title: 'Leave the reply', values: {} },
           ],
           lines: [
-            { from: 'b', port: 'out', to: 'q', max: null },
-            { from: 'q', port: 'yes', to: 'n', max: null },
+            { from: 'b', port: FLOW_OUT_PORT, to: 'q', max: null },
+            { from: 'q', port: FLOW_YES_PORT, to: 'n', max: null },
           ],
         },
         trigger: { customer: 'Marta', body: 'Two items are missing.' },
+        guard,
       })
 
       const res = await request(app).get('/21')
@@ -108,56 +122,10 @@ describe('flow asks routes', () => {
         wrote: { who: 'Marta', text: 'Two items are missing.' },
         next: ['Leave the reply'],
         canDraftAgain: true,
-        guard: null,
+        guard,
       })
       expect(getFlowAsk).toHaveBeenCalledTimes(1)
       expect(getFlowAsk).toHaveBeenCalledWith(21, 9)
-    })
-
-    it('says what the guard before it decided, and on which try', async () => {
-      const guard = { id: 'g', type: 'guard', ref: 'check', title: 'Legal', values: { guard: { title: 'Legal' } } }
-      const steps = [
-        { blockId: 'g', port: 'warn', values: { warnings: 'Gives a deadline: without its legal basis' } },
-        { blockId: 'b', port: 'out', values: {} },
-        { blockId: 'g', port: 'pass', values: { warnings: '' } },
-      ]
-
-      getFlowAsk.mockResolvedValue({
-        id: 21,
-        runId: 11,
-        blockId: 'q',
-        kind: 'approval',
-        title: 'You say yes',
-        text: 'Sorry!',
-        isEditable: true,
-        flowId: 3,
-        ownerId: 9,
-        isTest: false,
-        graph: {
-          blocks: [
-            { id: 'b', type: 'agent', ref: 'draft', title: 'Write it', values: {} },
-            { id: 'q', type: 'approval', ref: 'yes', title: 'You say yes', values: { text: '@draft.reply' } },
-            { id: 'n', type: 'zendesk_note', ref: 'note', title: 'Leave the reply', values: {} },
-            guard,
-          ],
-          lines: [
-            { from: 'b', port: 'out', to: 'q', max: null },
-            { from: 'q', port: 'yes', to: 'n', max: null },
-          ],
-        },
-        trigger: { customer: 'Marta', body: 'Two items are missing.' },
-        steps,
-      })
-
-      const res = await request(app).get('/21')
-
-      expect(res.body.ask.guard).toEqual({
-        name: 'Legal',
-        passed: true,
-        tries: 2,
-        warnings: 'Gives a deadline: without its legal basis',
-      })
-      expect(res.body.ask.steps).toBeUndefined()
     })
 
     it('hides the run from someone else and shows no customer for a scheduled run', async () => {
@@ -165,7 +133,7 @@ describe('flow asks routes', () => {
         id: 22,
         runId: 12,
         blockId: 'n',
-        kind: 'question',
+        kind: FLOW_QUESTION_BLOCK,
         title: 'Ask the team',
         text: 'Refund?',
         isEditable: true,
@@ -174,13 +142,13 @@ describe('flow asks routes', () => {
         isTest: false,
         graph: {
           blocks: [
-            { id: 'b', type: 'agent', ref: 'draft', title: 'Write it', values: {} },
-            { id: 'q', type: 'approval', ref: 'yes', title: 'You say yes', values: { text: '@draft.reply' } },
-            { id: 'n', type: 'zendesk_note', ref: 'note', title: 'Leave the reply', values: {} },
+            { id: 'b', type: FLOW_AGENT_BLOCK, ref: 'draft', title: 'Write it', values: {} },
+            { id: 'q', type: FLOW_APPROVAL_BLOCK, ref: 'yes', title: 'You say yes', values: { text: '@draft.reply' } },
+            { id: 'n', type: FLOW_ZENDESK_NOTE_BLOCK, ref: 'note', title: 'Leave the reply', values: {} },
           ],
           lines: [
-            { from: 'b', port: 'out', to: 'q', max: null },
-            { from: 'q', port: 'yes', to: 'n', max: null },
+            { from: 'b', port: FLOW_OUT_PORT, to: 'q', max: null },
+            { from: 'q', port: FLOW_YES_PORT, to: 'n', max: null },
           ],
         },
         trigger: { at: '2026-12-21T09:00:00Z' },
@@ -198,7 +166,7 @@ describe('flow asks routes', () => {
         id: 21,
         runId: 11,
         blockId: 'q',
-        kind: 'approval',
+        kind: FLOW_APPROVAL_BLOCK,
         title: 'You say yes',
         text: 'Sorry!',
         isEditable: true,
@@ -207,13 +175,13 @@ describe('flow asks routes', () => {
         isTest: false,
         graph: {
           blocks: [
-            { id: 'b', type: 'agent', ref: 'draft', title: 'Write it', values: {} },
-            { id: 'q', type: 'approval', ref: 'yes', title: 'You say yes', values: { text: '@draft.reply' } },
-            { id: 'n', type: 'zendesk_note', ref: 'note', title: 'Leave the reply', values: {} },
+            { id: 'b', type: FLOW_AGENT_BLOCK, ref: 'draft', title: 'Write it', values: {} },
+            { id: 'q', type: FLOW_APPROVAL_BLOCK, ref: 'yes', title: 'You say yes', values: { text: '@draft.reply' } },
+            { id: 'n', type: FLOW_ZENDESK_NOTE_BLOCK, ref: 'note', title: 'Leave the reply', values: {} },
           ],
           lines: [
-            { from: 'b', port: 'out', to: 'q', max: null },
-            { from: 'q', port: 'yes', to: 'n', max: null },
+            { from: 'b', port: FLOW_OUT_PORT, to: 'q', max: null },
+            { from: 'q', port: FLOW_YES_PORT, to: 'n', max: null },
           ],
         },
         trigger,
@@ -232,7 +200,7 @@ describe('flow asks routes', () => {
         id: 22,
         runId: 12,
         blockId: 'n',
-        kind: 'question',
+        kind: FLOW_QUESTION_BLOCK,
         title: 'Ask the team',
         text: 'Refund?',
         isEditable: true,
@@ -241,13 +209,13 @@ describe('flow asks routes', () => {
         isTest: false,
         graph: {
           blocks: [
-            { id: 'b', type: 'agent', ref: 'draft', title: 'Write it', values: {} },
-            { id: 'q', type: 'approval', ref: 'yes', title: 'You say yes', values: { text: '@draft.reply' } },
-            { id: 'n', type: 'zendesk_note', ref: 'note', title: 'Leave the reply', values: {} },
+            { id: 'b', type: FLOW_AGENT_BLOCK, ref: 'draft', title: 'Write it', values: {} },
+            { id: 'q', type: FLOW_APPROVAL_BLOCK, ref: 'yes', title: 'You say yes', values: { text: '@draft.reply' } },
+            { id: 'n', type: FLOW_ZENDESK_NOTE_BLOCK, ref: 'note', title: 'Leave the reply', values: {} },
           ],
           lines: [
-            { from: 'b', port: 'out', to: 'q', max: null },
-            { from: 'q', port: 'yes', to: 'n', max: null },
+            { from: 'b', port: FLOW_OUT_PORT, to: 'q', max: null },
+            { from: 'q', port: FLOW_YES_PORT, to: 'n', max: null },
           ],
         },
         trigger,
@@ -282,20 +250,20 @@ describe('flow asks routes', () => {
     it('says yes with the edited text and lets the run go on', async () => {
       const graph = {
         blocks: [
-          { id: 'b', type: 'agent', ref: 'draft', title: 'Write it', values: {} },
-          { id: 'q', type: 'approval', ref: 'yes', title: 'You say yes', values: { text: '@draft.reply' } },
-          { id: 'n', type: 'zendesk_note', ref: 'note', title: 'Leave the reply', values: {} },
+          { id: 'b', type: FLOW_AGENT_BLOCK, ref: 'draft', title: 'Write it', values: {} },
+          { id: 'q', type: FLOW_APPROVAL_BLOCK, ref: 'yes', title: 'You say yes', values: { text: '@draft.reply' } },
+          { id: 'n', type: FLOW_ZENDESK_NOTE_BLOCK, ref: 'note', title: 'Leave the reply', values: {} },
         ],
         lines: [
-          { from: 'b', port: 'out', to: 'q', max: null },
-          { from: 'q', port: 'yes', to: 'n', max: null },
+          { from: 'b', port: FLOW_OUT_PORT, to: 'q', max: null },
+          { from: 'q', port: FLOW_YES_PORT, to: 'n', max: null },
         ],
       }
       const approval = {
         id: 21,
         runId: 11,
         blockId: 'q',
-        kind: 'approval',
+        kind: FLOW_APPROVAL_BLOCK,
         title: 'You say yes',
         text: 'Sorry!',
         isEditable: true,
@@ -309,14 +277,14 @@ describe('flow asks routes', () => {
         graph,
         trigger: { customer: 'Marta', body: 'Two items are missing.' },
       })
-      answerFlowAsk.mockResolvedValue({ ...approval, answer: { port: 'yes', text: 'Sorry about that.' } })
+      answerFlowAsk.mockResolvedValue({ ...approval, answer: { port: FLOW_YES_PORT, text: 'Sorry about that.' } })
 
       const res = await request(app).post('/21/answer').send({ answer: 'yes', text: ' Sorry about that. ' })
 
       expect(res.status).toBe(200)
-      expect(res.body.ask.answer).toEqual({ port: 'yes', text: 'Sorry about that.' })
+      expect(res.body.ask.answer).toEqual({ port: FLOW_YES_PORT, text: 'Sorry about that.' })
       expect(answerFlowAsk).toHaveBeenCalledTimes(1)
-      expect(answerFlowAsk).toHaveBeenCalledWith(21, 9, { port: 'yes', text: 'Sorry about that.' })
+      expect(answerFlowAsk).toHaveBeenCalledWith(21, 9, { port: FLOW_YES_PORT, text: 'Sorry about that.' })
       expect(continueAnsweredRun).toHaveBeenCalledTimes(1)
       expect(continueAnsweredRun).toHaveBeenCalledWith({ id: 11, flowId: 3, graph, isTest: false })
     })
@@ -324,20 +292,20 @@ describe('flow asks routes', () => {
     it('lets a test go on in the test places of its flow when its question is answered in the side panel', async () => {
       const graph = {
         blocks: [
-          { id: 'b', type: 'agent', ref: 'draft', title: 'Write it', values: {} },
-          { id: 'q', type: 'approval', ref: 'yes', title: 'You say yes', values: { text: '@draft.reply' } },
-          { id: 'n', type: 'zendesk_note', ref: 'note', title: 'Leave the reply', values: {} },
+          { id: 'b', type: FLOW_AGENT_BLOCK, ref: 'draft', title: 'Write it', values: {} },
+          { id: 'q', type: FLOW_APPROVAL_BLOCK, ref: 'yes', title: 'You say yes', values: { text: '@draft.reply' } },
+          { id: 'n', type: FLOW_ZENDESK_NOTE_BLOCK, ref: 'note', title: 'Leave the reply', values: {} },
         ],
         lines: [
-          { from: 'b', port: 'out', to: 'q', max: null },
-          { from: 'q', port: 'yes', to: 'n', max: null },
+          { from: 'b', port: FLOW_OUT_PORT, to: 'q', max: null },
+          { from: 'q', port: FLOW_YES_PORT, to: 'n', max: null },
         ],
       }
       const approval = {
         id: 21,
         runId: 11,
         blockId: 'q',
-        kind: 'approval',
+        kind: FLOW_APPROVAL_BLOCK,
         title: 'You say yes',
         text: 'Sorry!',
         isEditable: true,
@@ -351,7 +319,7 @@ describe('flow asks routes', () => {
         graph,
         trigger: { customer: 'Marta', body: 'Two items are missing.' },
       })
-      answerFlowAsk.mockResolvedValue({ ...approval, answer: { port: 'no' } })
+      answerFlowAsk.mockResolvedValue({ ...approval, answer: { port: FLOW_NO_PORT } })
 
       const res = await request(app).post('/21/answer').send({ answer: 'no' })
 
@@ -363,20 +331,20 @@ describe('flow asks routes', () => {
     it('takes a no on text that can be edited without asking for a text', async () => {
       const graph = {
         blocks: [
-          { id: 'b', type: 'agent', ref: 'draft', title: 'Write it', values: {} },
-          { id: 'q', type: 'approval', ref: 'yes', title: 'You say yes', values: { text: '@draft.reply' } },
-          { id: 'n', type: 'zendesk_note', ref: 'note', title: 'Leave the reply', values: {} },
+          { id: 'b', type: FLOW_AGENT_BLOCK, ref: 'draft', title: 'Write it', values: {} },
+          { id: 'q', type: FLOW_APPROVAL_BLOCK, ref: 'yes', title: 'You say yes', values: { text: '@draft.reply' } },
+          { id: 'n', type: FLOW_ZENDESK_NOTE_BLOCK, ref: 'note', title: 'Leave the reply', values: {} },
         ],
         lines: [
-          { from: 'b', port: 'out', to: 'q', max: null },
-          { from: 'q', port: 'yes', to: 'n', max: null },
+          { from: 'b', port: FLOW_OUT_PORT, to: 'q', max: null },
+          { from: 'q', port: FLOW_YES_PORT, to: 'n', max: null },
         ],
       }
       const approval = {
         id: 21,
         runId: 11,
         blockId: 'q',
-        kind: 'approval',
+        kind: FLOW_APPROVAL_BLOCK,
         title: 'You say yes',
         text: 'Sorry!',
         isEditable: true,
@@ -390,13 +358,13 @@ describe('flow asks routes', () => {
         graph,
         trigger: { customer: 'Marta', body: 'Two items are missing.' },
       })
-      answerFlowAsk.mockResolvedValue({ ...approval, answer: { port: 'no' } })
+      answerFlowAsk.mockResolvedValue({ ...approval, answer: { port: FLOW_NO_PORT } })
 
       const res = await request(app).post('/21/answer').send({ answer: 'no', text: ' ' })
 
       expect(res.status).toBe(200)
       expect(answerFlowAsk).toHaveBeenCalledTimes(1)
-      expect(answerFlowAsk).toHaveBeenCalledWith(21, 9, { port: 'no' })
+      expect(answerFlowAsk).toHaveBeenCalledWith(21, 9, { port: FLOW_NO_PORT })
       expect(continueAnsweredRun).toHaveBeenCalledTimes(1)
       expect(continueAnsweredRun).toHaveBeenCalledWith({ id: 11, flowId: 3, graph, isTest: false })
     })
@@ -406,7 +374,7 @@ describe('flow asks routes', () => {
         id: 21,
         runId: 11,
         blockId: 'q',
-        kind: 'approval',
+        kind: FLOW_APPROVAL_BLOCK,
         title: 'You say yes',
         text: 'Sorry!',
         isEditable: true,
@@ -419,44 +387,44 @@ describe('flow asks routes', () => {
         isTest: false,
         graph: {
           blocks: [
-            { id: 'b', type: 'agent', ref: 'draft', title: 'Write it', values: {} },
-            { id: 'q', type: 'approval', ref: 'yes', title: 'You say yes', values: { text: '@draft.reply' } },
-            { id: 'n', type: 'zendesk_note', ref: 'note', title: 'Leave the reply', values: {} },
+            { id: 'b', type: FLOW_AGENT_BLOCK, ref: 'draft', title: 'Write it', values: {} },
+            { id: 'q', type: FLOW_APPROVAL_BLOCK, ref: 'yes', title: 'You say yes', values: { text: '@draft.reply' } },
+            { id: 'n', type: FLOW_ZENDESK_NOTE_BLOCK, ref: 'note', title: 'Leave the reply', values: {} },
           ],
           lines: [
-            { from: 'b', port: 'out', to: 'q', max: null },
-            { from: 'q', port: 'yes', to: 'n', max: null },
+            { from: 'b', port: FLOW_OUT_PORT, to: 'q', max: null },
+            { from: 'q', port: FLOW_YES_PORT, to: 'n', max: null },
           ],
         },
         trigger: { customer: 'Marta', body: 'Two items are missing.' },
         isEditable: false,
       })
-      answerFlowAsk.mockResolvedValue({ ...approval, answer: { port: 'no' } })
+      answerFlowAsk.mockResolvedValue({ ...approval, answer: { port: FLOW_NO_PORT } })
 
       const res = await request(app).post('/21/answer').send({ answer: 'no', text: 'ignored' })
 
       expect(res.status).toBe(200)
       expect(answerFlowAsk).toHaveBeenCalledTimes(1)
-      expect(answerFlowAsk).toHaveBeenCalledWith(21, 9, { port: 'no' })
+      expect(answerFlowAsk).toHaveBeenCalledWith(21, 9, { port: FLOW_NO_PORT })
     })
 
     it('sends a draft back to its agent with a note', async () => {
       const graph = {
         blocks: [
-          { id: 'b', type: 'agent', ref: 'draft', title: 'Write it', values: {} },
-          { id: 'q', type: 'approval', ref: 'yes', title: 'You say yes', values: { text: '@draft.reply' } },
-          { id: 'n', type: 'zendesk_note', ref: 'note', title: 'Leave the reply', values: {} },
+          { id: 'b', type: FLOW_AGENT_BLOCK, ref: 'draft', title: 'Write it', values: {} },
+          { id: 'q', type: FLOW_APPROVAL_BLOCK, ref: 'yes', title: 'You say yes', values: { text: '@draft.reply' } },
+          { id: 'n', type: FLOW_ZENDESK_NOTE_BLOCK, ref: 'note', title: 'Leave the reply', values: {} },
         ],
         lines: [
-          { from: 'b', port: 'out', to: 'q', max: null },
-          { from: 'q', port: 'yes', to: 'n', max: null },
+          { from: 'b', port: FLOW_OUT_PORT, to: 'q', max: null },
+          { from: 'q', port: FLOW_YES_PORT, to: 'n', max: null },
         ],
       }
       const approval = {
         id: 21,
         runId: 11,
         blockId: 'q',
-        kind: 'approval',
+        kind: FLOW_APPROVAL_BLOCK,
         title: 'You say yes',
         text: 'Sorry!',
         isEditable: true,
@@ -470,13 +438,13 @@ describe('flow asks routes', () => {
         graph,
         trigger: { customer: 'Marta', body: 'Two items are missing.' },
       })
-      answerFlowAsk.mockResolvedValue({ ...approval, answer: { port: 'again', note: 'Shorter.' } })
+      answerFlowAsk.mockResolvedValue({ ...approval, answer: { port: FLOW_AGAIN_PORT, note: 'Shorter.' } })
 
       const res = await request(app).post('/21/answer').send({ answer: 'again', note: ' Shorter. ' })
 
       expect(res.status).toBe(200)
       expect(answerFlowAsk).toHaveBeenCalledTimes(1)
-      expect(answerFlowAsk).toHaveBeenCalledWith(21, 9, { port: 'again', note: 'Shorter.' })
+      expect(answerFlowAsk).toHaveBeenCalledWith(21, 9, { port: FLOW_AGAIN_PORT, note: 'Shorter.' })
       expect(continueAnsweredRun).toHaveBeenCalledTimes(1)
       expect(continueAnsweredRun).toHaveBeenCalledWith({ id: 11, flowId: 3, graph, isTest: false })
     })
@@ -486,7 +454,7 @@ describe('flow asks routes', () => {
         id: 22,
         runId: 12,
         blockId: 'n',
-        kind: 'question',
+        kind: FLOW_QUESTION_BLOCK,
         title: 'Ask the team',
         text: 'Refund?',
         isEditable: true,
@@ -499,13 +467,13 @@ describe('flow asks routes', () => {
         isTest: false,
         graph: {
           blocks: [
-            { id: 'b', type: 'agent', ref: 'draft', title: 'Write it', values: {} },
-            { id: 'q', type: 'approval', ref: 'yes', title: 'You say yes', values: { text: '@draft.reply' } },
-            { id: 'n', type: 'zendesk_note', ref: 'note', title: 'Leave the reply', values: {} },
+            { id: 'b', type: FLOW_AGENT_BLOCK, ref: 'draft', title: 'Write it', values: {} },
+            { id: 'q', type: FLOW_APPROVAL_BLOCK, ref: 'yes', title: 'You say yes', values: { text: '@draft.reply' } },
+            { id: 'n', type: FLOW_ZENDESK_NOTE_BLOCK, ref: 'note', title: 'Leave the reply', values: {} },
           ],
           lines: [
-            { from: 'b', port: 'out', to: 'q', max: null },
-            { from: 'q', port: 'yes', to: 'n', max: null },
+            { from: 'b', port: FLOW_OUT_PORT, to: 'q', max: null },
+            { from: 'q', port: FLOW_YES_PORT, to: 'n', max: null },
           ],
         },
         trigger: { customer: 'Marta', body: 'Two items are missing.' },
@@ -522,20 +490,20 @@ describe('flow asks routes', () => {
     it('answers a question', async () => {
       const graph = {
         blocks: [
-          { id: 'b', type: 'agent', ref: 'draft', title: 'Write it', values: {} },
-          { id: 'q', type: 'approval', ref: 'yes', title: 'You say yes', values: { text: '@draft.reply' } },
-          { id: 'n', type: 'zendesk_note', ref: 'note', title: 'Leave the reply', values: {} },
+          { id: 'b', type: FLOW_AGENT_BLOCK, ref: 'draft', title: 'Write it', values: {} },
+          { id: 'q', type: FLOW_APPROVAL_BLOCK, ref: 'yes', title: 'You say yes', values: { text: '@draft.reply' } },
+          { id: 'n', type: FLOW_ZENDESK_NOTE_BLOCK, ref: 'note', title: 'Leave the reply', values: {} },
         ],
         lines: [
-          { from: 'b', port: 'out', to: 'q', max: null },
-          { from: 'q', port: 'yes', to: 'n', max: null },
+          { from: 'b', port: FLOW_OUT_PORT, to: 'q', max: null },
+          { from: 'q', port: FLOW_YES_PORT, to: 'n', max: null },
         ],
       }
       const question = {
         id: 22,
         runId: 12,
         blockId: 'n',
-        kind: 'question',
+        kind: FLOW_QUESTION_BLOCK,
         title: 'Ask the team',
         text: 'Refund?',
         isEditable: true,
@@ -562,32 +530,80 @@ describe('flow asks routes', () => {
 
     it.each([
       [
-        { id: 21, runId: 11, blockId: 'q', kind: 'approval', title: 'You say yes', text: 'Sorry!', isEditable: true },
+        {
+          id: 21,
+          runId: 11,
+          blockId: 'q',
+          kind: FLOW_APPROVAL_BLOCK,
+          title: 'You say yes',
+          text: 'Sorry!',
+          isEditable: true,
+        },
         { answer: 'maybe' },
         'Answer yes or no.',
       ],
       [
-        { id: 21, runId: 11, blockId: 'q', kind: 'approval', title: 'You say yes', text: 'Sorry!', isEditable: true },
+        {
+          id: 21,
+          runId: 11,
+          blockId: 'q',
+          kind: FLOW_APPROVAL_BLOCK,
+          title: 'You say yes',
+          text: 'Sorry!',
+          isEditable: true,
+        },
         { answer: 'yes', text: '' },
         'Write an answer.',
       ],
       [
-        { id: 21, runId: 11, blockId: 'q', kind: 'approval', title: 'You say yes', text: 'Sorry!', isEditable: true },
+        {
+          id: 21,
+          runId: 11,
+          blockId: 'q',
+          kind: FLOW_APPROVAL_BLOCK,
+          title: 'You say yes',
+          text: 'Sorry!',
+          isEditable: true,
+        },
         { answer: 'again', note: ' ' },
         'Write what to change.',
       ],
       [
-        { id: 21, runId: 11, blockId: 'q', kind: 'approval', title: 'You say yes', text: 'Sorry!', isEditable: true },
+        {
+          id: 21,
+          runId: 11,
+          blockId: 'q',
+          kind: FLOW_APPROVAL_BLOCK,
+          title: 'You say yes',
+          text: 'Sorry!',
+          isEditable: true,
+        },
         { answer: 'again', note: 'x'.repeat(FLOW_NOTE_MAX_LENGTH + 1) },
         `The note is too long (max ${FLOW_NOTE_MAX_LENGTH} characters).`,
       ],
       [
-        { id: 21, runId: 11, blockId: 'q', kind: 'approval', title: 'You say yes', text: 'Sorry!', isEditable: false },
+        {
+          id: 21,
+          runId: 11,
+          blockId: 'q',
+          kind: FLOW_APPROVAL_BLOCK,
+          title: 'You say yes',
+          text: 'Sorry!',
+          isEditable: false,
+        },
         { answer: 'again', note: 'Shorter.' },
         'Only a draft written by an agent can go back to it.',
       ],
       [
-        { id: 22, runId: 12, blockId: 'n', kind: 'question', title: 'Ask the team', text: 'Refund?', isEditable: true },
+        {
+          id: 22,
+          runId: 12,
+          blockId: 'n',
+          kind: FLOW_QUESTION_BLOCK,
+          title: 'Ask the team',
+          text: 'Refund?',
+          isEditable: true,
+        },
         { text: 'x'.repeat(FLOW_LONG_TEXT_MAX_LENGTH + 1) },
         `The answer is too long (max ${FLOW_LONG_TEXT_MAX_LENGTH} characters).`,
       ],
@@ -599,13 +615,13 @@ describe('flow asks routes', () => {
         isTest: false,
         graph: {
           blocks: [
-            { id: 'b', type: 'agent', ref: 'draft', title: 'Write it', values: {} },
-            { id: 'q', type: 'approval', ref: 'yes', title: 'You say yes', values: { text: '@draft.reply' } },
-            { id: 'n', type: 'zendesk_note', ref: 'note', title: 'Leave the reply', values: {} },
+            { id: 'b', type: FLOW_AGENT_BLOCK, ref: 'draft', title: 'Write it', values: {} },
+            { id: 'q', type: FLOW_APPROVAL_BLOCK, ref: 'yes', title: 'You say yes', values: { text: '@draft.reply' } },
+            { id: 'n', type: FLOW_ZENDESK_NOTE_BLOCK, ref: 'note', title: 'Leave the reply', values: {} },
           ],
           lines: [
-            { from: 'b', port: 'out', to: 'q', max: null },
-            { from: 'q', port: 'yes', to: 'n', max: null },
+            { from: 'b', port: FLOW_OUT_PORT, to: 'q', max: null },
+            { from: 'q', port: FLOW_YES_PORT, to: 'n', max: null },
           ],
         },
         trigger: { customer: 'Marta', body: 'Two items are missing.' },
@@ -630,7 +646,7 @@ describe('flow asks routes', () => {
         id: 22,
         runId: 12,
         blockId: 'n',
-        kind: 'question',
+        kind: FLOW_QUESTION_BLOCK,
         title: 'Ask the team',
         text: 'Refund?',
         isEditable: true,
@@ -639,13 +655,13 @@ describe('flow asks routes', () => {
         isTest: false,
         graph: {
           blocks: [
-            { id: 'b', type: 'agent', ref: 'draft', title: 'Write it', values: {} },
-            { id: 'q', type: 'approval', ref: 'yes', title: 'You say yes', values: { text: '@draft.reply' } },
-            { id: 'n', type: 'zendesk_note', ref: 'note', title: 'Leave the reply', values: {} },
+            { id: 'b', type: FLOW_AGENT_BLOCK, ref: 'draft', title: 'Write it', values: {} },
+            { id: 'q', type: FLOW_APPROVAL_BLOCK, ref: 'yes', title: 'You say yes', values: { text: '@draft.reply' } },
+            { id: 'n', type: FLOW_ZENDESK_NOTE_BLOCK, ref: 'note', title: 'Leave the reply', values: {} },
           ],
           lines: [
-            { from: 'b', port: 'out', to: 'q', max: null },
-            { from: 'q', port: 'yes', to: 'n', max: null },
+            { from: 'b', port: FLOW_OUT_PORT, to: 'q', max: null },
+            { from: 'q', port: FLOW_YES_PORT, to: 'n', max: null },
           ],
         },
         trigger: { customer: 'Marta', body: 'Two items are missing.' },
@@ -666,7 +682,7 @@ describe('flow asks routes', () => {
         id: 22,
         runId: 12,
         blockId: 'n',
-        kind: 'question',
+        kind: FLOW_QUESTION_BLOCK,
         title: 'Ask the team',
         text: 'Refund?',
         isEditable: true,
@@ -675,13 +691,13 @@ describe('flow asks routes', () => {
         isTest: false,
         graph: {
           blocks: [
-            { id: 'b', type: 'agent', ref: 'draft', title: 'Write it', values: {} },
-            { id: 'q', type: 'approval', ref: 'yes', title: 'You say yes', values: { text: '@draft.reply' } },
-            { id: 'n', type: 'zendesk_note', ref: 'note', title: 'Leave the reply', values: {} },
+            { id: 'b', type: FLOW_AGENT_BLOCK, ref: 'draft', title: 'Write it', values: {} },
+            { id: 'q', type: FLOW_APPROVAL_BLOCK, ref: 'yes', title: 'You say yes', values: { text: '@draft.reply' } },
+            { id: 'n', type: FLOW_ZENDESK_NOTE_BLOCK, ref: 'note', title: 'Leave the reply', values: {} },
           ],
           lines: [
-            { from: 'b', port: 'out', to: 'q', max: null },
-            { from: 'q', port: 'yes', to: 'n', max: null },
+            { from: 'b', port: FLOW_OUT_PORT, to: 'q', max: null },
+            { from: 'q', port: FLOW_YES_PORT, to: 'n', max: null },
           ],
         },
         trigger: { customer: 'Marta', body: 'Two items are missing.' },
@@ -701,7 +717,7 @@ describe('flow asks routes', () => {
         id: 22,
         runId: 12,
         blockId: 'n',
-        kind: 'question',
+        kind: FLOW_QUESTION_BLOCK,
         title: 'Ask the team',
         text: 'Refund?',
         isEditable: true,
@@ -710,13 +726,13 @@ describe('flow asks routes', () => {
         isTest: false,
         graph: {
           blocks: [
-            { id: 'b', type: 'agent', ref: 'draft', title: 'Write it', values: {} },
-            { id: 'q', type: 'approval', ref: 'yes', title: 'You say yes', values: { text: '@draft.reply' } },
-            { id: 'n', type: 'zendesk_note', ref: 'note', title: 'Leave the reply', values: {} },
+            { id: 'b', type: FLOW_AGENT_BLOCK, ref: 'draft', title: 'Write it', values: {} },
+            { id: 'q', type: FLOW_APPROVAL_BLOCK, ref: 'yes', title: 'You say yes', values: { text: '@draft.reply' } },
+            { id: 'n', type: FLOW_ZENDESK_NOTE_BLOCK, ref: 'note', title: 'Leave the reply', values: {} },
           ],
           lines: [
-            { from: 'b', port: 'out', to: 'q', max: null },
-            { from: 'q', port: 'yes', to: 'n', max: null },
+            { from: 'b', port: FLOW_OUT_PORT, to: 'q', max: null },
+            { from: 'q', port: FLOW_YES_PORT, to: 'n', max: null },
           ],
         },
         trigger: { customer: 'Marta', body: 'Two items are missing.' },
@@ -737,7 +753,7 @@ describe('flow asks routes', () => {
         id: 22,
         runId: 12,
         blockId: 'n',
-        kind: 'question',
+        kind: FLOW_QUESTION_BLOCK,
         title: 'Ask the team',
         text: 'Refund?',
         isEditable: true,
@@ -746,13 +762,13 @@ describe('flow asks routes', () => {
         isTest: false,
         graph: {
           blocks: [
-            { id: 'b', type: 'agent', ref: 'draft', title: 'Write it', values: {} },
-            { id: 'q', type: 'approval', ref: 'yes', title: 'You say yes', values: { text: '@draft.reply' } },
-            { id: 'n', type: 'zendesk_note', ref: 'note', title: 'Leave the reply', values: {} },
+            { id: 'b', type: FLOW_AGENT_BLOCK, ref: 'draft', title: 'Write it', values: {} },
+            { id: 'q', type: FLOW_APPROVAL_BLOCK, ref: 'yes', title: 'You say yes', values: { text: '@draft.reply' } },
+            { id: 'n', type: FLOW_ZENDESK_NOTE_BLOCK, ref: 'note', title: 'Leave the reply', values: {} },
           ],
           lines: [
-            { from: 'b', port: 'out', to: 'q', max: null },
-            { from: 'q', port: 'yes', to: 'n', max: null },
+            { from: 'b', port: FLOW_OUT_PORT, to: 'q', max: null },
+            { from: 'q', port: FLOW_YES_PORT, to: 'n', max: null },
           ],
         },
         trigger: { customer: 'Marta', body: 'Two items are missing.' },
@@ -776,7 +792,7 @@ describe('flow asks routes', () => {
         id: 22,
         runId: 12,
         blockId: 'n',
-        kind: 'question',
+        kind: FLOW_QUESTION_BLOCK,
         title: 'Ask the team',
         text: 'Refund?',
         isEditable: true,
@@ -785,13 +801,13 @@ describe('flow asks routes', () => {
         isTest: false,
         graph: {
           blocks: [
-            { id: 'b', type: 'agent', ref: 'draft', title: 'Write it', values: {} },
-            { id: 'q', type: 'approval', ref: 'yes', title: 'You say yes', values: { text: '@draft.reply' } },
-            { id: 'n', type: 'zendesk_note', ref: 'note', title: 'Leave the reply', values: {} },
+            { id: 'b', type: FLOW_AGENT_BLOCK, ref: 'draft', title: 'Write it', values: {} },
+            { id: 'q', type: FLOW_APPROVAL_BLOCK, ref: 'yes', title: 'You say yes', values: { text: '@draft.reply' } },
+            { id: 'n', type: FLOW_ZENDESK_NOTE_BLOCK, ref: 'note', title: 'Leave the reply', values: {} },
           ],
           lines: [
-            { from: 'b', port: 'out', to: 'q', max: null },
-            { from: 'q', port: 'yes', to: 'n', max: null },
+            { from: 'b', port: FLOW_OUT_PORT, to: 'q', max: null },
+            { from: 'q', port: FLOW_YES_PORT, to: 'n', max: null },
           ],
         },
         trigger: { customer: 'Marta', body: 'Two items are missing.' },

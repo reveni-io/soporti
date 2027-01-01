@@ -27,6 +27,7 @@ import { findFlowToRun } from '../db/flows.js'
 import { getFlowCheckpointer, threadOf } from './checkpointer.js'
 import { runFlowGraph } from './engine.js'
 import { createExecutor } from './executors.js'
+import { summarizeGuardChecks } from './guard-checks.js'
 import { notifyFlowAsk, notifyFlowEnded } from './notify.js'
 
 const ERROR_MAX_LENGTH = 500
@@ -44,7 +45,7 @@ function waitMsOf(block, run) {
   return FLOW_ASK_WAITS[block.values.wait]
 }
 
-function buildAskRow(flow, run, ask) {
+function buildAskRow(flow, run, { ask, guard }) {
   const block = flow.graph.blocks.find(candidate => candidate.id === ask.blockId)
   const waitMs = waitMsOf(block, run)
 
@@ -57,6 +58,7 @@ function buildAskRow(flow, run, ask) {
     title: block.title,
     text: ask.text,
     isEditable: ask.isEditable,
+    guard,
     expiresAt: waitMs ? new Date(Date.now() + waitMs) : null,
   }
 }
@@ -75,7 +77,9 @@ async function tellWhoAnswers(flow, run) {
 }
 
 async function waitForAnswers(flow, run, { steps, asks }) {
-  await createFlowAsks(asks.map(ask => buildAskRow(flow, run, ask)))
+  const guard = summarizeGuardChecks(flow.graph, steps)
+
+  await createFlowAsks(asks.map(ask => buildAskRow(flow, run, { ask, guard })))
   await tellWhoAnswers(flow, run)
 
   if (!(await waitFlowRun(run.id, { steps }))) return forgetEndedRun(run.id)

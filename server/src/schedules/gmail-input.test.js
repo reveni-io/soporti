@@ -11,6 +11,7 @@ const { getThread, listMessageRefs, threadLink } = await import('../gmail/client
 const { describeItem, findCandidates, linkRef, readItem, recheckCandidate } = await import('./gmail-input.js')
 
 const SINCE = new Date('2026-12-15T08:00:00Z')
+const LEGAL_SINCE_QUERY = '(label:legal) after:1797321600 -from:me'
 const SETTINGS = { source: 'gmail', mode: 'each', query: 'label:legal' }
 
 function thread(threadId, messageIds, extra = {}) {
@@ -53,7 +54,7 @@ describe('gmail input', () => {
     })
     expect(listMessageRefs).toHaveBeenCalledTimes(1)
     expect(listMessageRefs).toHaveBeenCalledWith(7, {
-      query: '(label:legal) after:1797321600 -from:me',
+      query: LEGAL_SINCE_QUERY,
       cursor: null,
       isBulk: true,
     })
@@ -98,12 +99,12 @@ describe('gmail input', () => {
 
     expect(listMessageRefs).toHaveBeenCalledTimes(10)
     expect(listMessageRefs).toHaveBeenNthCalledWith(1, 7, {
-      query: '(label:legal) after:1797321600 -from:me',
+      query: LEGAL_SINCE_QUERY,
       cursor: null,
       isBulk: true,
     })
     expect(listMessageRefs).toHaveBeenLastCalledWith(7, {
-      query: '(label:legal) after:1797321600 -from:me',
+      query: LEGAL_SINCE_QUERY,
       cursor: 'more',
       isBulk: true,
     })

@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest'
-import { FLOW_GMAIL_EMAILS_BLOCK, FLOW_SCHEDULE_BLOCK, FLOW_ZENDESK_TICKETS_BLOCK } from '../../../constants.js'
+import {
+  FLOW_GMAIL_EMAILS_BLOCK,
+  FLOW_SCHEDULE_BLOCK,
+  FLOW_ZENDESK_TICKETS_BLOCK,
+  SCHEDULE_WEEKDAYS,
+} from '../../../constants.js'
 import { FLOW_TEMPLATES } from './flow-templates.js'
 
 describe('FLOW_TEMPLATES', () => {
@@ -22,7 +27,7 @@ describe('FLOW_TEMPLATES', () => {
     )
 
     expect(schedule.values).toEqual({
-      repeats: 'weekdays',
+      repeats: SCHEDULE_WEEKDAYS,
       at: '09:00',
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     })

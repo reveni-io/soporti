@@ -64,6 +64,9 @@ const {
   findFlowToRun,
 } = await import('./flows.js')
 
+const OWNED_FLOW_SQL = '("flows"."id" = $1 and "flows"."user_id" = $2)'
+const CHECKED_AT_UNCHANGED_SQL = '("flows"."id" = $1 and "flows"."trigger_checked_at" = $2)'
+
 beforeEach(() => {
   queue = []
   calls = []
@@ -94,12 +97,12 @@ describe('getFlow', () => {
 
     expect(await getFlow(3, 7)).toEqual(row)
     expect(new PgDialect().sqlToQuery(calls[0].steps.where)).toMatchObject({
-      sql: '("flows"."id" = $1 and "flows"."user_id" = $2)',
+      sql: OWNED_FLOW_SQL,
       params: [3, 7],
     })
     expect(await getFlow(3, 8)).toBeNull()
     expect(new PgDialect().sqlToQuery(calls[1].steps.where)).toMatchObject({
-      sql: '("flows"."id" = $1 and "flows"."user_id" = $2)',
+      sql: OWNED_FLOW_SQL,
       params: [3, 8],
     })
     expect(calls.map(call => call.op)).toEqual(['select', 'select'])
@@ -145,7 +148,7 @@ describe('updateFlow', () => {
     expect(calls.map(call => call.op)).toEqual(['update'])
     expect(calls[0].steps.set).toEqual({ name: row.name, graph, updatedAt: expect.any(Date) })
     expect(new PgDialect().sqlToQuery(calls[0].steps.where)).toMatchObject({
-      sql: '("flows"."id" = $1 and "flows"."user_id" = $2)',
+      sql: OWNED_FLOW_SQL,
       params: [3, 7],
     })
   })
@@ -161,7 +164,7 @@ describe('updateFlow', () => {
     expect(calls.map(call => call.op)).toEqual(['update'])
     expect(calls[0].steps.set).toEqual({ name: row.name, graph, enabled: false, updatedAt: expect.any(Date) })
     expect(new PgDialect().sqlToQuery(calls[0].steps.where)).toMatchObject({
-      sql: '("flows"."id" = $1 and "flows"."user_id" = $2)',
+      sql: OWNED_FLOW_SQL,
       params: [3, 7],
     })
   })
@@ -178,7 +181,7 @@ describe('updateFlow', () => {
 
     expect(calls.map(call => call.op)).toEqual(['update'])
     expect(new PgDialect().sqlToQuery(calls[0].steps.where)).toMatchObject({
-      sql: '("flows"."id" = $1 and "flows"."user_id" = $2)',
+      sql: OWNED_FLOW_SQL,
       params: [3, 7],
     })
     expect(calls[0].steps.set).toEqual({ name: row.name, graph, updatedAt, triggerCheckedAt, watchedSince })
@@ -214,7 +217,7 @@ describe('setFlowEnabled', () => {
       typings: expect.anything(),
     })
     expect(new PgDialect().sqlToQuery(calls[0].steps.where)).toMatchObject({
-      sql: '("flows"."id" = $1 and "flows"."user_id" = $2)',
+      sql: OWNED_FLOW_SQL,
       params: [3, 7],
     })
   })
@@ -236,7 +239,7 @@ describe('setFlowEnabled', () => {
       params: [false, updatedAt],
     })
     expect(new PgDialect().sqlToQuery(calls[0].steps.where)).toMatchObject({
-      sql: '("flows"."id" = $1 and "flows"."user_id" = $2)',
+      sql: OWNED_FLOW_SQL,
       params: [3, 7],
     })
   })
@@ -248,12 +251,12 @@ describe('deleteFlow', () => {
 
     expect(await deleteFlow(3, 7)).toBe(true)
     expect(new PgDialect().sqlToQuery(calls[0].steps.where)).toMatchObject({
-      sql: '("flows"."id" = $1 and "flows"."user_id" = $2)',
+      sql: OWNED_FLOW_SQL,
       params: [3, 7],
     })
     expect(await deleteFlow(3, 8)).toBe(false)
     expect(new PgDialect().sqlToQuery(calls[1].steps.where)).toMatchObject({
-      sql: '("flows"."id" = $1 and "flows"."user_id" = $2)',
+      sql: OWNED_FLOW_SQL,
       params: [3, 8],
     })
     expect(calls.map(call => call.op)).toEqual(['delete', 'delete'])
@@ -319,11 +322,11 @@ describe('turnFlowOff', () => {
       updatedAt: expect.any(Date),
     })
     expect(new PgDialect().sqlToQuery(calls[0].steps.where)).toMatchObject({
-      sql: '("flows"."id" = $1 and "flows"."trigger_checked_at" = $2)',
+      sql: CHECKED_AT_UNCHANGED_SQL,
       params: [3, readAt.toISOString()],
     })
     expect(new PgDialect().sqlToQuery(calls[1].steps.where)).toMatchObject({
-      sql: '("flows"."id" = $1 and "flows"."trigger_checked_at" = $2)',
+      sql: CHECKED_AT_UNCHANGED_SQL,
       params: [3, readAt.toISOString()],
     })
   })
@@ -339,7 +342,7 @@ describe('setFlowCheckedAt', () => {
     expect(calls.map(call => call.op)).toEqual(['update'])
     expect(calls[0].steps.set).toEqual({ triggerCheckedAt: checkedAt })
     expect(new PgDialect().sqlToQuery(calls[0].steps.where)).toMatchObject({
-      sql: '("flows"."id" = $1 and "flows"."trigger_checked_at" = $2)',
+      sql: CHECKED_AT_UNCHANGED_SQL,
       params: [3, readAt.toISOString()],
     })
   })

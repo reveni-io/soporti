@@ -73,14 +73,14 @@ function SharedTemplates({ templates, isBusy, onDelete }) {
 }
 
 function ShareForm({ flows, flowsError, sharing }) {
-  const { flowId, setFlowId, about, setAbout, saving, error, canShare, share } = sharing
+  const { flowId, setFlowId, about, setAbout, saving, error, canShare, handleShare } = sharing
 
   if (flowsError) return <p className="alert alert--error">{flowsError}</p>
   if (flows.length === 0) return <p className="admin__muted">Draw a flow in Flows to share it here.</p>
 
   function handleSubmit(event) {
     event.preventDefault()
-    share()
+    handleShare()
   }
 
   function handleFlowChange(event) {

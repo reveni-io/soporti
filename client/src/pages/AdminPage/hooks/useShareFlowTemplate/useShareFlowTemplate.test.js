@@ -21,7 +21,7 @@ describe('useShareFlowTemplate', () => {
 
     expect(result.current.canShare).toBe(true)
 
-    await act(() => result.current.share())
+    await act(() => result.current.handleShare())
 
     expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(global.fetch.mock.calls[0][0]).toBe(ADMIN_FLOW_TEMPLATES_PATH)
@@ -46,7 +46,7 @@ describe('useShareFlowTemplate', () => {
       result.current.setAbout('Sums up the day.')
     })
 
-    await act(() => result.current.share())
+    await act(() => result.current.handleShare())
 
     expect(result.current).toMatchObject({ flowId: '9', about: 'Sums up the day.', error: 'Flow not found.' })
     expect(onShared).not.toHaveBeenCalled()
@@ -61,7 +61,7 @@ describe('useShareFlowTemplate', () => {
 
     act(() => result.current.setFlowId('3'))
 
-    await act(() => result.current.share())
+    await act(() => result.current.handleShare())
 
     expect(onLogout).toHaveBeenCalledTimes(1)
     expect(onLogout).toHaveBeenCalledWith()

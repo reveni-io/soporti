@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { sql } from 'drizzle-orm'
 import { PgDialect } from 'drizzle-orm/pg-core'
+import { FLOW_APPROVAL_BLOCK, FLOW_NO_PORT, FLOW_RUN_WAITING, FLOW_WAIT_BLOCK, FLOW_YES_PORT } from '../constants.js'
 
 let queue = []
 let calls = []
@@ -63,6 +64,7 @@ const {
   listUntoldFlowAsks,
   markFlowAskTold,
 } = await import('./flow-asks.js')
+const { flowAsks } = await import('./schema.js')
 
 const TIME_RAN_OUT = 'Its time ran out, so your answer no longer counts.'
 const ONE_MINUTE_MS = 60_000
@@ -87,7 +89,7 @@ describe('createFlowAsks', () => {
 
 describe('listUntoldFlowAsks', () => {
   it('returns the open asks of a run nobody was told about yet, never a wait', async () => {
-    const ask = { id: 21, runId: 11, userId: 9, kind: 'approval', title: 'You say yes', text: 'Send it?' }
+    const ask = { id: 21, runId: 11, userId: 9, kind: FLOW_APPROVAL_BLOCK, title: 'You say yes', text: 'Send it?' }
 
     queue = [[ask]]
 
@@ -98,7 +100,7 @@ describe('listUntoldFlowAsks', () => {
     expect(sql).toContain('"flow_asks"."answered_at" is null')
     expect(sql).toContain('"flow_asks"."notified_at" is null')
     expect(sql).toContain('"flow_asks"."kind" <> $2')
-    expect(params).toEqual([11, 'wait'])
+    expect(params).toEqual([11, FLOW_WAIT_BLOCK])
     expect(calls.map(call => call.op)).toEqual(['select'])
   })
 })
@@ -128,7 +130,7 @@ describe('listOpenFlowAsks', () => {
           id: 21,
           runId: 11,
           userId: 9,
-          kind: 'approval',
+          kind: FLOW_APPROVAL_BLOCK,
           title: 'You say yes',
           text: 'Send it?',
           flowName: 'Urgent tickets',
@@ -141,7 +143,7 @@ describe('listOpenFlowAsks', () => {
         id: 21,
         runId: 11,
         userId: 9,
-        kind: 'approval',
+        kind: FLOW_APPROVAL_BLOCK,
         title: 'You say yes',
         text: 'Send it?',
         flowName: 'Urgent tickets',
@@ -149,7 +151,7 @@ describe('listOpenFlowAsks', () => {
     ])
     expect(new PgDialect().sqlToQuery(calls[0].steps.where)).toMatchObject({
       sql: '("flow_asks"."user_id" = $1 and "flow_asks"."kind" <> $2 and "flow_asks"."answered_at" is null and ("flow_asks"."expires_at" is null or "flow_asks"."expires_at" > $3) and "flow_runs"."status" = $4 and "flow_runs"."is_test" = $5)',
-      params: [9, 'wait', now.toISOString(), 'waiting', false],
+      params: [9, FLOW_WAIT_BLOCK, now.toISOString(), FLOW_RUN_WAITING, false],
     })
     expect(calls.map(call => call.op)).toEqual(['select'])
   })
@@ -157,7 +159,7 @@ describe('listOpenFlowAsks', () => {
 
 describe('findOpenFlowAsk', () => {
   it('returns the unanswered ask of a run of a flow the user owns, or null when there is none', async () => {
-    const ask = { id: 21, runId: 11, userId: 9, kind: 'approval', title: 'You say yes', text: 'Send it?' }
+    const ask = { id: 21, runId: 11, userId: 9, kind: FLOW_APPROVAL_BLOCK, title: 'You say yes', text: 'Send it?' }
 
     queue = [[ask], []]
 
@@ -174,22 +176,22 @@ describe('findOpenFlowAsk', () => {
 
 describe('getFlowAsk', () => {
   it('returns the ask, or null when it is not for this user', async () => {
-    const ask = { id: 21, runId: 11, userId: 9, kind: 'approval', title: 'You say yes', text: 'Send it?' }
+    const ask = { id: 21, runId: 11, userId: 9, kind: FLOW_APPROVAL_BLOCK, title: 'You say yes', text: 'Send it?' }
 
     queue = [[ask], []]
 
     expect(await getFlowAsk(21, 9)).toEqual(ask)
     expect(new PgDialect().sqlToQuery(calls[0].steps.where)).toMatchObject({
       sql: '("flow_asks"."id" = $1 and "flow_asks"."user_id" = $2 and "flow_asks"."kind" <> $3)',
-      params: [21, 9, 'wait'],
+      params: [21, 9, FLOW_WAIT_BLOCK],
     })
     expect(await getFlowAsk(21, 8)).toBeNull()
     expect(calls.map(call => call.op)).toEqual(['select', 'select'])
-    expect(new PgDialect().sqlToQuery(calls[1].steps.where).params).toEqual([21, 8, 'wait'])
+    expect(new PgDialect().sqlToQuery(calls[1].steps.where).params).toEqual([21, 8, FLOW_WAIT_BLOCK])
   })
 
   it('reads the graph the run started with, or the flow graph for a run stored without one', async () => {
-    queue = [[{ id: 21, runId: 11, userId: 9, kind: 'approval', title: 'You say yes', text: 'Send it?' }]]
+    queue = [[{ id: 21, runId: 11, userId: 9, kind: FLOW_APPROVAL_BLOCK, title: 'You say yes', text: 'Send it?' }]]
 
     await getFlowAsk(21, 9)
 
@@ -199,8 +201,18 @@ describe('getFlowAsk', () => {
     expect(calls.map(call => call.op)).toEqual(['select'])
   })
 
+  it('reads the guard verdict kept with the ask, not the steps of the whole run', async () => {
+    queue = [[{ id: 21, runId: 11, userId: 9, kind: FLOW_APPROVAL_BLOCK, title: 'You say yes', text: 'Send it?' }]]
+
+    await getFlowAsk(21, 9)
+
+    expect(calls[0].columns.guard).toBe(flowAsks.guard)
+    expect(calls[0].columns.steps).toBeUndefined()
+    expect(calls.map(call => call.op)).toEqual(['select'])
+  })
+
   it('says whether the ask is of a test, so its run goes on in the test places of its flow', async () => {
-    queue = [[{ id: 21, runId: 11, userId: 9, kind: 'approval', title: 'You say yes', text: 'Send it?' }]]
+    queue = [[{ id: 21, runId: 11, userId: 9, kind: FLOW_APPROVAL_BLOCK, title: 'You say yes', text: 'Send it?' }]]
 
     await getFlowAsk(21, 9)
 
@@ -216,26 +228,26 @@ describe('answerFlowAsk', () => {
           id: 21,
           runId: 11,
           userId: 9,
-          kind: 'approval',
+          kind: FLOW_APPROVAL_BLOCK,
           title: 'You say yes',
           text: 'Send it?',
-          answer: { port: 'yes' },
+          answer: { port: FLOW_YES_PORT },
         },
       ],
       [],
     ]
 
-    expect(await answerFlowAsk(21, 9, { port: 'yes' })).toEqual({
+    expect(await answerFlowAsk(21, 9, { port: FLOW_YES_PORT })).toEqual({
       id: 21,
       runId: 11,
       userId: 9,
-      kind: 'approval',
+      kind: FLOW_APPROVAL_BLOCK,
       title: 'You say yes',
       text: 'Send it?',
-      answer: { port: 'yes' },
+      answer: { port: FLOW_YES_PORT },
     })
-    expect(calls[0].steps.set).toEqual({ answer: { port: 'yes' }, answeredAt: expect.any(Date) })
-    expect(await answerFlowAsk(21, 9, { port: 'no' })).toBeNull()
+    expect(calls[0].steps.set).toEqual({ answer: { port: FLOW_YES_PORT }, answeredAt: expect.any(Date) })
+    expect(await answerFlowAsk(21, 9, { port: FLOW_NO_PORT })).toBeNull()
     expect(calls.map(call => call.op)).toEqual(['update', 'update'])
 
     const { sql, params } = new PgDialect().sqlToQuery(calls[1].steps.where)
@@ -247,7 +259,7 @@ describe('answerFlowAsk', () => {
   it('takes the answer only while the question has no deadline or it has not passed', async () => {
     queue = [[]]
 
-    expect(await answerFlowAsk(21, 9, { port: 'yes' })).toBeNull()
+    expect(await answerFlowAsk(21, 9, { port: FLOW_YES_PORT })).toBeNull()
 
     const { sql, params } = new PgDialect().sqlToQuery(calls[0].steps.where)
 
@@ -323,9 +335,9 @@ describe('readFlowAnswers', () => {
     const createdAt = new Date('2026-12-24T09:00:00Z')
     const answeredAt = new Date('2026-12-24T11:30:00Z')
 
-    queue = [[{ interruptId: 'i1', answer: { port: 'yes' }, createdAt, answeredAt }]]
+    queue = [[{ interruptId: 'i1', answer: { port: FLOW_YES_PORT }, createdAt, answeredAt }]]
 
-    expect(await readFlowAnswers(11)).toEqual({ i1: { port: 'yes', waited: 150 * ONE_MINUTE_MS } })
+    expect(await readFlowAnswers(11)).toEqual({ i1: { port: FLOW_YES_PORT, waited: 150 * ONE_MINUTE_MS } })
     expect(new PgDialect().sqlToQuery(calls[0].steps.where)).toMatchObject({
       sql: '("flow_asks"."run_id" = $1 and "flow_asks"."answered_at" is not null and "flow_asks"."resumed_at" is null)',
       params: [11],

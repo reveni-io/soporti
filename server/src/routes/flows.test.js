@@ -1,6 +1,20 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import express from 'express'
 import request from 'supertest'
+import {
+  FLOW_AGENT_BLOCK,
+  FLOW_APPROVAL_BLOCK,
+  FLOW_MAX_PER_USER,
+  FLOW_NAME_MAX_LENGTH,
+  FLOW_OUT_PORT,
+  FLOW_RUN_DONE,
+  FLOW_RUN_FAILED,
+  FLOW_RUN_RUNNING,
+  FLOW_RUN_WAITING,
+  FLOW_SAMPLE_MAX_LENGTH,
+  FLOW_TICKET_MAX_LENGTH,
+  FLOW_ZENDESK_TICKETS_BLOCK,
+} from '../constants.js'
 
 vi.mock('../db/flows.js', () => {
   return {
@@ -102,7 +116,7 @@ describe('flows routes', () => {
       const other = { ...flow, id: 9 }
       const lastRun = {
         id: 11,
-        status: 'done',
+        status: FLOW_RUN_DONE,
         error: null,
         blockTitle: 'Slack message',
         startedAt: '2026-12-21T09:00:00.000Z',
@@ -196,14 +210,17 @@ describe('flows routes', () => {
 
       expect(res.status).toBe(422)
       expect(res.body).toEqual({
-        error: 'You can have up to 20 flows. Delete one you no longer use to make another.',
+        error: `You can have up to ${FLOW_MAX_PER_USER} flows. Delete one you no longer use to make another.`,
       })
       expect(createFlow).toHaveBeenCalledTimes(1)
       expect(createFlow).toHaveBeenCalledWith(1, { name: 'Urgent tickets to Slack', graph: emptyGraph })
     })
 
     it.each([
-      [{ name: ' ', graph: { blocks: [], lines: [] } }, 'The flow needs a name of up to 80 characters.'],
+      [
+        { name: ' ', graph: { blocks: [], lines: [] } },
+        `The flow needs a name of up to ${FLOW_NAME_MAX_LENGTH} characters.`,
+      ],
       [{ name: 'Flow', graph: { blocks: [] } }, 'The flow needs a list of blocks and a list of lines.'],
     ])('rejects an invalid flow (%#)', async (body, message) => {
       const res = await request(app).post('/').send(body)
@@ -230,7 +247,7 @@ describe('flows routes', () => {
         blocks: [
           {
             id: 'a',
-            type: 'zendesk_tickets',
+            type: FLOW_ZENDESK_TICKETS_BLOCK,
             title: 'New tickets',
             ref: 'ticket',
             x: 48,
@@ -291,7 +308,7 @@ describe('flows routes', () => {
         blocks: [
           {
             id: 'a',
-            type: 'zendesk_tickets',
+            type: FLOW_ZENDESK_TICKETS_BLOCK,
             title: 'New tickets',
             ref: 'ticket',
             x: 48,
@@ -330,7 +347,7 @@ describe('flows routes', () => {
         blocks: [
           {
             id: 'a',
-            type: 'zendesk_tickets',
+            type: FLOW_ZENDESK_TICKETS_BLOCK,
             title: 'New tickets',
             ref: 'ticket',
             x: 48,
@@ -437,7 +454,7 @@ describe('flows routes', () => {
         blocks: [
           {
             id: 'a',
-            type: 'zendesk_tickets',
+            type: FLOW_ZENDESK_TICKETS_BLOCK,
             title: 'New tickets',
             ref: 'ticket',
             x: 48,
@@ -450,7 +467,7 @@ describe('flows routes', () => {
       const flow = { id: 3, name: 'Urgent tickets to Slack', enabled: false, graph: { blocks: [], lines: [] } }
       const agent = {
         id: 'b',
-        type: 'agent',
+        type: FLOW_AGENT_BLOCK,
         title: 'Triage',
         ref: 'triage',
         x: 0,
@@ -477,7 +494,7 @@ describe('flows routes', () => {
         blocks: [
           {
             id: 'a',
-            type: 'zendesk_tickets',
+            type: FLOW_ZENDESK_TICKETS_BLOCK,
             title: 'New tickets',
             ref: 'ticket',
             x: 48,
@@ -528,7 +545,7 @@ describe('flows routes', () => {
         blocks: [
           {
             id: 'a',
-            type: 'zendesk_tickets',
+            type: FLOW_ZENDESK_TICKETS_BLOCK,
             title: 'New tickets',
             ref: 'ticket',
             x: 48,
@@ -545,12 +562,12 @@ describe('flows routes', () => {
         enabled: false,
         graph: { blocks: [], lines: [] },
       })
-      listFlowRuns.mockResolvedValue({ graph: readyGraph, runs: [{ id: 11, status: 'done', graph: null }] })
+      listFlowRuns.mockResolvedValue({ graph: readyGraph, runs: [{ id: 11, status: FLOW_RUN_DONE, graph: null }] })
 
       const res = await request(app).get('/3/runs')
 
       expect(res.status).toBe(200)
-      expect(res.body).toEqual({ graph: readyGraph, runs: [{ id: 11, status: 'done', graph: null }] })
+      expect(res.body).toEqual({ graph: readyGraph, runs: [{ id: 11, status: FLOW_RUN_DONE, graph: null }] })
       expect(listFlowRuns).toHaveBeenCalledTimes(1)
       expect(listFlowRuns).toHaveBeenCalledWith(3, 1)
       expect(getFlow).toHaveBeenCalledTimes(1)
@@ -590,7 +607,7 @@ describe('flows routes', () => {
         blocks: [
           {
             id: 'a',
-            type: 'zendesk_tickets',
+            type: FLOW_ZENDESK_TICKETS_BLOCK,
             title: 'New tickets',
             ref: 'ticket',
             x: 48,
@@ -603,7 +620,7 @@ describe('flows routes', () => {
 
       getFlow.mockResolvedValue({ id: 3, name: 'Urgent tickets to Slack', enabled: true, graph: readyGraph })
       readManual.mockResolvedValue({ id: '48213' })
-      startFlowRun.mockResolvedValue({ run: { id: 11, status: 'running' }, finished: Promise.resolve('ended') })
+      startFlowRun.mockResolvedValue({ run: { id: 11, status: FLOW_RUN_RUNNING }, finished: Promise.resolve('ended') })
       hasRoomForRun.mockReturnValueOnce(false).mockReturnValueOnce(true)
 
       const busy = await request(app).post('/3/runs').send({ ticket: 48213 })
@@ -643,7 +660,7 @@ describe('flows routes', () => {
         blocks: [
           {
             id: 'a',
-            type: 'zendesk_tickets',
+            type: FLOW_ZENDESK_TICKETS_BLOCK,
             title: 'New tickets',
             ref: 'ticket',
             x: 48,
@@ -658,12 +675,12 @@ describe('flows routes', () => {
 
       getFlow.mockResolvedValue({ ...flow, graph: readyGraph })
       readManual.mockResolvedValue(trigger)
-      startFlowRun.mockResolvedValue({ run: { id: 11, status: 'running' }, finished: Promise.resolve() })
+      startFlowRun.mockResolvedValue({ run: { id: 11, status: FLOW_RUN_RUNNING }, finished: Promise.resolve() })
 
       const res = await request(app).post('/3/runs').send({ ticket: 48213 })
 
       expect(res.status).toBe(202)
-      expect(res.body.run).toEqual({ id: 11, status: 'running' })
+      expect(res.body.run).toEqual({ id: 11, status: FLOW_RUN_RUNNING })
       expect(findTriggerSource).toHaveBeenCalledTimes(1)
       expect(findTriggerSource).toHaveBeenCalledWith(readyGraph)
       expect(readManual).toHaveBeenCalledTimes(1)
@@ -677,7 +694,7 @@ describe('flows routes', () => {
         blocks: [
           {
             id: 'a',
-            type: 'zendesk_tickets',
+            type: FLOW_ZENDESK_TICKETS_BLOCK,
             title: 'New tickets',
             ref: 'ticket',
             x: 48,
@@ -692,7 +709,7 @@ describe('flows routes', () => {
       findTriggerSource.mockReturnValue({ needsTicket: false, unreadable: 'No email.', readManual })
       getFlow.mockResolvedValue({ ...flow, graph: readyGraph })
       readManual.mockResolvedValue({ at: '2026-12-21T09:00:00.000Z', since: '' })
-      startFlowRun.mockResolvedValue({ run: { id: 12, status: 'running' }, finished: Promise.resolve() })
+      startFlowRun.mockResolvedValue({ run: { id: 12, status: FLOW_RUN_RUNNING }, finished: Promise.resolve() })
 
       const res = await request(app).post('/3/runs').send({})
 
@@ -704,7 +721,7 @@ describe('flows routes', () => {
     it('rejects a ticket reference that is too long', async () => {
       const res = await request(app)
         .post('/3/runs')
-        .send({ ticket: 'x'.repeat(201) })
+        .send({ ticket: 'x'.repeat(FLOW_TICKET_MAX_LENGTH + 1) })
 
       expect(res.status).toBe(400)
       expect(getFlow).not.toHaveBeenCalled()
@@ -719,7 +736,7 @@ describe('flows routes', () => {
           blocks: [
             {
               id: 'a',
-              type: 'zendesk_tickets',
+              type: FLOW_ZENDESK_TICKETS_BLOCK,
               title: 'New tickets',
               ref: 'ticket',
               x: 48,
@@ -772,7 +789,7 @@ describe('flows routes', () => {
           blocks: [
             {
               id: 'a',
-              type: 'zendesk_tickets',
+              type: FLOW_ZENDESK_TICKETS_BLOCK,
               title: 'New tickets',
               ref: 'ticket',
               x: 48,
@@ -801,7 +818,7 @@ describe('flows routes', () => {
         blocks: [
           {
             id: 'a',
-            type: 'zendesk_tickets',
+            type: FLOW_ZENDESK_TICKETS_BLOCK,
             title: 'New tickets',
             ref: 'ticket',
             x: 48,
@@ -836,7 +853,7 @@ describe('flows routes', () => {
         blocks: [
           {
             id: 'a',
-            type: 'zendesk_tickets',
+            type: FLOW_ZENDESK_TICKETS_BLOCK,
             title: 'New tickets',
             ref: 'ticket',
             x: 48,
@@ -870,7 +887,7 @@ describe('flows routes', () => {
           blocks: [
             {
               id: 'a',
-              type: 'zendesk_tickets',
+              type: FLOW_ZENDESK_TICKETS_BLOCK,
               title: 'New tickets',
               ref: 'ticket',
               x: 48,
@@ -896,7 +913,7 @@ describe('flows routes', () => {
         blocks: [
           {
             id: 'a',
-            type: 'zendesk_tickets',
+            type: FLOW_ZENDESK_TICKETS_BLOCK,
             title: 'New tickets',
             ref: 'ticket',
             x: 48,
@@ -910,10 +927,10 @@ describe('flows routes', () => {
       getFlow.mockResolvedValue({ id: 3, name: 'Urgent tickets to Slack', enabled: true, graph: readyGraph })
       getFlowRun.mockResolvedValue({
         id: 11,
-        status: 'failed',
+        status: FLOW_RUN_FAILED,
         trigger: { id: '48213' },
         steps: [
-          { blockId: 'a', port: 'out', values: { id: '48213' } },
+          { blockId: 'a', port: FLOW_OUT_PORT, values: { id: '48213' } },
           { blockId: 'a', error: 'Down.' },
         ],
       })
@@ -935,7 +952,7 @@ describe('flows routes', () => {
         blocks: [
           {
             id: 'a',
-            type: 'zendesk_tickets',
+            type: FLOW_ZENDESK_TICKETS_BLOCK,
             title: 'New tickets',
             ref: 'ticket',
             x: 48,
@@ -951,19 +968,19 @@ describe('flows routes', () => {
       getFlow.mockResolvedValue({ ...flow, graph: readyGraph })
       getFlowRun.mockResolvedValue({
         id: 11,
-        status: 'failed',
+        status: FLOW_RUN_FAILED,
         trigger,
         steps: [
-          { blockId: 'a', port: 'out', values: trigger },
+          { blockId: 'a', port: FLOW_OUT_PORT, values: trigger },
           { blockId: 'a', error: 'Down.' },
         ],
       })
-      startFlowRun.mockResolvedValue({ run: { id: 12, status: 'running' }, finished: Promise.resolve('ended') })
+      startFlowRun.mockResolvedValue({ run: { id: 12, status: FLOW_RUN_RUNNING }, finished: Promise.resolve('ended') })
 
       const res = await request(app).post('/3/runs/11/go-on')
 
       expect(res.status).toBe(202)
-      expect(res.body.run).toEqual({ id: 12, status: 'running' })
+      expect(res.body.run).toEqual({ id: 12, status: FLOW_RUN_RUNNING })
       expect(trackRun).toHaveBeenCalledTimes(1)
       expect(trackRun).toHaveBeenCalledWith(3, expect.any(Promise), { isTest: false })
       await expect(trackRun.mock.calls[0][1]).resolves.toBe('ended')
@@ -979,7 +996,7 @@ describe('flows routes', () => {
           trigger,
           start: {
             blockIds: ['a'],
-            steps: [{ blockId: 'a', port: 'out', values: trigger }],
+            steps: [{ blockId: 'a', port: FLOW_OUT_PORT, values: trigger }],
             outputs: { ticket: trigger },
           },
         }
@@ -989,10 +1006,10 @@ describe('flows routes', () => {
     it('refuses a bad id, a run that is not there and one that did not fail at a block', async () => {
       const failedRun = {
         id: 11,
-        status: 'failed',
+        status: FLOW_RUN_FAILED,
         trigger: { id: '48213', subject: 'My order arrived broken' },
         steps: [
-          { blockId: 'a', port: 'out', values: { id: '48213', subject: 'My order arrived broken' } },
+          { blockId: 'a', port: FLOW_OUT_PORT, values: { id: '48213', subject: 'My order arrived broken' } },
           { blockId: 'a', error: 'Down.' },
         ],
       }
@@ -1004,7 +1021,7 @@ describe('flows routes', () => {
           blocks: [
             {
               id: 'a',
-              type: 'zendesk_tickets',
+              type: FLOW_ZENDESK_TICKETS_BLOCK,
               title: 'New tickets',
               ref: 'ticket',
               x: 48,
@@ -1015,7 +1032,7 @@ describe('flows routes', () => {
           lines: [],
         },
       })
-      getFlowRun.mockResolvedValueOnce(null).mockResolvedValueOnce({ ...failedRun, status: 'done' })
+      getFlowRun.mockResolvedValueOnce(null).mockResolvedValueOnce({ ...failedRun, status: FLOW_RUN_DONE })
 
       const bad = await request(app).post('/3/runs/x/go-on')
 
@@ -1039,7 +1056,7 @@ describe('flows routes', () => {
           blocks: [
             {
               id: 'a',
-              type: 'zendesk_tickets',
+              type: FLOW_ZENDESK_TICKETS_BLOCK,
               title: 'New tickets',
               ref: 'ticket',
               x: 48,
@@ -1052,10 +1069,10 @@ describe('flows routes', () => {
       })
       getFlowRun.mockResolvedValue({
         id: 11,
-        status: 'failed',
+        status: FLOW_RUN_FAILED,
         trigger: { id: '48213', subject: 'My order arrived broken' },
         steps: [
-          { blockId: 'a', port: 'out', values: { id: '48213', subject: 'My order arrived broken' } },
+          { blockId: 'a', port: FLOW_OUT_PORT, values: { id: '48213', subject: 'My order arrived broken' } },
           { blockId: 'a', error: 'Down.' },
         ],
       })
@@ -1082,7 +1099,7 @@ describe('flows routes', () => {
           blocks: [
             {
               id: 'a',
-              type: 'zendesk_tickets',
+              type: FLOW_ZENDESK_TICKETS_BLOCK,
               title: 'New tickets',
               ref: 'ticket',
               x: 48,
@@ -1095,10 +1112,10 @@ describe('flows routes', () => {
       })
       getFlowRun.mockResolvedValue({
         id: 11,
-        status: 'failed',
+        status: FLOW_RUN_FAILED,
         trigger: { id: '48213', subject: 'My order arrived broken' },
         steps: [
-          { blockId: 'a', port: 'out', values: { id: '48213', subject: 'My order arrived broken' } },
+          { blockId: 'a', port: FLOW_OUT_PORT, values: { id: '48213', subject: 'My order arrived broken' } },
           { blockId: 'a', error: 'Down.' },
         ],
       })
@@ -1150,7 +1167,7 @@ describe('flows routes', () => {
           blocks: [
             {
               id: 'a',
-              type: 'zendesk_tickets',
+              type: FLOW_ZENDESK_TICKETS_BLOCK,
               title: 'New tickets',
               ref: 'ticket',
               x: 48,
@@ -1162,7 +1179,10 @@ describe('flows routes', () => {
         },
       })
       stopLiveFlowTests.mockResolvedValue([9])
-      startFlowRun.mockResolvedValue({ run: { id: 11, status: 'running', isTest: true }, finished: Promise.resolve() })
+      startFlowRun.mockResolvedValue({
+        run: { id: 11, status: FLOW_RUN_RUNNING, isTest: true },
+        finished: Promise.resolve(),
+      })
     })
 
     it('stops the last test waiting for an answer and tests the flow on the sample ticket', async () => {
@@ -1174,7 +1194,7 @@ describe('flows routes', () => {
         .send({ sample: { ...sample, subject: '  My order arrived broken ' } })
 
       expect(res.status).toBe(202)
-      expect(res.body.run).toEqual({ id: 11, status: 'running', isTest: true })
+      expect(res.body.run).toEqual({ id: 11, status: FLOW_RUN_RUNNING, isTest: true })
       expect(stopLiveFlowTests).toHaveBeenCalledTimes(1)
       expect(stopLiveFlowTests).toHaveBeenCalledWith(3, 1)
       expect(forgetFlowRuns).toHaveBeenCalledTimes(1)
@@ -1187,7 +1207,7 @@ describe('flows routes', () => {
             blocks: [
               {
                 id: 'a',
-                type: 'zendesk_tickets',
+                type: FLOW_ZENDESK_TICKETS_BLOCK,
                 title: 'New tickets',
                 ref: 'ticket',
                 x: 48,
@@ -1204,7 +1224,7 @@ describe('flows routes', () => {
 
     it('counts a test in the tests at work of its flow, not in its runs, and refuses it, keeping the last test, while there are three', async () => {
       startFlowRun.mockResolvedValue({
-        run: { id: 11, status: 'running', isTest: true },
+        run: { id: 11, status: FLOW_RUN_RUNNING, isTest: true },
         finished: Promise.resolve('ended'),
       })
       hasRoomForRun.mockReturnValueOnce(false).mockReturnValueOnce(true)
@@ -1283,7 +1303,7 @@ describe('flows routes', () => {
         blocks: [
           {
             id: 'a',
-            type: 'zendesk_tickets',
+            type: FLOW_ZENDESK_TICKETS_BLOCK,
             title: 'New tickets',
             ref: 'ticket',
             x: 48,
@@ -1315,7 +1335,7 @@ describe('flows routes', () => {
         .send({ sample: { subject: ' ' } })
       const long = await request(app)
         .post('/3/tests')
-        .send({ sample: { body: 'x'.repeat(5001) } })
+        .send({ sample: { body: 'x'.repeat(FLOW_SAMPLE_MAX_LENGTH + 1) } })
 
       expect(empty.status).toBe(400)
       expect(empty.body.error).toBe('Write a sample to test the flow with.')
@@ -1351,15 +1371,15 @@ describe('flows routes', () => {
 
   describe('GET /:id/tests/:runId', () => {
     it('returns the test with what it waits for', async () => {
-      const ask = { id: 21, runId: 11, kind: 'approval', title: 'You say yes', text: 'Send it?' }
+      const ask = { id: 21, runId: 11, kind: FLOW_APPROVAL_BLOCK, title: 'You say yes', text: 'Send it?' }
 
-      getFlowRun.mockResolvedValue({ id: 11, status: 'waiting', isTest: true })
+      getFlowRun.mockResolvedValue({ id: 11, status: FLOW_RUN_WAITING, isTest: true })
       findOpenFlowAsk.mockResolvedValue(ask)
 
       const res = await request(app).get('/3/tests/11')
 
       expect(res.status).toBe(200)
-      expect(res.body).toEqual({ run: { id: 11, status: 'waiting', isTest: true }, ask: ask })
+      expect(res.body).toEqual({ run: { id: 11, status: FLOW_RUN_WAITING, isTest: true }, ask: ask })
       expect(getFlowRun).toHaveBeenCalledTimes(1)
       expect(getFlowRun).toHaveBeenCalledWith(11, { flowId: 3, userId: 1, isTest: true })
       expect(findOpenFlowAsk).toHaveBeenCalledTimes(1)
@@ -1367,7 +1387,7 @@ describe('flows routes', () => {
     })
 
     it('returns a test that waits for nothing', async () => {
-      getFlowRun.mockResolvedValue({ id: 11, status: 'done', isTest: true })
+      getFlowRun.mockResolvedValue({ id: 11, status: FLOW_RUN_DONE, isTest: true })
 
       const res = await request(app).get('/3/tests/11')
 

@@ -89,7 +89,7 @@ export async function getFlowAsk(id, userId) {
     isTest: flowRuns.isTest,
     graph: sql`coalesce(${flowRuns.graph}, ${flows.graph})`.mapWith(flowRuns.graph),
     trigger: flowRuns.trigger,
-    steps: flowRuns.steps,
+    guard: flowAsks.guard,
   })
     .where(and(eq(flowAsks.id, id), eq(flowAsks.userId, userId), ne(flowAsks.kind, FLOW_WAIT_BLOCK)))
     .limit(1)

@@ -1,4 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import {
+  FLOW_APPROVAL_BLOCK,
+  FLOW_BOT_BLOCK,
+  FLOW_GUARD_BLOCK,
+  FLOW_OUT_PORT,
+  FLOW_SCHEDULE_BLOCK,
+  FLOW_SHORTCUT_STORY_BLOCK,
+  FLOW_SLACK_MESSAGE_BLOCK,
+  FLOW_ZENDESK_TICKETS_BLOCK,
+} from '../constants.js'
 
 vi.mock('../db/app-config.js', () => ({ getConfigValue: vi.fn(), setConfigValue: vi.fn() }))
 
@@ -108,15 +118,23 @@ describe('flow templates', () => {
   it('keeps out the picks and the people that belong to whoever shared the flow', async () => {
     const graph = {
       blocks: [
-        { id: 'a', type: 'zendesk_tickets', values: { view: { id: '360001', title: 'Urgent' }, mode: 'ticket' } },
-        { id: 'b', type: 'bot', values: { bot: { id: '7', title: 'Legal bot' }, prompt: 'Check it' } },
-        { id: 'c', type: 'guard', values: { guard: { id: 'pii', title: 'PII' }, text: '@b.answer' } },
-        { id: 'd', type: 'shortcut_story', values: { how: 'file', team: { id: 'uuid', title: 'Ops' }, text: 'x' } },
-        { id: 'e', type: 'approval', values: { who: 'lead@example.com', text: 'Send it?' } },
-        { id: 'f', type: 'slack_message', values: { channel: 'support', text: 'Done' } },
-        { id: 'g', type: 'schedule', values: { repeats: 'weekdays', at: '09:00', timezone: 'Europe/Madrid' } },
+        {
+          id: 'a',
+          type: FLOW_ZENDESK_TICKETS_BLOCK,
+          values: { view: { id: '360001', title: 'Urgent' }, mode: 'ticket' },
+        },
+        { id: 'b', type: FLOW_BOT_BLOCK, values: { bot: { id: '7', title: 'Legal bot' }, prompt: 'Check it' } },
+        { id: 'c', type: FLOW_GUARD_BLOCK, values: { guard: { id: 'pii', title: 'PII' }, text: '@b.answer' } },
+        {
+          id: 'd',
+          type: FLOW_SHORTCUT_STORY_BLOCK,
+          values: { how: 'file', team: { id: 'uuid', title: 'Ops' }, text: 'x' },
+        },
+        { id: 'e', type: FLOW_APPROVAL_BLOCK, values: { who: 'lead@example.com', text: 'Send it?' } },
+        { id: 'f', type: FLOW_SLACK_MESSAGE_BLOCK, values: { channel: 'support', text: 'Done' } },
+        { id: 'g', type: FLOW_SCHEDULE_BLOCK, values: { repeats: 'weekdays', at: '09:00', timezone: 'Europe/Madrid' } },
       ],
-      lines: [{ from: 'a', port: 'out', to: 'b', max: null }],
+      lines: [{ from: 'a', port: FLOW_OUT_PORT, to: 'b', max: null }],
     }
 
     getConfigValue.mockResolvedValue([{ id: 'a1b2c3d4', name: 'Legal replies', about: 'Answers legal emails.', graph }])

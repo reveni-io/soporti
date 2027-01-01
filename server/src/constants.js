@@ -42,6 +42,8 @@ export const FLOW_MAX_RUNNING = 3
 export const FLOW_MAX_TESTING = 3
 export const FLOW_MAX_PER_USER = 20
 export const FLOW_NOT_FOUND = 'Flow not found.'
+export const FLOW_TICKET_MAX_LENGTH = 200
+export const FLOW_SAMPLE_MAX_LENGTH = 5000
 export const FLOW_RUN_SLOT_MS = 30 * 60_000
 export const FLOW_MAX_LOOP_TIMES = 5
 
@@ -75,6 +77,8 @@ export const FLOW_THINK_KIND = 'think'
 export const FLOW_DECIDE_KIND = 'decide'
 
 export const FLOW_EACH_MESSAGE_MODE = 'message'
+export const FLOW_TICKET_MODE = 'ticket'
+export const FLOW_THREAD_MODE = 'thread'
 
 export const FLOW_LONG_TEXT_MAX_LENGTH = 4000
 export const FLOW_NOTE_MAX_LENGTH = 1000
@@ -130,6 +134,7 @@ export const SCHEDULE_INPUT_NOUNS = {
 
 export const ZENDESK_LOOK_BACK_MS = 10 * 60_000
 export const GMAIL_LOOK_BACK_MS = 6 * 60 * 60_000
+export const GMAIL_NOT_FROM_ME = '-from:me'
 
 export const MAX_BOTS_PER_USER = 10
 export const MAX_ROUTINES_PER_BOT = 10

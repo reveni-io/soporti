@@ -1,5 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { FLOW_NAME_MAX_LENGTH } from '../constants.js'
+import {
+  FLOW_APPROVAL_BLOCK,
+  FLOW_NAME_MAX_LENGTH,
+  FLOW_NO_PORT,
+  FLOW_QUESTION_BLOCK,
+  FLOW_YES_PORT,
+} from '../constants.js'
 
 vi.mock('../config.js', () => ({ default: { publicUrl: 'https://soporti.example.com' } }))
 vi.mock('../db/flow-asks.js', async importOriginal => {
@@ -30,7 +36,8 @@ const ESCAPED_SIGNS_COUNT = 20
 const A_SECOND_MS = 1000
 const ANSWERED_BEFORE_DEADLINE_MS = 60_000
 const SHORT_LINES_PAST_LIMIT = 1333
-const KEY_LIKE_SECRET = `sk-${'a'.repeat(24)}`
+const KEY_PREFIX = 'sk-'
+const KEY_LIKE_SECRET = `${KEY_PREFIX}${'a'.repeat(24)}`
 
 function captureHandler() {
   const app = { action: vi.fn() }
@@ -61,7 +68,7 @@ describe('buildAskMessage', () => {
       id: 21,
       runId: 11,
       userId: 9,
-      kind: 'approval',
+      kind: FLOW_APPROVAL_BLOCK,
       title: 'You say yes',
       text: 'We will delete it.\nWithin 30 days.',
       isEditable: true,
@@ -91,7 +98,7 @@ describe('buildAskMessage', () => {
       id: 21,
       runId: 11,
       userId: 9,
-      kind: 'question',
+      kind: FLOW_QUESTION_BLOCK,
       title: 'You say yes',
       text: 'x'.repeat(SLACK_SECTION_MAX_LENGTH),
       isEditable: true,
@@ -115,7 +122,7 @@ describe('buildAskMessage', () => {
       id: 21,
       runId: 11,
       userId: 9,
-      kind: 'question',
+      kind: FLOW_QUESTION_BLOCK,
       title: 'You say yes',
       text: 'ok\n'.repeat(SHORT_LINES_PAST_LIMIT),
       isEditable: true,
@@ -137,7 +144,7 @@ describe('buildAskMessage', () => {
       id: 21,
       runId: 11,
       userId: 9,
-      kind: 'approval',
+      kind: FLOW_APPROVAL_BLOCK,
       title: 'You say yes',
       text: 'x'.repeat(TOO_LONG_TO_SHOW_WHOLE_LENGTH),
       isEditable: true,
@@ -161,7 +168,7 @@ describe('buildAskMessage', () => {
       id: 21,
       runId: 11,
       userId: 9,
-      kind: 'approval',
+      kind: FLOW_APPROVAL_BLOCK,
       title: secret,
       text: 'We will delete it.\nWithin 30 days.',
       isEditable: true,
@@ -186,7 +193,7 @@ describe('buildAskMessage', () => {
       id: 21,
       runId: 11,
       userId: 9,
-      kind: 'approval',
+      kind: FLOW_APPROVAL_BLOCK,
       title: '<!channel>',
       text: `${'x'.repeat(UNDER_LIMIT_BEFORE_ESCAPING_LENGTH)}${'&'.repeat(ESCAPED_SIGNS_COUNT)}`,
       isEditable: true,
@@ -209,7 +216,7 @@ describe('buildAskMessage', () => {
       id: 21,
       runId: 11,
       userId: 9,
-      kind: 'approval',
+      kind: FLOW_APPROVAL_BLOCK,
       title: 'You say yes',
       text: '<https://phish.example|Confirm here> & <!channel>',
       isEditable: true,
@@ -236,7 +243,7 @@ describe('registerFlowAskActions', () => {
       id: 21,
       runId: 11,
       userId: 9,
-      kind: 'approval',
+      kind: FLOW_APPROVAL_BLOCK,
       title: 'You say yes',
       text: 'We will delete it.\nWithin 30 days.',
       isEditable: true,
@@ -248,7 +255,7 @@ describe('registerFlowAskActions', () => {
     const [actionId, handler] = captureHandler()
 
     getFlowAsk.mockResolvedValue(approval)
-    answerFlowAsk.mockResolvedValue({ answer: { port: 'yes' } })
+    answerFlowAsk.mockResolvedValue({ answer: { port: FLOW_YES_PORT } })
 
     const { ack, respond, client } = await click(handler)
 
@@ -260,7 +267,10 @@ describe('registerFlowAskActions', () => {
     expect(getFlowAsk).toHaveBeenCalledTimes(1)
     expect(getFlowAsk).toHaveBeenCalledWith(21, 9)
     expect(answerFlowAsk).toHaveBeenCalledTimes(1)
-    expect(answerFlowAsk).toHaveBeenCalledWith(21, 9, { port: 'yes', text: 'We will delete it.\nWithin 30 days.' })
+    expect(answerFlowAsk).toHaveBeenCalledWith(21, 9, {
+      port: FLOW_YES_PORT,
+      text: 'We will delete it.\nWithin 30 days.',
+    })
     expect(continueAnsweredRun).toHaveBeenCalledTimes(1)
     expect(continueAnsweredRun).toHaveBeenCalledWith({ id: 11, flowId: 3, graph: approval.graph, isTest: false })
     expect(respond).toHaveBeenCalledTimes(1)
@@ -276,7 +286,7 @@ describe('registerFlowAskActions', () => {
       id: 21,
       runId: 11,
       userId: 9,
-      kind: 'approval',
+      kind: FLOW_APPROVAL_BLOCK,
       title: 'You say yes',
       text: 'We will delete it.\nWithin 30 days.',
       isEditable: true,
@@ -291,7 +301,7 @@ describe('registerFlowAskActions', () => {
 
     findUserByEmail.mockResolvedValue({ id: 9 })
     getFlowAsk.mockResolvedValue({ ...approval, text, flowName: widest })
-    answerFlowAsk.mockResolvedValue({ answer: { port: 'yes' } })
+    answerFlowAsk.mockResolvedValue({ answer: { port: FLOW_YES_PORT } })
 
     expect(buildAskMessage(flow, { ...approval, text }).blocks).toHaveLength(2)
     expect(
@@ -301,7 +311,7 @@ describe('registerFlowAskActions', () => {
     const { respond } = await click(handler)
 
     expect(answerFlowAsk).toHaveBeenCalledTimes(1)
-    expect(answerFlowAsk).toHaveBeenCalledWith(21, 9, { port: 'yes', text })
+    expect(answerFlowAsk).toHaveBeenCalledWith(21, 9, { port: FLOW_YES_PORT, text })
     expect(respond).toHaveBeenCalledTimes(1)
     expect(respond).toHaveBeenCalledWith({
       replace_original: true,
@@ -317,7 +327,7 @@ describe('registerFlowAskActions', () => {
       id: 21,
       runId: 11,
       userId: 9,
-      kind: 'approval',
+      kind: FLOW_APPROVAL_BLOCK,
       title: 'You say yes',
       text: 'x'.repeat(TOO_LONG_TO_SHOW_WHOLE_LENGTH),
       isEditable: true,
@@ -346,7 +356,7 @@ describe('registerFlowAskActions', () => {
       id: 21,
       runId: 11,
       userId: 9,
-      kind: 'approval',
+      kind: FLOW_APPROVAL_BLOCK,
       title: 'You say yes',
       text: 'We will delete it.\nWithin 30 days.',
       isEditable: true,
@@ -365,7 +375,7 @@ describe('registerFlowAskActions', () => {
     const { respond } = await click(handler)
 
     expect(blocks).toHaveLength(1)
-    expect(blocks[0].text.text).not.toContain('sk-aaaa')
+    expect(blocks[0].text.text).not.toContain(KEY_PREFIX)
     expect(blocks[0].text.text).toMatch(NOT_ALL_SHOWN_END_RE)
     expect(answerFlowAsk).not.toHaveBeenCalled()
     expect(respond).toHaveBeenCalledTimes(1)
@@ -384,7 +394,7 @@ describe('registerFlowAskActions', () => {
       id: 21,
       runId: 11,
       userId: 9,
-      kind: 'approval',
+      kind: FLOW_APPROVAL_BLOCK,
       title: 'You say yes',
       text: 'x'.repeat(TOO_LONG_TO_SHOW_WHOLE_LENGTH),
       isEditable: true,
@@ -410,7 +420,7 @@ describe('registerFlowAskActions', () => {
       id: 21,
       runId: 11,
       userId: 9,
-      kind: 'approval',
+      kind: FLOW_APPROVAL_BLOCK,
       title: 'You say yes',
       text: 'We will delete it.\nWithin 30 days.',
       isEditable: true,
@@ -419,7 +429,7 @@ describe('registerFlowAskActions', () => {
       graph: { blocks: [], lines: [] },
       flowName: `Legal ${secret}`,
     })
-    answerFlowAsk.mockResolvedValue({ answer: { port: 'yes' } })
+    answerFlowAsk.mockResolvedValue({ answer: { port: FLOW_YES_PORT } })
 
     const { respond } = await click(handler)
 
@@ -437,7 +447,7 @@ describe('registerFlowAskActions', () => {
       id: 21,
       runId: 11,
       userId: 9,
-      kind: 'approval',
+      kind: FLOW_APPROVAL_BLOCK,
       title: 'You say yes',
       text: 'We will delete it.\nWithin 30 days.',
       isEditable: false,
@@ -448,10 +458,10 @@ describe('registerFlowAskActions', () => {
     })
     answerFlowAsk.mockResolvedValue(null)
 
-    const { respond } = await click(handler, { port: 'no' })
+    const { respond } = await click(handler, { port: FLOW_NO_PORT })
 
     expect(answerFlowAsk).toHaveBeenCalledTimes(1)
-    expect(answerFlowAsk).toHaveBeenCalledWith(21, 9, { port: 'no' })
+    expect(answerFlowAsk).toHaveBeenCalledWith(21, 9, { port: FLOW_NO_PORT })
     expect(continueAnsweredRun).not.toHaveBeenCalled()
     expect(respond).toHaveBeenCalledTimes(1)
     expect(respond).toHaveBeenCalledWith({ replace_original: true, text: ALREADY_ANSWERED_TEXT })
@@ -465,7 +475,7 @@ describe('registerFlowAskActions', () => {
       id: 21,
       runId: 11,
       userId: 9,
-      kind: 'approval',
+      kind: FLOW_APPROVAL_BLOCK,
       title: 'You say yes',
       text: 'We will delete it.\nWithin 30 days.',
       isEditable: false,
@@ -478,7 +488,7 @@ describe('registerFlowAskActions', () => {
     })
     answerFlowAsk.mockResolvedValue(null)
 
-    const { respond } = await click(handler, { port: 'yes' })
+    const { respond } = await click(handler, { port: FLOW_YES_PORT })
 
     expect(continueAnsweredRun).not.toHaveBeenCalled()
     expect(respond).toHaveBeenCalledTimes(1)
@@ -497,7 +507,7 @@ describe('registerFlowAskActions', () => {
       id: 21,
       runId: 11,
       userId: 9,
-      kind: 'approval',
+      kind: FLOW_APPROVAL_BLOCK,
       title: 'You say yes',
       text: 'We will delete it.\nWithin 30 days.',
       isEditable: false,
@@ -510,7 +520,7 @@ describe('registerFlowAskActions', () => {
     })
     answerFlowAsk.mockResolvedValue(null)
 
-    const { respond } = await click(handler, { port: 'yes' })
+    const { respond } = await click(handler, { port: FLOW_YES_PORT })
 
     expect(respond).toHaveBeenCalledTimes(1)
     expect(respond).toHaveBeenCalledWith({ replace_original: true, text: ALREADY_ANSWERED_TEXT })
@@ -523,7 +533,7 @@ describe('registerFlowAskActions', () => {
       id: 21,
       runId: 11,
       userId: 9,
-      kind: 'approval',
+      kind: FLOW_APPROVAL_BLOCK,
       title: 'You say yes',
       text: 'We will delete it.\nWithin 30 days.',
       isEditable: false,
@@ -535,10 +545,10 @@ describe('registerFlowAskActions', () => {
     })
     answerFlowAsk.mockResolvedValue(null)
 
-    const { respond } = await click(handler, { port: 'yes' })
+    const { respond } = await click(handler, { port: FLOW_YES_PORT })
 
     expect(answerFlowAsk).toHaveBeenCalledTimes(1)
-    expect(answerFlowAsk).toHaveBeenCalledWith(21, 9, { port: 'yes' })
+    expect(answerFlowAsk).toHaveBeenCalledWith(21, 9, { port: FLOW_YES_PORT })
     expect(continueAnsweredRun).not.toHaveBeenCalled()
     expect(respond).toHaveBeenCalledTimes(1)
     expect(respond).toHaveBeenCalledWith({

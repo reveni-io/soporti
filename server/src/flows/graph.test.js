@@ -1,12 +1,32 @@
 import { describe, it, expect } from 'vitest'
-import { FLOW_MAX_BLOCKS, FLOW_MAX_LINES, FLOW_MAX_LOOP_TIMES } from '../constants.js'
+import {
+  FLOW_AGENT_BLOCK,
+  FLOW_APPROVAL_BLOCK,
+  FLOW_CONDITION_BLOCK,
+  FLOW_GMAIL_EMAILS_BLOCK,
+  FLOW_GMAIL_LABEL_BLOCK,
+  FLOW_GMAIL_REPLY_BLOCK,
+  FLOW_GUARD_BLOCK,
+  FLOW_MAX_BLOCKS,
+  FLOW_MAX_LINES,
+  FLOW_MAX_LOOP_TIMES,
+  FLOW_NO_PORT,
+  FLOW_OUT_PORT,
+  FLOW_PASS_PORT,
+  FLOW_SLACK_MESSAGE_BLOCK,
+  FLOW_SPENT_PORT,
+  FLOW_WARN_PORT,
+  FLOW_YES_PORT,
+  FLOW_ZENDESK_NOTE_BLOCK,
+  FLOW_ZENDESK_TICKETS_BLOCK,
+} from '../constants.js'
 import { findDraftingAgent, findFlowProblem, parseFlowGraph } from './graph.js'
 
 describe('parseFlowGraph', () => {
   it('accepts a flow and marks its lines as not going back', () => {
     const tickets = {
       id: 'a',
-      type: 'zendesk_tickets',
+      type: FLOW_ZENDESK_TICKETS_BLOCK,
       title: 'New tickets',
       ref: 'ticket',
       x: 48,
@@ -15,7 +35,7 @@ describe('parseFlowGraph', () => {
     }
     const triage = {
       id: 'b',
-      type: 'agent',
+      type: FLOW_AGENT_BLOCK,
       title: 'Triage',
       ref: 'triage',
       x: 312,
@@ -25,18 +45,18 @@ describe('parseFlowGraph', () => {
 
     const { value } = parseFlowGraph({
       blocks: [{ ...tickets, title: ' New tickets ' }, triage],
-      lines: [{ from: 'a', port: 'out', to: 'b' }],
+      lines: [{ from: 'a', port: FLOW_OUT_PORT, to: 'b' }],
     })
 
     expect(value.blocks[0]).toEqual(tickets)
-    expect(value.lines).toEqual([{ from: 'a', port: 'out', to: 'b', max: null }])
+    expect(value.lines).toEqual([{ from: 'a', port: FLOW_OUT_PORT, to: 'b', max: null }])
   })
 
   it('accepts a line that goes back with its maximum and a way out after the tries', () => {
     const blocks = [
       {
         id: 'a',
-        type: 'zendesk_tickets',
+        type: FLOW_ZENDESK_TICKETS_BLOCK,
         title: 'New tickets',
         ref: 'ticket',
         x: 48,
@@ -45,7 +65,7 @@ describe('parseFlowGraph', () => {
       },
       {
         id: 'b',
-        type: 'agent',
+        type: FLOW_AGENT_BLOCK,
         title: 'Triage',
         ref: 'triage',
         x: 312,
@@ -54,7 +74,7 @@ describe('parseFlowGraph', () => {
       },
       {
         id: 'c',
-        type: 'condition',
+        type: FLOW_CONDITION_BLOCK,
         title: 'Is it urgent?',
         ref: 'urgent',
         x: 576,
@@ -63,7 +83,7 @@ describe('parseFlowGraph', () => {
       },
       {
         id: 'd',
-        type: 'slack_message',
+        type: FLOW_SLACK_MESSAGE_BLOCK,
         title: 'Tell the team',
         ref: 'slack',
         x: 840,
@@ -72,7 +92,7 @@ describe('parseFlowGraph', () => {
       },
       {
         id: 'e',
-        type: 'zendesk_note',
+        type: FLOW_ZENDESK_NOTE_BLOCK,
         title: 'Leave a note',
         ref: 'note',
         x: 840,
@@ -81,19 +101,19 @@ describe('parseFlowGraph', () => {
       },
     ]
     const lines = [
-      { from: 'a', port: 'out', to: 'b' },
-      { from: 'b', port: 'out', to: 'c' },
-      { from: 'c', port: 'yes', to: 'd' },
-      { from: 'c', port: 'no', to: 'e' },
-      { from: 'c', port: 'no', to: 'b', max: 2 },
-      { from: 'c', port: 'spent', to: 'd' },
+      { from: 'a', port: FLOW_OUT_PORT, to: 'b' },
+      { from: 'b', port: FLOW_OUT_PORT, to: 'c' },
+      { from: 'c', port: FLOW_YES_PORT, to: 'd' },
+      { from: 'c', port: FLOW_NO_PORT, to: 'e' },
+      { from: 'c', port: FLOW_NO_PORT, to: 'b', max: 2 },
+      { from: 'c', port: FLOW_SPENT_PORT, to: 'd' },
     ]
 
     const { value } = parseFlowGraph({ blocks, lines })
 
     expect(value.lines.slice(-2)).toEqual([
-      { from: 'c', port: 'no', to: 'b', max: 2 },
-      { from: 'c', port: 'spent', to: 'd', max: null },
+      { from: 'c', port: FLOW_NO_PORT, to: 'b', max: 2 },
+      { from: 'c', port: FLOW_SPENT_PORT, to: 'd', max: null },
     ])
   })
 
@@ -103,7 +123,7 @@ describe('parseFlowGraph', () => {
       {
         blocks: Array(FLOW_MAX_BLOCKS + 1).fill({
           id: 'b',
-          type: 'agent',
+          type: FLOW_AGENT_BLOCK,
           title: 'Triage',
           ref: 'triage',
           x: 312,
@@ -115,7 +135,7 @@ describe('parseFlowGraph', () => {
       `A flow can have up to ${FLOW_MAX_BLOCKS} blocks.`,
     ],
     [
-      { blocks: [], lines: Array(FLOW_MAX_LINES + 1).fill({ from: 'a', port: 'out', to: 'b' }) },
+      { blocks: [], lines: Array(FLOW_MAX_LINES + 1).fill({ from: 'a', port: FLOW_OUT_PORT, to: 'b' }) },
       `A flow can have up to ${FLOW_MAX_LINES} lines.`,
     ],
   ])('rejects a flow of the wrong shape or size (%#)', (graph, message) => {
@@ -127,7 +147,7 @@ describe('parseFlowGraph', () => {
     [
       {
         id: 'B-1',
-        type: 'agent',
+        type: FLOW_AGENT_BLOCK,
         title: 'Triage',
         ref: 'triage',
         x: 312,
@@ -151,7 +171,7 @@ describe('parseFlowGraph', () => {
     [
       {
         id: 'b',
-        type: 'agent',
+        type: FLOW_AGENT_BLOCK,
         title: '  ',
         ref: 'triage',
         x: 312,
@@ -163,7 +183,7 @@ describe('parseFlowGraph', () => {
     [
       {
         id: 'b',
-        type: 'agent',
+        type: FLOW_AGENT_BLOCK,
         title: 'Triage',
         ref: 'Triage',
         x: 312,
@@ -175,7 +195,7 @@ describe('parseFlowGraph', () => {
     [
       {
         id: 'b',
-        type: 'agent',
+        type: FLOW_AGENT_BLOCK,
         title: 'Triage',
         ref: 'triage',
         x: '312',
@@ -185,7 +205,7 @@ describe('parseFlowGraph', () => {
       '"Triage" needs a place on the canvas.',
     ],
     [
-      { id: 'b', type: 'agent', title: 'Triage', ref: 'triage', x: 312, y: 300, values: { prompt: 7 } },
+      { id: 'b', type: FLOW_AGENT_BLOCK, title: 'Triage', ref: 'triage', x: 312, y: 300, values: { prompt: 7 } },
       '"What it has to do" in "Triage" must be text.',
     ],
   ])('rejects an invalid block (%#)', (block, message) => {
@@ -197,7 +217,7 @@ describe('parseFlowGraph', () => {
       [
         {
           id: 'b',
-          type: 'agent',
+          type: FLOW_AGENT_BLOCK,
           title: 'Triage',
           ref: 'triage',
           x: 312,
@@ -206,7 +226,7 @@ describe('parseFlowGraph', () => {
         },
         {
           id: 'b',
-          type: 'condition',
+          type: FLOW_CONDITION_BLOCK,
           title: 'Is it urgent?',
           ref: 'urgent',
           x: 576,
@@ -220,7 +240,7 @@ describe('parseFlowGraph', () => {
       [
         {
           id: 'b',
-          type: 'agent',
+          type: FLOW_AGENT_BLOCK,
           title: 'Triage',
           ref: 'triage',
           x: 312,
@@ -229,7 +249,7 @@ describe('parseFlowGraph', () => {
         },
         {
           id: 'c',
-          type: 'condition',
+          type: FLOW_CONDITION_BLOCK,
           title: 'Is it urgent?',
           ref: 'triage',
           x: 576,
@@ -243,7 +263,7 @@ describe('parseFlowGraph', () => {
       [
         {
           id: 'a',
-          type: 'zendesk_tickets',
+          type: FLOW_ZENDESK_TICKETS_BLOCK,
           title: 'New tickets',
           ref: 'ticket',
           x: 48,
@@ -252,7 +272,7 @@ describe('parseFlowGraph', () => {
         },
         {
           id: 'z',
-          type: 'zendesk_tickets',
+          type: FLOW_ZENDESK_TICKETS_BLOCK,
           title: 'New tickets',
           ref: 'other',
           x: 48,
@@ -268,20 +288,23 @@ describe('parseFlowGraph', () => {
 
   it.each([
     ['text', 'Every line must be an object.'],
-    [{ from: 'a', port: 'out', to: 'x' }, 'Every line must join two blocks of the flow.'],
-    [{ from: 'b', port: 'out', to: 'b' }, 'A line cannot join "Triage" to itself.'],
-    [{ from: 'b', port: 'out', to: 'a' }, 'No line can lead into "New tickets": it starts the flow.'],
-    [{ from: 'c', port: 'out', to: 'd' }, '"Is it urgent?" has no way out called "out".'],
+    [{ from: 'a', port: FLOW_OUT_PORT, to: 'x' }, 'Every line must join two blocks of the flow.'],
+    [{ from: 'b', port: FLOW_OUT_PORT, to: 'b' }, 'A line cannot join "Triage" to itself.'],
+    [{ from: 'b', port: FLOW_OUT_PORT, to: 'a' }, 'No line can lead into "New tickets": it starts the flow.'],
+    [{ from: 'c', port: FLOW_OUT_PORT, to: 'd' }, '"Is it urgent?" has no way out called "out".'],
     [
-      { from: 'c', port: 'no', to: 'b', max: FLOW_MAX_LOOP_TIMES + 1 },
+      { from: 'c', port: FLOW_NO_PORT, to: 'b', max: FLOW_MAX_LOOP_TIMES + 1 },
       `A line that goes back can do it between 1 and ${FLOW_MAX_LOOP_TIMES} times.`,
     ],
-    [{ from: 'c', port: 'spent', to: 'b', max: 2 }, 'The way out of "Is it urgent?" after its tries cannot go back.'],
+    [
+      { from: 'c', port: FLOW_SPENT_PORT, to: 'b', max: 2 },
+      'The way out of "Is it urgent?" after its tries cannot go back.',
+    ],
   ])('rejects an invalid line (%#)', (line, message) => {
     const blocks = [
       {
         id: 'a',
-        type: 'zendesk_tickets',
+        type: FLOW_ZENDESK_TICKETS_BLOCK,
         title: 'New tickets',
         ref: 'ticket',
         x: 48,
@@ -290,7 +313,7 @@ describe('parseFlowGraph', () => {
       },
       {
         id: 'b',
-        type: 'agent',
+        type: FLOW_AGENT_BLOCK,
         title: 'Triage',
         ref: 'triage',
         x: 312,
@@ -299,7 +322,7 @@ describe('parseFlowGraph', () => {
       },
       {
         id: 'c',
-        type: 'condition',
+        type: FLOW_CONDITION_BLOCK,
         title: 'Is it urgent?',
         ref: 'urgent',
         x: 576,
@@ -308,7 +331,7 @@ describe('parseFlowGraph', () => {
       },
       {
         id: 'd',
-        type: 'slack_message',
+        type: FLOW_SLACK_MESSAGE_BLOCK,
         title: 'Tell the team',
         ref: 'slack',
         x: 840,
@@ -317,7 +340,7 @@ describe('parseFlowGraph', () => {
       },
       {
         id: 'e',
-        type: 'zendesk_note',
+        type: FLOW_ZENDESK_NOTE_BLOCK,
         title: 'Leave a note',
         ref: 'note',
         x: 840,
@@ -332,52 +355,52 @@ describe('parseFlowGraph', () => {
   it.each([
     [
       [
-        { from: 'a', port: 'out', to: 'b' },
-        { from: 'b', port: 'out', to: 'c' },
-        { from: 'c', port: 'yes', to: 'd' },
-        { from: 'c', port: 'no', to: 'e' },
-        { from: 'a', port: 'out', to: 'b' },
+        { from: 'a', port: FLOW_OUT_PORT, to: 'b' },
+        { from: 'b', port: FLOW_OUT_PORT, to: 'c' },
+        { from: 'c', port: FLOW_YES_PORT, to: 'd' },
+        { from: 'c', port: FLOW_NO_PORT, to: 'e' },
+        { from: 'a', port: FLOW_OUT_PORT, to: 'b' },
       ],
       'Two lines join the same blocks.',
     ],
     [
       [
-        { from: 'a', port: 'out', to: 'b' },
-        { from: 'b', port: 'out', to: 'c' },
-        { from: 'c', port: 'yes', to: 'd' },
-        { from: 'c', port: 'no', to: 'e' },
-        { from: 'c', port: 'no', to: 'b' },
+        { from: 'a', port: FLOW_OUT_PORT, to: 'b' },
+        { from: 'b', port: FLOW_OUT_PORT, to: 'c' },
+        { from: 'c', port: FLOW_YES_PORT, to: 'd' },
+        { from: 'c', port: FLOW_NO_PORT, to: 'e' },
+        { from: 'c', port: FLOW_NO_PORT, to: 'b' },
       ],
       'goes back: say how many times it can do it.',
     ],
     [
       [
-        { from: 'a', port: 'out', to: 'b' },
-        { from: 'b', port: 'out', to: 'c' },
-        { from: 'c', port: 'yes', to: 'd' },
-        { from: 'c', port: 'no', to: 'e' },
-        { from: 'd', port: 'out', to: 'e', max: 2 },
+        { from: 'a', port: FLOW_OUT_PORT, to: 'b' },
+        { from: 'b', port: FLOW_OUT_PORT, to: 'c' },
+        { from: 'c', port: FLOW_YES_PORT, to: 'd' },
+        { from: 'c', port: FLOW_NO_PORT, to: 'e' },
+        { from: 'd', port: FLOW_OUT_PORT, to: 'e', max: 2 },
       ],
       'does not go back to an earlier block.',
     ],
     [
       [
-        { from: 'a', port: 'out', to: 'b' },
-        { from: 'b', port: 'out', to: 'c' },
-        { from: 'c', port: 'yes', to: 'd' },
-        { from: 'c', port: 'no', to: 'e' },
-        { from: 'c', port: 'spent', to: 'd' },
+        { from: 'a', port: FLOW_OUT_PORT, to: 'b' },
+        { from: 'b', port: FLOW_OUT_PORT, to: 'c' },
+        { from: 'c', port: FLOW_YES_PORT, to: 'd' },
+        { from: 'c', port: FLOW_NO_PORT, to: 'e' },
+        { from: 'c', port: FLOW_SPENT_PORT, to: 'd' },
       ],
       'has no line that goes back, so it cannot have a way out',
     ],
     [
       [
-        { from: 'a', port: 'out', to: 'b' },
-        { from: 'b', port: 'out', to: 'c' },
-        { from: 'c', port: 'yes', to: 'd' },
-        { from: 'c', port: 'no', to: 'e' },
-        { from: 'c', port: 'no', to: 'b', max: 2 },
-        { from: 'c', port: 'spent', to: 'b' },
+        { from: 'a', port: FLOW_OUT_PORT, to: 'b' },
+        { from: 'b', port: FLOW_OUT_PORT, to: 'c' },
+        { from: 'c', port: FLOW_YES_PORT, to: 'd' },
+        { from: 'c', port: FLOW_NO_PORT, to: 'e' },
+        { from: 'c', port: FLOW_NO_PORT, to: 'b', max: 2 },
+        { from: 'c', port: FLOW_SPENT_PORT, to: 'b' },
       ],
       'The way out of "Is it urgent?" after its tries cannot go back.',
     ],
@@ -385,7 +408,7 @@ describe('parseFlowGraph', () => {
     const blocks = [
       {
         id: 'a',
-        type: 'zendesk_tickets',
+        type: FLOW_ZENDESK_TICKETS_BLOCK,
         title: 'New tickets',
         ref: 'ticket',
         x: 48,
@@ -394,7 +417,7 @@ describe('parseFlowGraph', () => {
       },
       {
         id: 'b',
-        type: 'agent',
+        type: FLOW_AGENT_BLOCK,
         title: 'Triage',
         ref: 'triage',
         x: 312,
@@ -403,7 +426,7 @@ describe('parseFlowGraph', () => {
       },
       {
         id: 'c',
-        type: 'condition',
+        type: FLOW_CONDITION_BLOCK,
         title: 'Is it urgent?',
         ref: 'urgent',
         x: 576,
@@ -412,7 +435,7 @@ describe('parseFlowGraph', () => {
       },
       {
         id: 'd',
-        type: 'slack_message',
+        type: FLOW_SLACK_MESSAGE_BLOCK,
         title: 'Tell the team',
         ref: 'slack',
         x: 840,
@@ -421,7 +444,7 @@ describe('parseFlowGraph', () => {
       },
       {
         id: 'e',
-        type: 'zendesk_note',
+        type: FLOW_ZENDESK_NOTE_BLOCK,
         title: 'Leave a note',
         ref: 'note',
         x: 840,
@@ -441,7 +464,7 @@ describe('findFlowProblem', () => {
         blocks: [
           {
             id: 'b',
-            type: 'agent',
+            type: FLOW_AGENT_BLOCK,
             title: 'Triage',
             ref: 'triage',
             x: 312,
@@ -459,7 +482,7 @@ describe('findFlowProblem', () => {
       blocks: [
         {
           id: 'a',
-          type: 'zendesk_tickets',
+          type: FLOW_ZENDESK_TICKETS_BLOCK,
           title: 'New tickets',
           ref: 'ticket',
           x: 48,
@@ -468,7 +491,7 @@ describe('findFlowProblem', () => {
         },
         {
           id: 'd',
-          type: 'slack_message',
+          type: FLOW_SLACK_MESSAGE_BLOCK,
           title: 'Tell the team',
           ref: 'slack',
           x: 840,
@@ -485,17 +508,23 @@ describe('findFlowProblem', () => {
   it('names a block that works on a start the flow does not have', () => {
     const tickets = {
       id: 'a',
-      type: 'zendesk_tickets',
+      type: FLOW_ZENDESK_TICKETS_BLOCK,
       title: 'New tickets',
       ref: 'ticket',
       x: 48,
       y: 300,
       values: { view: { id: '360001', title: 'Support inbox' }, mode: 'ticket' },
     }
-    const reply = { id: 'r', type: 'gmail_reply', title: 'Answer', ref: 'reply', values: { how: 'draft', text: 'Hi' } }
+    const reply = {
+      id: 'r',
+      type: FLOW_GMAIL_REPLY_BLOCK,
+      title: 'Answer',
+      ref: 'reply',
+      values: { how: 'draft', text: 'Hi' },
+    }
     const label = {
       id: 'l',
-      type: 'gmail_label',
+      type: FLOW_GMAIL_LABEL_BLOCK,
       title: 'Label it',
       ref: 'label',
       values: { label: 'Soporti/Question' },
@@ -513,7 +542,7 @@ describe('findFlowProblem', () => {
     const blocks = [
       {
         id: 'a',
-        type: 'zendesk_tickets',
+        type: FLOW_ZENDESK_TICKETS_BLOCK,
         title: 'New tickets',
         ref: 'ticket',
         x: 48,
@@ -522,7 +551,7 @@ describe('findFlowProblem', () => {
       },
       {
         id: 'b',
-        type: 'agent',
+        type: FLOW_AGENT_BLOCK,
         title: 'Triage',
         ref: 'triage',
         x: 312,
@@ -531,7 +560,7 @@ describe('findFlowProblem', () => {
       },
       {
         id: 'c',
-        type: 'condition',
+        type: FLOW_CONDITION_BLOCK,
         title: 'Is it urgent?',
         ref: 'urgent',
         x: 576,
@@ -540,7 +569,7 @@ describe('findFlowProblem', () => {
       },
       {
         id: 'd',
-        type: 'slack_message',
+        type: FLOW_SLACK_MESSAGE_BLOCK,
         title: 'Tell the team',
         ref: 'slack',
         x: 840,
@@ -549,7 +578,7 @@ describe('findFlowProblem', () => {
       },
       {
         id: 'e',
-        type: 'zendesk_note',
+        type: FLOW_ZENDESK_NOTE_BLOCK,
         title: 'Leave a note',
         ref: 'note',
         x: 840,
@@ -558,38 +587,50 @@ describe('findFlowProblem', () => {
       },
     ]
     const lines = [
-      { from: 'a', port: 'out', to: 'b' },
-      { from: 'b', port: 'out', to: 'c' },
-      { from: 'c', port: 'yes', to: 'd' },
-      { from: 'c', port: 'no', to: 'e' },
+      { from: 'a', port: FLOW_OUT_PORT, to: 'b' },
+      { from: 'b', port: FLOW_OUT_PORT, to: 'c' },
+      { from: 'c', port: FLOW_YES_PORT, to: 'd' },
+      { from: 'c', port: FLOW_NO_PORT, to: 'e' },
     ]
 
     expect(findFlowProblem({ blocks, lines })).toBeNull()
   })
 
   it('asks for a yes that shows the warnings of a guard before an email sends them', () => {
-    const emails = { id: 'm', type: 'gmail_emails', title: 'New emails', ref: 'email', values: { query: 'in:inbox' } }
-    const agent = { id: 'a', type: 'agent', title: 'Write it', ref: 'draft', values: { prompt: '@email.body' } }
+    const emails = {
+      id: 'm',
+      type: FLOW_GMAIL_EMAILS_BLOCK,
+      title: 'New emails',
+      ref: 'email',
+      values: { query: 'in:inbox' },
+    }
+    const agent = {
+      id: 'a',
+      type: FLOW_AGENT_BLOCK,
+      title: 'Write it',
+      ref: 'draft',
+      values: { prompt: '@email.body' },
+    }
     const guard = {
       id: 'g',
-      type: 'guard',
+      type: FLOW_GUARD_BLOCK,
       title: 'Check it',
       ref: 'guard',
       values: { text: '@draft.answer', guard: { id: 'legal', title: 'Legal' } },
     }
-    const yes = { id: 'y', type: 'approval', title: 'Send it?', ref: 'yes', values: { text: '@draft.answer' } }
+    const yes = { id: 'y', type: FLOW_APPROVAL_BLOCK, title: 'Send it?', ref: 'yes', values: { text: '@draft.answer' } }
     const send = {
       id: 's',
-      type: 'gmail_reply',
+      type: FLOW_GMAIL_REPLY_BLOCK,
       title: 'Send it',
       ref: 'sent',
       values: { how: 'send', text: '@guard.warnings' },
     }
     const lines = [
-      { from: 'm', port: 'out', to: 'a', max: null },
-      { from: 'a', port: 'out', to: 'g', max: null },
-      { from: 'g', port: 'warn', to: 'y', max: null },
-      { from: 'y', port: 'yes', to: 's', max: null },
+      { from: 'm', port: FLOW_OUT_PORT, to: 'a', max: null },
+      { from: 'a', port: FLOW_OUT_PORT, to: 'g', max: null },
+      { from: 'g', port: FLOW_WARN_PORT, to: 'y', max: null },
+      { from: 'y', port: FLOW_YES_PORT, to: 's', max: null },
     ]
     const showsWarnings = { ...yes, values: { text: '@guard.warnings' } }
 
@@ -600,12 +641,30 @@ describe('findFlowProblem', () => {
   })
 
   it('asks for a yes that shows what an email sends from each agent or bot that wrote it, before the email', () => {
-    const emails = { id: 'm', type: 'gmail_emails', title: 'New emails', ref: 'email', values: { query: 'in:inbox' } }
-    const agent = { id: 'a', type: 'agent', title: 'Write it', ref: 'draft', values: { prompt: '@email.body' } }
-    const yes = { id: 'y', type: 'approval', title: 'Check it', ref: 'check', values: { text: '@draft.answer' } }
+    const emails = {
+      id: 'm',
+      type: FLOW_GMAIL_EMAILS_BLOCK,
+      title: 'New emails',
+      ref: 'email',
+      values: { query: 'in:inbox' },
+    }
+    const agent = {
+      id: 'a',
+      type: FLOW_AGENT_BLOCK,
+      title: 'Write it',
+      ref: 'draft',
+      values: { prompt: '@email.body' },
+    }
+    const yes = {
+      id: 'y',
+      type: FLOW_APPROVAL_BLOCK,
+      title: 'Check it',
+      ref: 'check',
+      values: { text: '@draft.answer' },
+    }
     const send = {
       id: 's',
-      type: 'gmail_reply',
+      type: FLOW_GMAIL_REPLY_BLOCK,
       title: 'Send it',
       ref: 'sent',
       values: { how: 'send', text: '@draft.answer' },
@@ -613,22 +672,22 @@ describe('findFlowProblem', () => {
     const thanks = { ...send, values: { how: 'send', text: 'We got your email.' } }
     const blocks = [emails, agent, yes, send]
     const straight = [
-      { from: 'm', port: 'out', to: 'a', max: null },
-      { from: 'a', port: 'out', to: 's', max: null },
+      { from: 'm', port: FLOW_OUT_PORT, to: 'a', max: null },
+      { from: 'a', port: FLOW_OUT_PORT, to: 's', max: null },
     ]
     const throughYes = [
-      { from: 'm', port: 'out', to: 'a', max: null },
-      { from: 'a', port: 'out', to: 'y', max: null },
-      { from: 'y', port: 'yes', to: 's', max: null },
+      { from: 'm', port: FLOW_OUT_PORT, to: 'a', max: null },
+      { from: 'a', port: FLOW_OUT_PORT, to: 'y', max: null },
+      { from: 'y', port: FLOW_YES_PORT, to: 's', max: null },
     ]
-    const throughNo = [...throughYes.slice(0, 2), { from: 'y', port: 'no', to: 's', max: null }]
+    const throughNo = [...throughYes.slice(0, 2), { from: 'y', port: FLOW_NO_PORT, to: 's', max: null }]
     const problem =
       '"Send it" sends what earlier blocks wrote, so it needs an Ask for a yes that shows what it sends, between them and it, or to leave a draft.'
     const yesFirst = { ...yes, values: { text: '@email.body' } }
     const agentAfterYes = [
-      { from: 'm', port: 'out', to: 'y', max: null },
-      { from: 'y', port: 'yes', to: 'a', max: null },
-      { from: 'a', port: 'out', to: 's', max: null },
+      { from: 'm', port: FLOW_OUT_PORT, to: 'y', max: null },
+      { from: 'y', port: FLOW_YES_PORT, to: 'a', max: null },
+      { from: 'a', port: FLOW_OUT_PORT, to: 's', max: null },
     ]
 
     expect(findFlowProblem({ blocks, lines: straight })).toBe(problem)
@@ -638,18 +697,18 @@ describe('findFlowProblem', () => {
 
     const recheck = { ...yes, id: 'q', ref: 'recheck', values: { text: '@draft.answer' } }
     const echoed = { ...send, values: { how: 'send', text: '@recheck.text' } }
-    const toRecheck = [...agentAfterYes.slice(0, 2), { from: 'a', port: 'out', to: 'q', max: null }]
+    const toRecheck = [...agentAfterYes.slice(0, 2), { from: 'a', port: FLOW_OUT_PORT, to: 'q', max: null }]
 
     expect(
       findFlowProblem({
         blocks: [emails, yesFirst, agent, recheck, echoed],
-        lines: [...toRecheck, { from: 'q', port: 'no', to: 's', max: null }],
+        lines: [...toRecheck, { from: 'q', port: FLOW_NO_PORT, to: 's', max: null }],
       })
     ).toBe(problem)
     expect(
       findFlowProblem({
         blocks: [emails, yesFirst, agent, recheck, echoed],
-        lines: [...toRecheck, { from: 'q', port: 'yes', to: 's', max: null }],
+        lines: [...toRecheck, { from: 'q', port: FLOW_YES_PORT, to: 's', max: null }],
       })
     ).toBeNull()
     expect(
@@ -662,8 +721,8 @@ describe('findFlowProblem', () => {
       findFlowProblem({
         blocks: [emails, yesFirst, { ...send, values: { how: 'send', text: '@check.text' } }],
         lines: [
-          { from: 'm', port: 'out', to: 'y', max: null },
-          { from: 'y', port: 'no', to: 's', max: null },
+          { from: 'm', port: FLOW_OUT_PORT, to: 'y', max: null },
+          { from: 'y', port: FLOW_NO_PORT, to: 's', max: null },
         ],
       })
     ).toBe(problem)
@@ -678,8 +737,8 @@ describe('findFlowProblem', () => {
         blocks: [emails, agent, yes, showsNote, send],
         lines: [
           ...throughYes.slice(0, 2),
-          { from: 'y', port: 'no', to: 'q', max: null },
-          { from: 'q', port: 'yes', to: 's', max: null },
+          { from: 'y', port: FLOW_NO_PORT, to: 'q', max: null },
+          { from: 'q', port: FLOW_YES_PORT, to: 's', max: null },
         ],
       })
     ).toBe(problem)
@@ -691,8 +750,8 @@ describe('findFlowProblem', () => {
         blocks: [emails, agent, yes, showsCheck, send],
         lines: [
           ...throughYes.slice(0, 2),
-          { from: 'y', port: 'no', to: 'q', max: null },
-          { from: 'q', port: 'yes', to: 's', max: null },
+          { from: 'y', port: FLOW_NO_PORT, to: 'q', max: null },
+          { from: 'q', port: FLOW_YES_PORT, to: 's', max: null },
         ],
       })
     ).toBeNull()
@@ -717,46 +776,70 @@ describe('findFlowProblem', () => {
 
 describe('findDraftingAgent', () => {
   it('finds the agent that wrote the text when only checks lie between them', () => {
-    const agent = { id: 'a', type: 'agent', title: 'Write it', ref: 'draft', values: { prompt: 'Answer' } }
-    const guard = { id: 'g', type: 'guard', title: 'Check it', ref: 'guard', values: { text: '@draft.answer' } }
-    const yes = { id: 'y', type: 'approval', title: 'Send it?', ref: 'yes', values: { text: '@draft.answer' } }
-    const slack = { id: 's', type: 'slack_message', title: 'Post it', ref: 'post', values: { text: '@draft.answer' } }
+    const agent = { id: 'a', type: FLOW_AGENT_BLOCK, title: 'Write it', ref: 'draft', values: { prompt: 'Answer' } }
+    const guard = {
+      id: 'g',
+      type: FLOW_GUARD_BLOCK,
+      title: 'Check it',
+      ref: 'guard',
+      values: { text: '@draft.answer' },
+    }
+    const yes = { id: 'y', type: FLOW_APPROVAL_BLOCK, title: 'Send it?', ref: 'yes', values: { text: '@draft.answer' } }
+    const slack = {
+      id: 's',
+      type: FLOW_SLACK_MESSAGE_BLOCK,
+      title: 'Post it',
+      ref: 'post',
+      values: { text: '@draft.answer' },
+    }
     const blocks = [agent, guard, yes, slack]
 
     const lines = [
-      { from: 'a', port: 'out', to: 'g', max: null },
-      { from: 'g', port: 'pass', to: 'y', max: null },
-      { from: 'g', port: 'warn', to: 'a', max: 2 },
-      { from: 'g', port: 'spent', to: 's', max: null },
-      { from: 'y', port: 'yes', to: 's', max: null },
+      { from: 'a', port: FLOW_OUT_PORT, to: 'g', max: null },
+      { from: 'g', port: FLOW_PASS_PORT, to: 'y', max: null },
+      { from: 'g', port: FLOW_WARN_PORT, to: 'a', max: 2 },
+      { from: 'g', port: FLOW_SPENT_PORT, to: 's', max: null },
+      { from: 'y', port: FLOW_YES_PORT, to: 's', max: null },
     ]
 
     expect(findDraftingAgent({ blocks, lines }, 'y')).toBe(agent)
   })
 
   it('finds none when drafting again would post or send something again on the way', () => {
-    const agent = { id: 'a', type: 'agent', title: 'Write it', ref: 'draft', values: { prompt: 'Answer' } }
-    const guard = { id: 'g', type: 'guard', title: 'Check it', ref: 'guard', values: { text: '@draft.answer' } }
-    const yes = { id: 'y', type: 'approval', title: 'Send it?', ref: 'yes', values: { text: '@draft.answer' } }
-    const slack = { id: 's', type: 'slack_message', title: 'Post it', ref: 'post', values: { text: '@draft.answer' } }
+    const agent = { id: 'a', type: FLOW_AGENT_BLOCK, title: 'Write it', ref: 'draft', values: { prompt: 'Answer' } }
+    const guard = {
+      id: 'g',
+      type: FLOW_GUARD_BLOCK,
+      title: 'Check it',
+      ref: 'guard',
+      values: { text: '@draft.answer' },
+    }
+    const yes = { id: 'y', type: FLOW_APPROVAL_BLOCK, title: 'Send it?', ref: 'yes', values: { text: '@draft.answer' } }
+    const slack = {
+      id: 's',
+      type: FLOW_SLACK_MESSAGE_BLOCK,
+      title: 'Post it',
+      ref: 'post',
+      values: { text: '@draft.answer' },
+    }
     const blocks = [agent, guard, yes, slack]
 
     const through = [
-      { from: 'a', port: 'out', to: 's', max: null },
-      { from: 's', port: 'out', to: 'y', max: null },
+      { from: 'a', port: FLOW_OUT_PORT, to: 's', max: null },
+      { from: 's', port: FLOW_OUT_PORT, to: 'y', max: null },
     ]
     const beside = [
-      { from: 'a', port: 'out', to: 'y', max: null },
-      { from: 'a', port: 'out', to: 's', max: null },
+      { from: 'a', port: FLOW_OUT_PORT, to: 'y', max: null },
+      { from: 'a', port: FLOW_OUT_PORT, to: 's', max: null },
     ]
 
     const afterIf = [
-      { from: 'a', port: 'out', to: 'c', max: null },
-      { from: 'c', port: 'yes', to: 's', max: null },
-      { from: 'c', port: 'no', to: 'y', max: null },
-      { from: 's', port: 'out', to: 'y', max: null },
+      { from: 'a', port: FLOW_OUT_PORT, to: 'c', max: null },
+      { from: 'c', port: FLOW_YES_PORT, to: 's', max: null },
+      { from: 'c', port: FLOW_NO_PORT, to: 'y', max: null },
+      { from: 's', port: FLOW_OUT_PORT, to: 'y', max: null },
     ]
-    const condition = { id: 'c', type: 'condition', title: 'Is it long?', ref: 'long', values: {} }
+    const condition = { id: 'c', type: FLOW_CONDITION_BLOCK, title: 'Is it long?', ref: 'long', values: {} }
 
     expect(findDraftingAgent({ blocks, lines: through }, 'y')).toBeNull()
     expect(findDraftingAgent({ blocks, lines: beside }, 'y')).toBeNull()
@@ -764,23 +847,35 @@ describe('findDraftingAgent', () => {
   })
 
   it('finds it when an If or the tries of a guard lead to the yes, whatever their other ways do', () => {
-    const agent = { id: 'a', type: 'agent', title: 'Write it', ref: 'draft', values: { prompt: 'Answer' } }
-    const guard = { id: 'g', type: 'guard', title: 'Check it', ref: 'guard', values: { text: '@draft.answer' } }
-    const yes = { id: 'y', type: 'approval', title: 'Send it?', ref: 'yes', values: { text: '@draft.answer' } }
-    const slack = { id: 's', type: 'slack_message', title: 'Post it', ref: 'post', values: { text: '@draft.answer' } }
+    const agent = { id: 'a', type: FLOW_AGENT_BLOCK, title: 'Write it', ref: 'draft', values: { prompt: 'Answer' } }
+    const guard = {
+      id: 'g',
+      type: FLOW_GUARD_BLOCK,
+      title: 'Check it',
+      ref: 'guard',
+      values: { text: '@draft.answer' },
+    }
+    const yes = { id: 'y', type: FLOW_APPROVAL_BLOCK, title: 'Send it?', ref: 'yes', values: { text: '@draft.answer' } }
+    const slack = {
+      id: 's',
+      type: FLOW_SLACK_MESSAGE_BLOCK,
+      title: 'Post it',
+      ref: 'post',
+      values: { text: '@draft.answer' },
+    }
     const blocks = [agent, guard, yes, slack]
 
-    const condition = { id: 'c', type: 'condition', title: 'Is it long?', ref: 'long', values: {} }
+    const condition = { id: 'c', type: FLOW_CONDITION_BLOCK, title: 'Is it long?', ref: 'long', values: {} }
     const branches = [
-      { from: 'a', port: 'out', to: 'c', max: null },
-      { from: 'c', port: 'yes', to: 'y', max: null },
-      { from: 'c', port: 'no', to: 's', max: null },
+      { from: 'a', port: FLOW_OUT_PORT, to: 'c', max: null },
+      { from: 'c', port: FLOW_YES_PORT, to: 'y', max: null },
+      { from: 'c', port: FLOW_NO_PORT, to: 's', max: null },
     ]
     const afterTries = [
-      { from: 'a', port: 'out', to: 'g', max: null },
-      { from: 'g', port: 'warn', to: 'a', max: 2 },
-      { from: 'g', port: 'pass', to: 's', max: null },
-      { from: 'g', port: 'spent', to: 'y', max: null },
+      { from: 'a', port: FLOW_OUT_PORT, to: 'g', max: null },
+      { from: 'g', port: FLOW_WARN_PORT, to: 'a', max: 2 },
+      { from: 'g', port: FLOW_PASS_PORT, to: 's', max: null },
+      { from: 'g', port: FLOW_SPENT_PORT, to: 'y', max: null },
     ]
 
     expect(findDraftingAgent({ blocks: [...blocks, condition], lines: branches }, 'y')).toBe(agent)
@@ -788,10 +883,22 @@ describe('findDraftingAgent', () => {
   })
 
   it('finds none when the agent does not lead to the yes', () => {
-    const agent = { id: 'a', type: 'agent', title: 'Write it', ref: 'draft', values: { prompt: 'Answer' } }
-    const guard = { id: 'g', type: 'guard', title: 'Check it', ref: 'guard', values: { text: '@draft.answer' } }
-    const yes = { id: 'y', type: 'approval', title: 'Send it?', ref: 'yes', values: { text: '@draft.answer' } }
-    const slack = { id: 's', type: 'slack_message', title: 'Post it', ref: 'post', values: { text: '@draft.answer' } }
+    const agent = { id: 'a', type: FLOW_AGENT_BLOCK, title: 'Write it', ref: 'draft', values: { prompt: 'Answer' } }
+    const guard = {
+      id: 'g',
+      type: FLOW_GUARD_BLOCK,
+      title: 'Check it',
+      ref: 'guard',
+      values: { text: '@draft.answer' },
+    }
+    const yes = { id: 'y', type: FLOW_APPROVAL_BLOCK, title: 'Send it?', ref: 'yes', values: { text: '@draft.answer' } }
+    const slack = {
+      id: 's',
+      type: FLOW_SLACK_MESSAGE_BLOCK,
+      title: 'Post it',
+      ref: 'post',
+      values: { text: '@draft.answer' },
+    }
     const blocks = [agent, guard, yes, slack]
 
     expect(findDraftingAgent({ blocks, lines: [] }, 'y')).toBeNull()

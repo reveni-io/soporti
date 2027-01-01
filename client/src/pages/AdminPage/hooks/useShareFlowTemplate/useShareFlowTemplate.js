@@ -7,7 +7,7 @@ export function useShareFlowTemplate({ token, onLogout, onShared }) {
   const [about, setAbout] = useState('')
   const { saving, error, save } = useSaveField(onLogout)
 
-  async function share() {
+  async function handleShare() {
     const isShared = await save(() => shareFlowTemplate(token, { flowId: Number(flowId), about }))
 
     if (!isShared) return
@@ -17,5 +17,5 @@ export function useShareFlowTemplate({ token, onLogout, onShared }) {
     onShared()
   }
 
-  return { flowId, setFlowId, about, setAbout, saving, error, canShare: Boolean(flowId && about.trim()), share }
+  return { flowId, setFlowId, about, setAbout, saving, error, canShare: Boolean(flowId && about.trim()), handleShare }
 }

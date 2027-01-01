@@ -25,11 +25,13 @@ export default function AnswerForm({ ask, token, onLogout, onAnswered }) {
     setText(event.target.value)
   }
 
+  const label = isApproval ? 'What goes on. You can change it.' : 'Your answer'
+
   return (
     <div className="answer-form">
       {canWrite && (
         <label className="answer-form__label" htmlFor={textId}>
-          {isApproval ? 'What goes on. You can change it.' : 'Your answer'}
+          {label}
         </label>
       )}
       {canWrite && (

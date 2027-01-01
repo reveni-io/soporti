@@ -1,4 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import {
+  FLOW_AGENT_BLOCK,
+  FLOW_GMAIL_EMAILS_BLOCK,
+  FLOW_SCHEDULE_BLOCK,
+  FLOW_ZENDESK_TICKETS_BLOCK,
+} from '../constants.js'
 
 vi.mock('./zendesk-trigger.js', () => ({ findTicketItems: vi.fn(), readTicketTrigger: vi.fn() }))
 vi.mock('./gmail-trigger.js', () => ({ findEmailItems: vi.fn(), readEmailTrigger: vi.fn(), readNewestEmail: vi.fn() }))
@@ -17,8 +23,8 @@ describe('findTriggerSource', () => {
 
     const graph = {
       blocks: [
-        { id: 'b', type: 'agent' },
-        { id: 'a', type: 'zendesk_tickets' },
+        { id: 'b', type: FLOW_AGENT_BLOCK },
+        { id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK },
       ],
       lines: [],
     }
@@ -48,11 +54,11 @@ describe('findTriggerSource', () => {
     })
     readNewestEmail.mockResolvedValue({ id: 'newest' })
 
-    const start = { id: 'a', type: 'gmail_emails', values: { query: 'label:legal' } }
+    const start = { id: 'a', type: FLOW_GMAIL_EMAILS_BLOCK, values: { query: 'label:legal' } }
     const graph = {
       blocks: [
-        { id: 'b', type: 'agent' },
-        { id: 'a', type: 'gmail_emails' },
+        { id: 'b', type: FLOW_AGENT_BLOCK },
+        { id: 'a', type: FLOW_GMAIL_EMAILS_BLOCK },
       ],
       lines: [],
     }
@@ -77,8 +83,8 @@ describe('findTriggerSource', () => {
   it('gives a scheduled flow the time it is due, and now when run by hand', async () => {
     const graph = {
       blocks: [
-        { id: 'b', type: 'agent' },
-        { id: 'a', type: 'schedule' },
+        { id: 'b', type: FLOW_AGENT_BLOCK },
+        { id: 'a', type: FLOW_SCHEDULE_BLOCK },
       ],
       lines: [],
     }

@@ -47,6 +47,8 @@ const IS_IT_URGENT_RE = /Is it urgent\?/
 const SAVED_IN_ANOTHER_TAB_RE = /Tickets saved in another tab/
 const TELL_THE_TEAM_RE = /Tell the team/
 const TICKETS_AS_THEY_WERE_RE = /Tickets as they were/
+const GO_ON = 'Go on from this block'
+const LOADING = 'Loading...'
 const NO_RUNS = 'No runs yet. Run it now, or turn it on and it runs on its own.'
 const GET_FLOW = 'GET /api/flows/3'
 const GET_RUNS = 'GET /api/flows/3/runs'
@@ -276,7 +278,7 @@ describe('FlowRuns', () => {
     expect(within(detail).getByText('Error')).toBeInTheDocument()
     expect(within(detail).getByText('The model timed out.')).toBeInTheDocument()
 
-    await userEvent.click(screen.getByRole('button', { name: 'Go on from this block' }))
+    await userEvent.click(screen.getByRole('button', { name: GO_ON }))
 
     expect(await screen.findByRole('heading', { name: 'My order arrived broken' })).toBeInTheDocument()
     expect(screen.queryByRole('group', { name: 'It failed here' })).toBeNull()
@@ -511,7 +513,7 @@ describe('FlowRuns', () => {
 
     await waitFor(() => expect(answerRuns).not.toBeNull())
 
-    expect(screen.getByText('Loading...')).toBeInTheDocument()
+    expect(screen.getByText(LOADING)).toBeInTheDocument()
     expect(screen.queryByText(NO_RUNS)).toBeNull()
 
     answerRuns(respond({ graph: null, runs: [] }))
@@ -824,7 +826,7 @@ describe('FlowRuns', () => {
     const steps = await screen.findByRole('region', { name: 'Steps' })
 
     expect(within(steps).getByRole('button', { name: TELL_THE_TEAM_RE })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Go on from this block' })).toBeNull()
+    expect(screen.queryByRole('button', { name: GO_ON })).toBeNull()
   })
 
   it('shows a run with the blocks it ran with, even after the flow changed', async () => {
@@ -908,7 +910,7 @@ describe('FlowRuns', () => {
     )
 
     expect(await screen.findByRole('heading', { name: 'Charged twice' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Go on from this block' })).toBeNull()
+    expect(screen.queryByRole('button', { name: GO_ON })).toBeNull()
   })
 
   it('says when the flow cannot be loaded', async () => {
@@ -920,7 +922,7 @@ describe('FlowRuns', () => {
       </MemoryRouter>
     )
 
-    expect(screen.getByText('Loading...')).toBeInTheDocument()
+    expect(screen.getByText(LOADING)).toBeInTheDocument()
     expect(await screen.findByText('Flow not found.')).toBeInTheDocument()
   })
 })

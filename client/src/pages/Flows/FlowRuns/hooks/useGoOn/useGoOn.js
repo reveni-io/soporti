@@ -23,7 +23,7 @@ export function useGoOn({ flowId, run, graph, token, onLogout, onStarted, onStal
   const [error, setError] = useState(null)
   const block = findFailedBlock(run, graph.blocks)
 
-  async function goOn() {
+  async function handleGoOn() {
     setIsStarting(true)
     setError(null)
 
@@ -45,5 +45,5 @@ export function useGoOn({ flowId, run, graph, token, onLogout, onStarted, onStal
     }
   }
 
-  return { block, isStarting, error, goOn }
+  return { block, isStarting, error, handleGoOn }
 }

@@ -1,5 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { FLOW_ASKS_PATH, FLOWS_PATH } from '../constants.js'
+import {
+  FLOWS_PATH,
+  FLOW_APPROVAL_BLOCK,
+  FLOW_ASKS_PATH,
+  FLOW_QUESTION_BLOCK,
+  FLOW_RUN_FAILED,
+  FLOW_RUN_STOPPED,
+} from '../constants.js'
 
 vi.mock('../config.js', () => ({ default: { publicUrl: 'https://soporti.example.com' } }))
 vi.mock('../db/users.js', () => ({ findUserById: vi.fn() }))
@@ -29,7 +36,7 @@ describe('notifyFlowAsk', () => {
 
   it('tells who has to answer on Slack and with a notification, with a link to answer', async () => {
     const flow = { id: 3, name: 'Urgent tickets' }
-    const ask = { id: 21, userId: 9, kind: 'approval', title: 'You say yes', text: 'Send it?' }
+    const ask = { id: 21, userId: 9, kind: FLOW_APPROVAL_BLOCK, title: 'You say yes', text: 'Send it?' }
 
     await notifyFlowAsk(flow, ask)
 
@@ -54,7 +61,7 @@ describe('notifyFlowAsk', () => {
     const ask = {
       id: 21,
       userId: 9,
-      kind: 'approval',
+      kind: FLOW_APPROVAL_BLOCK,
       title: 'You say yes',
       text: 'Send the key ghp_abcdefghijklmnopqrstuvwxyz123456?',
     }
@@ -76,8 +83,8 @@ describe('notifyFlowAsk', () => {
     isSlackConfigured.mockResolvedValueOnce(false)
     findUserById.mockResolvedValueOnce({ id: 9, slackId: null, email: null })
 
-    await notifyFlowAsk(flow, { id: 21, userId: 9, kind: 'question', title: 'You say yes', text: 'Send it?' })
-    await notifyFlowAsk(flow, { id: 21, userId: 9, kind: 'question', title: 'You say yes', text: 'Send it?' })
+    await notifyFlowAsk(flow, { id: 21, userId: 9, kind: FLOW_QUESTION_BLOCK, title: 'You say yes', text: 'Send it?' })
+    await notifyFlowAsk(flow, { id: 21, userId: 9, kind: FLOW_QUESTION_BLOCK, title: 'You say yes', text: 'Send it?' })
 
     expect(postDirectBlocks).not.toHaveBeenCalled()
     expect(notifyUser).toHaveBeenCalledTimes(2)
@@ -93,7 +100,7 @@ describe('notifyFlowAsk', () => {
     const consoleLog = vi.spyOn(console, 'log').mockImplementation(() => {})
 
     const flow = { id: 3, name: 'Urgent tickets' }
-    const ask = { id: 21, userId: 9, kind: 'approval', title: 'You say yes', text: 'Send it?' }
+    const ask = { id: 21, userId: 9, kind: FLOW_APPROVAL_BLOCK, title: 'You say yes', text: 'Send it?' }
 
     postDirectBlocks.mockRejectedValueOnce(new Error('user_not_found'))
 
@@ -123,7 +130,7 @@ describe('notifyFlowEnded', () => {
   it('tells the owner why the run stopped, with a link to the runs of the flow', async () => {
     const reason = '"Does it hold?" used all its tries and nothing comes after.'
 
-    await notifyFlowEnded({ id: 3, name: 'Urgent tickets', userId: 7 }, { runId: 11, status: 'stopped', reason })
+    await notifyFlowEnded({ id: 3, name: 'Urgent tickets', userId: 7 }, { runId: 11, status: FLOW_RUN_STOPPED, reason })
 
     expect(findUserById).toHaveBeenCalledTimes(1)
     expect(findUserById).toHaveBeenCalledWith(7)
@@ -144,7 +151,7 @@ describe('notifyFlowEnded', () => {
   it('redacts credential-shaped strings in the reason on Slack and in the notification', async () => {
     const reason = '"Look it up" failed: ghp_abcdefghijklmnopqrstuvwxyz123456 was refused.'
 
-    await notifyFlowEnded({ id: 3, name: 'Urgent tickets', userId: 7 }, { runId: 11, status: 'failed', reason })
+    await notifyFlowEnded({ id: 3, name: 'Urgent tickets', userId: 7 }, { runId: 11, status: FLOW_RUN_FAILED, reason })
 
     expect(postDirectMessage).toHaveBeenCalledTimes(1)
     expect(postDirectMessage).toHaveBeenCalledWith(
@@ -163,7 +170,7 @@ describe('notifyFlowEnded', () => {
   it('redacts credential-shaped strings in the name of the flow on Slack and in the title of the notification', async () => {
     const flow = { id: 3, name: 'Urgent ghp_abcdefghijklmnopqrstuvwxyz123456', userId: 7 }
 
-    await notifyFlowEnded(flow, { runId: 11, status: 'failed', reason: 'Zendesk is down.' })
+    await notifyFlowEnded(flow, { runId: 11, status: FLOW_RUN_FAILED, reason: 'Zendesk is down.' })
 
     expect(postDirectMessage).toHaveBeenCalledTimes(1)
     expect(postDirectMessage).toHaveBeenCalledWith(
@@ -184,7 +191,7 @@ describe('notifyFlowEnded', () => {
 
     await notifyFlowEnded(
       { id: 3, name: '<https://evil.example|Urgent>', userId: 7 },
-      { runId: 11, status: 'failed', reason }
+      { runId: 11, status: FLOW_RUN_FAILED, reason }
     )
 
     expect(postDirectMessage).toHaveBeenCalledTimes(1)
@@ -201,7 +208,7 @@ describe('notifyFlowEnded', () => {
 
     await notifyFlowEnded(
       { id: 3, name: 'Urgent tickets', userId: 7 },
-      { runId: 11, status: 'failed', reason: 'Slack said no.' }
+      { runId: 11, status: FLOW_RUN_FAILED, reason: 'Slack said no.' }
     )
 
     expect(consoleLog).toHaveBeenCalledTimes(1)

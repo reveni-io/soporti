@@ -8,6 +8,8 @@ import {
   FLOW_CONDITION_BLOCK,
   FLOW_DECIDE_KIND,
   FLOW_EACH_MESSAGE_MODE,
+  FLOW_THREAD_MODE,
+  FLOW_TICKET_MODE,
   FLOW_GMAIL_EMAILS_BLOCK,
   FLOW_GMAIL_LABEL_BLOCK,
   FLOW_GMAIL_REPLY_BLOCK,
@@ -55,19 +57,18 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/
 
 const DEFAULT_DAY = 1
+const MONTH_DAY_MIN = 1
 const SHORT_TEXT_MAX_LENGTH = 200
 const MAX_OUTPUTS = 3
 
 const PAUSE_KIND = 'pause'
 const DO_KIND = 'do'
-const TICKET_MODE = 'ticket'
-const THREAD_MODE = 'thread'
 
 const NEW_EMAILS_TITLE = 'New emails'
 const ZENDESK_TICKETS_TITLE = 'Zendesk tickets'
 
-const ZENDESK_MODES = [TICKET_MODE, FLOW_EACH_MESSAGE_MODE]
-const GMAIL_MODES = [THREAD_MODE, FLOW_EACH_MESSAGE_MODE]
+const ZENDESK_MODES = [FLOW_TICKET_MODE, FLOW_EACH_MESSAGE_MODE]
+const GMAIL_MODES = [FLOW_THREAD_MODE, FLOW_EACH_MESSAGE_MODE]
 const GMAIL_ACTIONS = [GMAIL_WRITE_DRAFT, FLOW_GMAIL_SEND]
 const SHORTCUT_ACTIONS = [FLOW_SHORTCUT_BUG, FLOW_SHORTCUT_FEATURE, FLOW_SHORTCUT_COMMENT]
 const CONDITION_OPERATORS = [FLOW_OPERATOR_IS, FLOW_OPERATOR_IS_NOT, FLOW_OPERATOR_CONTAINS]
@@ -318,9 +319,12 @@ function parseTimezone(value) {
 }
 
 function checkScheduleDay({ repeats, day }) {
-  if (repeats === SCHEDULE_WEEKLY && day > SCHEDULE_WEEKDAY_MAX)
+  if (repeats === SCHEDULE_WEEKLY && day > SCHEDULE_WEEKDAY_MAX) {
     return `must be a day of the week, from 0 (Sunday) to ${SCHEDULE_WEEKDAY_MAX}`
-  if (repeats === SCHEDULE_MONTHLY && day < 1) return `must be a day of the month, from 1 to ${SCHEDULE_MONTH_DAY_MAX}`
+  }
+  if (repeats === SCHEDULE_MONTHLY && day < MONTH_DAY_MIN) {
+    return `must be a day of the month, from ${MONTH_DAY_MIN} to ${SCHEDULE_MONTH_DAY_MAX}`
+  }
 
   return null
 }
