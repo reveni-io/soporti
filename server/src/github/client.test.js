@@ -28,6 +28,7 @@ const mockGetCombinedStatusForRef = vi.fn()
 const mockReposGet = vi.fn()
 const mockGetCollaboratorPermissionLevel = vi.fn()
 const mockGetContent = vi.fn()
+const mockRateLimitGet = vi.fn()
 
 const NO_SIGNAL = { signal: undefined }
 
@@ -45,6 +46,7 @@ vi.mock('@octokit/rest', () => ({
         listCommits: mockListCommits,
       }
       this.checks = { listForRef: mockListForRef }
+      this.rateLimit = { get: mockRateLimitGet }
       this.graphql = mockGraphql
       this.users = { getAuthenticated: mockGetAuthenticated }
       this.pulls = {
@@ -108,6 +110,8 @@ const {
   createReviewCommentReaction,
   listPathReviewers,
   countReviewsSince,
+  searchReviewedPullRequests,
+  getRateLimits,
   canPushToRepository,
   listCollaborators,
   getFileText,
@@ -1457,6 +1461,109 @@ describe('countReviewsSince', () => {
   it('does not query GitHub without people', async () => {
     expect(await countReviewsSince('acme-io', [], '2026-10-21')).toEqual(new Map())
     expect(mockGraphql).not.toHaveBeenCalled()
+  })
+})
+
+describe('searchReviewedPullRequests', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  function node(number, overrides = {}) {
+    return {
+      number,
+      title: `PR ${number}`,
+      state: 'MERGED',
+      createdAt: '2026-11-28T10:00:00Z',
+      updatedAt: '2026-12-03T10:00:00Z',
+      mergedAt: '2026-12-03T10:00:00Z',
+      closedAt: '2026-12-03T10:00:00Z',
+      additions: 10,
+      deletions: 2,
+      changedFiles: 3,
+      headRefName: 'fix/total',
+      headRefOid: 'deadbeef',
+      repository: { nameWithOwner: 'acme/shop' },
+      ...overrides,
+    }
+  }
+
+  function page(nodes, { issueCount = nodes.length, endCursor = null } = {}) {
+    return { search: { issueCount, pageInfo: { hasNextPage: Boolean(endCursor), endCursor }, nodes } }
+  }
+
+  it('finds the pull requests the login reviewed that were updated in the window, page by page, oldest first', async () => {
+    mockGraphql
+      .mockResolvedValueOnce(page([node(1)], { issueCount: 2, endCursor: 'c1' }))
+      .mockResolvedValueOnce(page([node(2, { state: 'OPEN', mergedAt: null, closedAt: null }), {}], { issueCount: 2 }))
+
+    const from = new Date('2026-12-01T00:00:00Z')
+    const to = new Date('2026-12-08T00:00:00Z')
+    const found = await searchReviewedPullRequests('soporti-bot', { from, to })
+
+    expect(mockGraphql).toHaveBeenCalledTimes(2)
+    expect(mockGraphql.mock.calls[0][1]).toEqual({
+      query:
+        'is:pr reviewed-by:soporti-bot updated:2026-12-01T00:00:00.000Z..2026-12-08T00:00:00.000Z sort:updated-asc',
+      cursor: null,
+    })
+    expect(mockGraphql.mock.calls[1][1].cursor).toBe('c1')
+    expect(found.total).toBe(2)
+    expect(found.pullRequests).toEqual([
+      {
+        repoFullName: 'acme/shop',
+        pullRequest: {
+          number: 1,
+          title: 'PR 1',
+          state: 'closed',
+          created_at: '2026-11-28T10:00:00Z',
+          updated_at: '2026-12-03T10:00:00Z',
+          merged_at: '2026-12-03T10:00:00Z',
+          closed_at: '2026-12-03T10:00:00Z',
+          additions: 10,
+          deletions: 2,
+          changed_files: 3,
+          head: { ref: 'fix/total', sha: 'deadbeef' },
+        },
+      },
+      expect.objectContaining({ pullRequest: expect.objectContaining({ number: 2, state: 'open', merged_at: null }) }),
+    ])
+  })
+
+  it('leaves the end of the last window open', async () => {
+    mockGraphql.mockResolvedValueOnce(page([]))
+
+    await searchReviewedPullRequests('soporti-bot', { from: new Date('2026-12-29T00:00:00Z'), to: null })
+
+    expect(mockGraphql.mock.calls[0][1].query).toBe(
+      'is:pr reviewed-by:soporti-bot updated:>=2026-12-29T00:00:00.000Z sort:updated-asc'
+    )
+  })
+
+  it('returns no pull requests when the window has more than github serves, so it can be split', async () => {
+    mockGraphql.mockResolvedValueOnce(page([node(1)], { issueCount: 1001, endCursor: 'c1' }))
+
+    const found = await searchReviewedPullRequests('soporti-bot', { from: new Date('2026-12-01T00:00:00Z'), to: null })
+
+    expect(found).toEqual({ total: 1001, pullRequests: null })
+    expect(mockGraphql).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('getRateLimits', () => {
+  it('returns what is left of the rest and graphql limits and when each renews', async () => {
+    mockRateLimitGet.mockResolvedValue({
+      data: {
+        resources: {
+          core: { limit: 5000, used: 4200, remaining: 800, reset: 1798800000 },
+          graphql: { limit: 5000, used: 10, remaining: 4990, reset: 1798801000 },
+          search: { limit: 30, used: 0, remaining: 30, reset: 1798800060 },
+        },
+      },
+    })
+
+    expect(await getRateLimits()).toEqual([
+      { remaining: 800, reset: 1798800000 },
+      { remaining: 4990, reset: 1798801000 },
+    ])
   })
 })
 
