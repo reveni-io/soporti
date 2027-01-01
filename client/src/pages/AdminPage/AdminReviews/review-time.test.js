@@ -11,7 +11,6 @@ import {
 } from './review-time.js'
 
 const NOW = new Date('2027-01-01T12:00:00Z')
-const EARLIER_DAY_RE = /^Dec 30, \d{1,2}:00/
 
 const ZONE_WITH_CLOCKS_BACK = 'Europe/Madrid'
 
@@ -51,9 +50,27 @@ describe('formatDuration', () => {
 })
 
 describe('formatWhen', () => {
-  it('gives only the time for today and the day as well for an earlier one', () => {
-    expect(formatWhen('2027-01-01T11:51:00Z', NOW)).toBe(formatClock('2027-01-01T11:51:00Z'))
-    expect(formatWhen('2026-12-30T12:00:00Z', NOW)).toMatch(EARLIER_DAY_RE)
+  it('gives only the time for today', () => {
+    const today = new Date(2027, 0, 1, 11, 51)
+
+    expect(formatWhen(today, new Date(2027, 0, 1, 12))).toBe(formatClock(today))
+  })
+
+  it('adds the day for an earlier one of the same year and leaves the year out', () => {
+    const earlier = new Date(2027, 2, 13, 12)
+    const when = formatWhen(earlier, new Date(2027, 2, 15, 12))
+
+    expect(when).toContain(formatClock(earlier))
+    expect(when).not.toBe(formatClock(earlier))
+    expect(when).not.toContain('2027')
+  })
+
+  it('adds the year for a day of an earlier year', () => {
+    const lastYear = new Date(2026, 11, 30, 12)
+    const when = formatWhen(lastYear, new Date(2027, 0, 1, 12))
+
+    expect(when).toContain(formatClock(lastYear))
+    expect(when).toContain('2026')
   })
 })
 
