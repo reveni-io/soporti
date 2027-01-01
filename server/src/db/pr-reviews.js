@@ -3,6 +3,8 @@ import { getDb } from './index.js'
 import { prReviews, reviewedPullRequests } from './schema.js'
 import { redactSecrets } from '../review/output-guard.js'
 import {
+  COMPARE_ANCESTOR_STATUSES,
+  COMPARE_BEHIND_STATUS,
   PR_STATE_MERGED,
   REVIEW_CANCELLED_PR_CLOSED,
   REVIEW_CANCELLED_SUPERSEDED,
@@ -17,7 +19,6 @@ import {
 } from '../constants.js'
 
 const UNFINISHED_STATUSES = [REVIEW_STATUS_QUEUED, REVIEW_STATUS_RUNNING]
-const ANCESTOR_STATUSES = new Set(['ahead', 'identical'])
 
 function isCurrentRun({ id, attempt }) {
   return and(eq(prReviews.id, id), eq(prReviews.status, REVIEW_STATUS_RUNNING), eq(prReviews.attempt, attempt))
@@ -133,12 +134,14 @@ export async function closeUnfinishedReview(tx, run) {
 }
 
 function toDate(value) {
+  if (value === undefined) return undefined
+
   return value ? new Date(value) : null
 }
 
 function describePullRequest(pr) {
   const fields = {
-    title: redactSecrets(pr.title ?? ''),
+    title: pr.title && redactSecrets(pr.title),
     branch: pr.head?.ref && redactSecrets(pr.head.ref),
     changedFiles: pr.changed_files,
     additions: pr.additions,
@@ -154,7 +157,8 @@ function describePullRequest(pr) {
 }
 
 function describeCommitsSince({ status, aheadBy }) {
-  if (!ANCESTOR_STATUSES.has(status)) return { commitsSinceReview: null, hasCommitsSinceReview: true }
+  if (status === COMPARE_BEHIND_STATUS) return { commitsSinceReview: 0, hasCommitsSinceReview: false }
+  if (!COMPARE_ANCESTOR_STATUSES.has(status)) return { commitsSinceReview: null, hasCommitsSinceReview: true }
 
   return { commitsSinceReview: aheadBy, hasCommitsSinceReview: aheadBy > 0 }
 }
@@ -207,21 +211,30 @@ export async function cancelClosedPullRequestReviews(tx, ids) {
 export async function completeRunningReview(run, fields) {
   const now = new Date()
 
-  await getDb().transaction(async tx => {
+  return getDb().transaction(async tx => {
     const [completed] = await tx
       .update(prReviews)
       .set({ ...fields, status: REVIEW_STATUS_DONE, updatedAt: now })
       .where(isCurrentRun(run))
       .returning({ pullRequestId: prReviews.pullRequestId, headSha: prReviews.headSha })
 
-    if (!completed?.headSha) return
+    if (!completed?.headSha) return null
+
+    const [pr] = await tx
+      .select({ headSha: reviewedPullRequests.headSha })
+      .from(reviewedPullRequests)
+      .where(eq(reviewedPullRequests.id, completed.pullRequestId))
+      .for('update')
+    const stored = { pullRequestId: completed.pullRequestId, reviewedSha: completed.headSha, headSha: pr?.headSha }
+
+    if (stored.headSha !== stored.reviewedSha) return stored
 
     await tx
       .update(reviewedPullRequests)
       .set({ commitsSinceReview: 0, hasCommitsSinceReview: false, updatedAt: now })
-      .where(
-        and(eq(reviewedPullRequests.id, completed.pullRequestId), eq(reviewedPullRequests.headSha, completed.headSha))
-      )
+      .where(eq(reviewedPullRequests.id, completed.pullRequestId))
+
+    return null
   })
 }
 

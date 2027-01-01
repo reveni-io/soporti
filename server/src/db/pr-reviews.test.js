@@ -23,6 +23,7 @@ function makeChain(op, table) {
     onConflictDoUpdate: record('onConflictDoUpdate'),
     from: record('from'),
     orderBy: record('orderBy'),
+    for: record('for'),
     limit: record('limit'),
     returning: () => chain,
     then: (resolve, reject) => Promise.resolve(results.shift() ?? []).then(resolve, reject),
@@ -191,11 +192,16 @@ describe('updateStoredPullRequest', () => {
       branch: 'fix/[redacted]',
       headSha: 'b71e04d',
       state: 'open',
-      openedAt: null,
-      mergedAt: null,
-      closedAt: null,
       updatedAt: NOW,
     })
+  })
+
+  it('clears a merge date GitHub sends as null', async () => {
+    results = [[{ id: 5 }]]
+
+    await updateStoredPullRequest('acme/shop', { number: 12, state: 'open', merged_at: null })
+
+    expect(updatesOf(reviewedPullRequests)[0].steps.set).toEqual({ state: 'open', mergedAt: null, updatedAt: NOW })
   })
 
   it('creates nothing and returns null for a PR Soporti never reviewed', async () => {
@@ -231,6 +237,7 @@ describe('saveCommitsSinceReview', () => {
     ['counts the commits pushed on top of the reviewed one', { status: 'ahead', aheadBy: 3 }, 3, true],
     ['counts none when the head is the reviewed commit', { status: 'identical', aheadBy: 0 }, 0, false],
     ['records that there are some after a rebase, without a count', { status: 'diverged', aheadBy: 2 }, null, true],
+    ['counts none after a force-push back to an older commit', { status: 'behind', aheadBy: 0 }, 0, false],
   ])('%s', async (_label, comparison, commitsSinceReview, hasCommitsSinceReview) => {
     await saveCommitsSinceReview(5, comparison)
 
@@ -260,25 +267,38 @@ describe('cancelClosedPullRequestReviews', () => {
 
 describe('completeRunningReview', () => {
   it('marks the current run done and clears the commits since the review when the PR is still on that commit', async () => {
-    results = [[{ pullRequestId: 5, headSha: 'b71e04d' }]]
+    results = [[{ pullRequestId: 5, headSha: 'b71e04d' }], [{ headSha: 'b71e04d' }]]
 
-    await completeRunningReview({ id: 40, attempt: 2 }, { headSha: 'b71e04d', finishedAt: NOW })
+    const moved = await completeRunningReview({ id: 40, attempt: 2 }, { headSha: 'b71e04d', finishedAt: NOW })
 
     const [review] = updatesOf(prReviews)
     const [pr] = updatesOf(reviewedPullRequests)
+    const locked = calls.find(call => call.op === 'select')
 
+    expect(moved).toBeNull()
     expect(review.steps.set).toEqual({ headSha: 'b71e04d', finishedAt: NOW, status: 'done', updatedAt: NOW })
     expect(boundValues(review)).toEqual([40, 'running', 2])
+    expect(boundValues(locked)).toEqual([5])
+    expect(locked.steps.for).toBe('update')
     expect(pr.steps.set).toEqual({ commitsSinceReview: 0, hasCommitsSinceReview: false, updatedAt: NOW })
-    expect(boundValues(pr)).toEqual([5, 'b71e04d'])
+    expect(boundValues(pr)).toEqual([5])
+  })
+
+  it('returns the reviewed and the current commit when a push landed while the review ran', async () => {
+    results = [[{ pullRequestId: 5, headSha: 'b71e04d' }], [{ headSha: 'c0ffee1' }]]
+
+    const moved = await completeRunningReview({ id: 40, attempt: 2 }, { headSha: 'b71e04d' })
+
+    expect(moved).toEqual({ pullRequestId: 5, reviewedSha: 'b71e04d', headSha: 'c0ffee1' })
+    expect(updatesOf(reviewedPullRequests)).toHaveLength(0)
   })
 
   it('leaves the PR alone when the run was no longer current', async () => {
     results = [[]]
 
-    await completeRunningReview({ id: 40, attempt: 2 }, { headSha: 'b71e04d' })
-
+    expect(await completeRunningReview({ id: 40, attempt: 2 }, { headSha: 'b71e04d' })).toBeNull()
     expect(updatesOf(prReviews)).toHaveLength(1)
+    expect(calls.filter(call => call.op === 'select')).toHaveLength(0)
     expect(updatesOf(reviewedPullRequests)).toHaveLength(0)
   })
 })

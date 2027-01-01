@@ -5,12 +5,17 @@ import { dropWaitingReviewJobs } from '../db/review-jobs.js'
 const CLOSED_ACTION = 'closed'
 const PUSH_ACTION = 'synchronize'
 
+export async function countCommitsSince(repoFullName, { pullRequestId, reviewedSha, headSha }) {
+  const comparison = await compareCommits(repoFullName, reviewedSha, headSha)
+
+  await saveCommitsSinceReview(pullRequestId, comparison)
+}
+
 async function countCommitsSinceReview(pullRequestId, { repoFullName, pr }) {
   const reviewedSha = await findLastReviewedSha(pullRequestId)
   if (!reviewedSha) return
 
-  const comparison = await compareCommits(repoFullName, reviewedSha, pr.head.sha)
-  await saveCommitsSinceReview(pullRequestId, comparison)
+  await countCommitsSince(repoFullName, { pullRequestId, reviewedSha, headSha: pr.head.sha })
 }
 
 export async function recordPullRequestChange(change, { logger = console } = {}) {

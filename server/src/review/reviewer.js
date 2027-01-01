@@ -40,7 +40,7 @@ const MISSING_LINE = Number.MAX_SAFE_INTEGER
 
 export async function runReview(trigger, { logger = console, reviewerLogin = null, signal, review = null } = {}) {
   const { repoFullName, prNumber, headSha, dedupeKey } = trigger
-  const record = createReviewRecord(review, { logger })
+  const record = createReviewRecord(review, { repoFullName, logger })
   logger.log(`[review] Reviewing ${dedupeKey} (${trigger.kind})`)
 
   let workspace = null
@@ -52,7 +52,7 @@ export async function runReview(trigger, { logger = console, reviewerLogin = nul
     record.step(REVIEW_STEP_CODE)
 
     const pr = await getPullRequest(repoFullName, prNumber)
-    await record.pullRequest(repoFullName, pr)
+    await record.pullRequest(pr)
     if (pr.state !== 'open') {
       logger.log(`[review] Skipping ${dedupeKey}: PR is ${pr.state}`)
       await record.cancel(REVIEW_CANCELLED_PR_CLOSED)

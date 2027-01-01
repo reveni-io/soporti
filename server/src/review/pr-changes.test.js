@@ -14,7 +14,7 @@ vi.mock('../db/pr-reviews.js', () => ({
 }))
 vi.mock('../db/review-jobs.js', () => ({ dropWaitingReviewJobs: mockDropWaitingReviewJobs }))
 
-const { recordPullRequestChange } = await import('./pr-changes.js')
+const { countCommitsSince, recordPullRequestChange } = await import('./pr-changes.js')
 
 const PR = {
   number: 12,
@@ -26,6 +26,27 @@ const PR = {
 function change(action, pr = PR) {
   return { action, repoFullName: 'acme/shop', pr }
 }
+
+describe('countCommitsSince', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockCompareCommits.mockResolvedValue({ status: 'ahead', aheadBy: 1, files: [], mergeBaseSha: 'b71e04d' })
+  })
+
+  it('compares the reviewed commit with the head and saves the count', async () => {
+    await countCommitsSince('acme/shop', { pullRequestId: 5, reviewedSha: 'b71e04d', headSha: 'c0ffee1' })
+
+    expect(mockCompareCommits).toHaveBeenCalledTimes(1)
+    expect(mockCompareCommits).toHaveBeenCalledWith('acme/shop', 'b71e04d', 'c0ffee1')
+    expect(mockSaveCommitsSinceReview).toHaveBeenCalledTimes(1)
+    expect(mockSaveCommitsSinceReview).toHaveBeenCalledWith(5, {
+      status: 'ahead',
+      aheadBy: 1,
+      files: [],
+      mergeBaseSha: 'b71e04d',
+    })
+  })
+})
 
 describe('recordPullRequestChange', () => {
   beforeEach(() => {
@@ -88,6 +109,7 @@ describe('recordPullRequestChange', () => {
     await recordPullRequestChange(change('edited', { ...PR, title: 'Keep the cart scroll on resize' }))
 
     expect(mockUpdateStoredPullRequest).toHaveBeenCalledTimes(2)
+    expect(mockUpdateStoredPullRequest).toHaveBeenNthCalledWith(1, 'acme/shop', PR)
     expect(mockUpdateStoredPullRequest).toHaveBeenLastCalledWith('acme/shop', {
       ...PR,
       title: 'Keep the cart scroll on resize',
