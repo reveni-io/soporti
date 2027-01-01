@@ -11,6 +11,7 @@ import { loadPullRequestContext, refreshTrigger } from './pr-context.js'
 import { buildReviewToolkit } from './agent.js'
 import { runReviewTeam } from './team.js'
 import { verifyFindings } from './verify.js'
+import { listStandardsPaths } from './standards.js'
 import { classifyMergeRisk, renderInlineComment, renderReviewBody, renderWalkthrough } from './render.js'
 import { buildReviewerSuggestion } from './reviewer-suggestions.js'
 import { upsertWalkthrough } from './walkthrough.js'
@@ -188,7 +189,7 @@ function describeResult({ review, posted, workspace, ciStatus, spec }) {
     risk: classifyMergeRisk(findings, review.coverage, review.passes).level.toLowerCase(),
     effort: overview?.effort ?? null,
     ciState: worstCheckState(ciStatus),
-    standards: [...new Set(review.passes.flatMap(pass => pass.standardsPaths ?? []))],
+    standards: listStandardsPaths(review.context.standards),
     stories: spec.stories.filter(entry => entry.story || entry.epic).map(entry => entry.id),
     approved: review.event === REVIEW_EVENT_APPROVE,
     reviewUrl: posted.html_url ?? null,

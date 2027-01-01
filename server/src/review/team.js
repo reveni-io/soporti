@@ -10,7 +10,7 @@ import { buildDiffTools, runReviewAgent } from './agent.js'
 import { selectPassTools } from './pass-tools.js'
 import { buildStandardsInput, inline } from './context.js'
 import { buildFinderTask, buildOverviewTask, buildStandardsTask } from './prompt.js'
-import { standardsForFile } from './standards.js'
+import { listStandardsPaths, standardsForFile } from './standards.js'
 import { mapWithLeader } from './concurrency.js'
 
 const MAX_PARALLEL_PASSES = 4
@@ -209,12 +209,6 @@ async function runPass(pass, scope, onAnswerStart) {
     logger.warn(`[review] The ${pass.label} pass failed on ${subject} (${err.message}); continuing without it`)
     return { ...identity, status: REVIEW_PASS_FAILED, error: err }
   }
-}
-
-function listStandardsPaths(standards) {
-  if (!standards) return []
-
-  return [...standards.documents, ...standards.notInlined].map(document => document.path)
 }
 
 function collectFindings({ lens, path, output }) {

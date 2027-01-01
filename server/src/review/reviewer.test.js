@@ -56,7 +56,8 @@ vi.mock('./ci-status.js', () => ({
 }))
 
 const mockLoadStandards = vi.fn()
-vi.mock('./standards.js', () => ({
+vi.mock('./standards.js', async importOriginal => ({
+  ...(await importOriginal()),
   loadStandards: mockLoadStandards,
 }))
 
@@ -1837,6 +1838,10 @@ describe('runReview record', () => {
 
   it('records the review as done once posted, with the link to it on GitHub and what it used', async () => {
     setupHappyPath()
+    mockLoadStandards.mockResolvedValue({
+      documents: [{ path: 'AGENTS.md', content: 'Use tokens.' }],
+      notInlined: [{ path: 'docs/css.md', size: 90_000 }],
+    })
     mockCreatePullRequestReview.mockResolvedValue({ id: 1, html_url: REVIEW_URL })
     mockLoadSpec.mockResolvedValue({
       configured: true,
@@ -1855,15 +1860,6 @@ describe('runReview record', () => {
       ],
       incomplete: false,
     })
-    mockRunReviewTeam.mockResolvedValue(
-      reviewed({
-        passes: [
-          ...PASSES,
-          pass('standards', { path: 'src/checkout.js', standardsPaths: ['AGENTS.md', 'docs/css.md'] }),
-          pass('standards', { path: 'src/cart.js', standardsPaths: ['AGENTS.md'] }),
-        ],
-      })
-    )
 
     await runReview(trigger(), { logger: silentLogger, review: REVIEW_RUN })
 
@@ -2014,6 +2010,7 @@ describe('runReview record', () => {
 
       return reviewed()
     })
+
     const logger = { log: vi.fn(), warn: vi.fn(), error: vi.fn() }
 
     await expect(runReview(trigger(), { logger, review: REVIEW_RUN })).resolves.toBeUndefined()

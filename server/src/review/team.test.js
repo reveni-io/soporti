@@ -496,6 +496,7 @@ describe('runReviewTeam', () => {
       startPass: vi.fn(position => result => ended.push({ ...planned[position], ...result })),
       addUsage: vi.fn(),
     }
+
     respondByLens({
       overview: overviewOutput(),
       correctness: { findings: [finding({ path: 'src/a.js' }), finding({ path: 'src/b.js' })], note: '' },
@@ -538,6 +539,7 @@ describe('runReviewTeam', () => {
       usage: { requests: 1, inputTokens: 900, outputTokens: 40, cachedInputTokens: 700, cacheWriteTokens: 0 },
     }
     const progress = { planPasses: vi.fn(), startPass: vi.fn(() => vi.fn()), addUsage: vi.fn() }
+
     mockRunReviewAgent.mockImplementation(async options => {
       options.onAnswerStart()
       options.onUsage(reported)

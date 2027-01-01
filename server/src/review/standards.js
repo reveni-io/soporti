@@ -72,6 +72,12 @@ function indexStandards(sources) {
   return byDirectory
 }
 
+export function listStandardsPaths(standards) {
+  if (!standards) return []
+
+  return [...standards.documents, ...standards.notInlined].map(document => document.path)
+}
+
 export function standardsForFile({ documents, notInlined, byDirectory }, filename) {
   const directories = changedDirectories([filename])
   directories.add('.')

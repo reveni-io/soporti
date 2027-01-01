@@ -98,6 +98,7 @@ vi.mock('../config.js', () => ({
 }))
 
 const CACHE_BREAKPOINT = { providerData: { anthropic: { cacheControl: { type: 'ephemeral' } } } }
+const REVIEW_MODEL_ID = 'claude-haiku-5-5'
 const mockResolveModel = vi.fn(async () => resolvedModel({}))
 const mockCacheBreakpoint = vi.fn(async () => CACHE_BREAKPOINT)
 vi.mock('../llm/model.js', () => ({
@@ -635,7 +636,7 @@ describe('runReviewAgent', () => {
   })
 
   it('hands the model it ran on and the tokens it spent to the caller', async () => {
-    mockResolveModel.mockResolvedValueOnce({ ...resolvedModel({}), modelId: 'claude-haiku-5-5' })
+    mockResolveModel.mockResolvedValueOnce({ ...resolvedModel({}), modelId: REVIEW_MODEL_ID })
     mockRunStreamed.mockResolvedValue({
       finalOutput: reviewOutput({ note: 'ok' }),
       state: { usage: { requests: 4, inputTokens: 40_000, outputTokens: 1500 } },
@@ -646,13 +647,13 @@ describe('runReviewAgent', () => {
 
     expect(onUsage).toHaveBeenCalledTimes(1)
     expect(onUsage).toHaveBeenCalledWith({
-      modelId: 'claude-haiku-5-5',
+      modelId: REVIEW_MODEL_ID,
       usage: { requests: 4, inputTokens: 40_000, outputTokens: 1500, cachedInputTokens: 0, cacheWriteTokens: 0 },
     })
   })
 
   it('hands the tokens it burnt to the caller when the run produces no final output', async () => {
-    mockResolveModel.mockResolvedValueOnce({ ...resolvedModel({}), modelId: 'claude-haiku-5-5' })
+    mockResolveModel.mockResolvedValueOnce({ ...resolvedModel({}), modelId: REVIEW_MODEL_ID })
     mockRunStreamed.mockResolvedValueOnce({
       finalOutput: undefined,
       state: { usage: { requests: 20, inputTokens: 400_000, outputTokens: 8000 } },
@@ -663,7 +664,7 @@ describe('runReviewAgent', () => {
 
     expect(onUsage).toHaveBeenCalledTimes(1)
     expect(onUsage).toHaveBeenCalledWith({
-      modelId: 'claude-haiku-5-5',
+      modelId: REVIEW_MODEL_ID,
       usage: { requests: 20, inputTokens: 400_000, outputTokens: 8000, cachedInputTokens: 0, cacheWriteTokens: 0 },
     })
   })
@@ -693,7 +694,7 @@ describe('runReviewAgent', () => {
   })
 
   it('hands the tokens a run spent to the caller before reporting that it hit the turn limit', async () => {
-    mockResolveModel.mockResolvedValueOnce({ ...resolvedModel({}), modelId: 'claude-haiku-5-5' })
+    mockResolveModel.mockResolvedValueOnce({ ...resolvedModel({}), modelId: REVIEW_MODEL_ID })
     const cause = Object.assign(new MockMaxTurnsExceededError('Max turns (42) exceeded'), {
       state: { usage: { requests: 42, inputTokens: 850_000, outputTokens: 10_000 } },
     })
@@ -705,7 +706,7 @@ describe('runReviewAgent', () => {
     expect(err.code).toBe('REVIEW_TURN_LIMIT')
     expect(onUsage).toHaveBeenCalledTimes(1)
     expect(onUsage).toHaveBeenCalledWith({
-      modelId: 'claude-haiku-5-5',
+      modelId: REVIEW_MODEL_ID,
       usage: { requests: 42, inputTokens: 850_000, outputTokens: 10_000, cachedInputTokens: 0, cacheWriteTokens: 0 },
     })
   })
@@ -768,7 +769,7 @@ describe('runReviewAgent', () => {
   })
 
   it('records the tokens of the wrap-up call with the run it belongs to and hands them to the caller', async () => {
-    mockResolveModel.mockResolvedValueOnce({ ...resolvedModel({}), modelId: 'claude-haiku-5-5' })
+    mockResolveModel.mockResolvedValueOnce({ ...resolvedModel({}), modelId: REVIEW_MODEL_ID })
     mockRunStreamed.mockImplementationOnce(hitTurnLimit()).mockImplementationOnce(async (agent, input, { context }) => {
       context.usage.requests += 1
       context.usage.inputTokens += 90_000
@@ -781,7 +782,7 @@ describe('runReviewAgent', () => {
 
     expect(onUsage).toHaveBeenCalledTimes(1)
     expect(onUsage).toHaveBeenCalledWith({
-      modelId: 'claude-haiku-5-5',
+      modelId: REVIEW_MODEL_ID,
       usage: { requests: 43, inputTokens: 940_000, outputTokens: 12_000, cachedInputTokens: 0, cacheWriteTokens: 0 },
     })
     expect(recordAgentRun).toHaveBeenCalledTimes(1)
