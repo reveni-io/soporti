@@ -22,6 +22,7 @@ import {
   FLOW_SHORTCUT_STORY_BLOCK,
   FLOW_SLACK_MESSAGE_BLOCK,
   FLOW_WAIT_BLOCK,
+  FLOW_WAIT_TIMES,
   FLOW_YES_PORT,
   FLOW_ZENDESK_NOTE_BLOCK,
   FLOW_ZENDESK_TICKETS_BLOCK,
@@ -910,9 +911,13 @@ describe('createExecutor', () => {
     const outputs = { ticket: trigger, triage: { urgency: ' High ', summary: 'Two items missing.' } }
     const wait = { id: 'w', type: FLOW_WAIT_BLOCK, title: 'Wait a bit', values: { time: 'hour' } }
 
-    interrupt.mockReturnValue({ late: true, waited: 3_600_000 })
+    interrupt.mockReturnValue({ late: true, waited: FLOW_WAIT_TIMES.hour })
 
-    expect(await createExecutor(run)(wait, outputs)).toEqual({ values: {}, port: FLOW_OUT_PORT, waited: 3_600_000 })
+    expect(await createExecutor(run)(wait, outputs)).toEqual({
+      values: {},
+      port: FLOW_OUT_PORT,
+      waited: FLOW_WAIT_TIMES.hour,
+    })
     expect(interrupt).toHaveBeenCalledTimes(1)
     expect(interrupt).toHaveBeenCalledWith({ blockId: 'w', userId: 7, text: '', isEditable: false })
 

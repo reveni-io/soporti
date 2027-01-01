@@ -1,12 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { isUnauthorized } from '../../services/services.js'
-
-const CLIENT_ERROR_MIN_STATUS = 400
-const CLIENT_ERROR_END_STATUS = 500
-
-function isWorthRetrying(err) {
-  return !(err.status >= CLIENT_ERROR_MIN_STATUS && err.status < CLIENT_ERROR_END_STATUS)
-}
+import { isTemporaryFailure, isUnauthorized } from '../../services/services.js'
 
 export function usePolledResource(fetchResource, { token, intervalMs, shouldPoll, onLogout }) {
   const [data, setData] = useState(null)
@@ -47,7 +40,7 @@ export function usePolledResource(fetchResource, { token, intervalMs, shouldPoll
           return
         }
         setError(err.message)
-        setIsRetrying(isWorthRetrying(err))
+        setIsRetrying(isTemporaryFailure(err))
       } finally {
         if (isCurrent()) setLoading(false)
       }

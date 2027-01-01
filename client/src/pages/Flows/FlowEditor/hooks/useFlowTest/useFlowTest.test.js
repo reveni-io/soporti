@@ -18,6 +18,8 @@ const TEST_RUN_PATH = `${TESTS_PATH}/11`
 const START_TEST_ROUTE = `POST ${TESTS_PATH}`
 const STOP_TEST_ROUTE = `DELETE ${TESTS_PATH}`
 const CHECK_TEST_ROUTE = `GET ${TEST_RUN_PATH}`
+const AUTH_HEADERS = { Authorization: 'Bearer tok' }
+const SAVE_FAILED = 'Failed to save the flow.'
 
 const onLogout = vi.fn()
 const flush = vi.fn()
@@ -66,7 +68,7 @@ describe('useFlowTest', () => {
 
     expect(starts).toHaveLength(1)
     expect(starts[0][0]).toBe(TESTS_PATH)
-    expect(starts[0][1]).toMatchObject({ method: 'POST', headers: { Authorization: 'Bearer tok' } })
+    expect(starts[0][1]).toMatchObject({ method: 'POST', headers: AUTH_HEADERS })
     expect(JSON.parse(starts[0][1].body)).toEqual({ sample })
 
     await act(() => vi.advanceTimersByTimeAsync(TWO_POLLS_MS))
@@ -110,7 +112,7 @@ describe('useFlowTest', () => {
     const checks = global.fetch.mock.calls.filter(([url]) => url.endsWith(TEST_RUN_PATH))
 
     expect(checks).toHaveLength(2)
-    expect(checks[1][1]).toMatchObject({ method: 'GET', headers: { Authorization: 'Bearer tok' } })
+    expect(checks[1][1]).toMatchObject({ method: 'GET', headers: AUTH_HEADERS })
   })
 
   it('gives each block what the test asks and what it did there', async () => {
@@ -162,7 +164,7 @@ describe('useFlowTest', () => {
 
     expect(stops).toHaveLength(1)
     expect(stops[0][0]).toBe(TESTS_PATH)
-    expect(stops[0][1]).toMatchObject({ method: 'DELETE', headers: { Authorization: 'Bearer tok' } })
+    expect(stops[0][1]).toMatchObject({ method: 'DELETE', headers: AUTH_HEADERS })
     expect(result.current.test.run.error).toBe('You stopped the test.')
     expect(result.current.isBusy).toBe(false)
   })
@@ -189,11 +191,11 @@ describe('useFlowTest', () => {
     expect(saving).toHaveBeenCalledWith()
     expect(order).toEqual(['save', 'test'])
 
-    saving.mockRejectedValueOnce(new Error('Failed to save the flow.'))
+    saving.mockRejectedValueOnce(new Error(SAVE_FAILED))
 
     await act(() => result.current.handleStart(sample))
 
-    expect(result.current.error).toBe('Failed to save the flow.')
+    expect(result.current.error).toBe(SAVE_FAILED)
     expect(order).toEqual(['save', 'test'])
   })
 

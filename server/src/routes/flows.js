@@ -10,6 +10,7 @@ import {
   FLOW_SAMPLE_MAX_LENGTH,
   FLOW_TICKET_MAX_LENGTH,
   ID_RE,
+  INVALID_RUN_ID,
   LLM_CHANNEL_BOTS,
   RUN_NOT_FOUND,
   SERVER_ERROR_STATUS,
@@ -35,10 +36,10 @@ import { listFlowTemplates } from '../flows/templates.js'
 import { findTriggerSource } from '../flows/triggers.js'
 import { isChannelConfigured } from '../llm/model.js'
 import { refuseApiKeys, refuseWhileImpersonating } from '../middleware/auth.js'
+import { TicketReferenceError } from '../zendesk/client.js'
 
 const SAMPLE_FIELDS = ['subject', 'customer', 'body']
 
-const INVALID_RUN_ID = 'Invalid run ID.'
 const INVALID_TEST_ID = 'Invalid test ID.'
 
 const ALREADY_WENT_ON = 'This run already went on from that block: open the newer run.'
@@ -144,7 +145,7 @@ async function readManualTrigger(source, { userId, ticket, start }) {
   try {
     return { trigger: await source.readManual(userId, ticket, start) }
   } catch (err) {
-    if (err instanceof NoEmailMatchError) return { unreadable: err.message }
+    if (err instanceof NoEmailMatchError || err instanceof TicketReferenceError) return { unreadable: err.message }
     if (isOutage(err)) throw err
 
     console.error('Failed to read what starts a flow run:', err)

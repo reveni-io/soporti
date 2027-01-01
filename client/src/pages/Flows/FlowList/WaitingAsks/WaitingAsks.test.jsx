@@ -6,6 +6,8 @@ import WaitingAsks from './WaitingAsks.jsx'
 import { FLOW_ASK_APPROVAL, FLOW_ASK_QUESTION } from '../../../../constants.js'
 
 const CREATED_AT = '2026-12-18T17:20:00.000Z'
+const LOAD_ERROR = 'Failed to load what waits for you'
+const HEADING = 'Waiting for you'
 
 describe('WaitingAsks', () => {
   it('lists everything that waits for you', () => {
@@ -33,7 +35,7 @@ describe('WaitingAsks', () => {
       </MemoryRouter>
     )
 
-    expect(screen.getByRole('heading', { name: 'Waiting for you' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: HEADING })).toBeInTheDocument()
     expect(screen.getAllByRole('listitem')).toHaveLength(2)
     expect(screen.getByRole('link', { name: 'Send this reply?' })).toHaveAttribute('href', flowAskPath(5))
     expect(screen.getByRole('link', { name: 'Do we refund?' })).toHaveAttribute('href', flowAskPath(6))
@@ -42,11 +44,11 @@ describe('WaitingAsks', () => {
   it('shows why the list could not load, and nothing when nothing waits', () => {
     const { rerender } = render(
       <MemoryRouter>
-        <WaitingAsks asks={[]} error="Failed to load what waits for you" token="tok" onLogout={vi.fn()} />
+        <WaitingAsks asks={[]} error={LOAD_ERROR} token="tok" onLogout={vi.fn()} />
       </MemoryRouter>
     )
 
-    expect(screen.getByText('Failed to load what waits for you')).toBeInTheDocument()
+    expect(screen.getByText(LOAD_ERROR)).toBeInTheDocument()
 
     rerender(
       <MemoryRouter>
@@ -54,7 +56,7 @@ describe('WaitingAsks', () => {
       </MemoryRouter>
     )
 
-    expect(screen.queryByRole('region', { name: 'Waiting for you' })).toBeNull()
-    expect(screen.queryByText('Failed to load what waits for you')).toBeNull()
+    expect(screen.queryByRole('region', { name: HEADING })).toBeNull()
+    expect(screen.queryByText(LOAD_ERROR)).toBeNull()
   })
 })

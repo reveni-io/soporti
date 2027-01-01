@@ -69,6 +69,10 @@ const { flowAsks } = await import('./schema.js')
 const TIME_RAN_OUT = 'Its time ran out, so your answer no longer counts.'
 const ONE_MINUTE_MS = 60_000
 const ONE_SECOND_MS = 1000
+const ASK_TITLE = 'You say yes'
+const ASK_TEXT = 'Send it?'
+const RUN_ENDED = 'The run ended before anyone answered, so your answer no longer counts.'
+const NOW = '2026-12-21T09:00:00Z'
 const ANSWERABLE_WHERE_RE =
   /^\("flow_asks"\."id" = \$1 and "flow_asks"\."user_id" = \$2 and "flow_asks"\."answered_at" is null and /
 
@@ -89,7 +93,7 @@ describe('createFlowAsks', () => {
 
 describe('listUntoldFlowAsks', () => {
   it('returns the open asks of a run nobody was told about yet, never a wait', async () => {
-    const ask = { id: 21, runId: 11, userId: 9, kind: FLOW_APPROVAL_BLOCK, title: 'You say yes', text: 'Send it?' }
+    const ask = { id: 21, runId: 11, userId: 9, kind: FLOW_APPROVAL_BLOCK, title: ASK_TITLE, text: ASK_TEXT }
 
     queue = [[ask]]
 
@@ -121,7 +125,7 @@ describe('listOpenFlowAsks', () => {
   })
 
   it('returns the open asks of the user that can still be answered, with the name of their flow', async () => {
-    const now = new Date('2026-12-21T09:00:00Z')
+    const now = new Date(NOW)
 
     vi.useFakeTimers({ now, toFake: ['Date'] })
     queue = [
@@ -131,8 +135,8 @@ describe('listOpenFlowAsks', () => {
           runId: 11,
           userId: 9,
           kind: FLOW_APPROVAL_BLOCK,
-          title: 'You say yes',
-          text: 'Send it?',
+          title: ASK_TITLE,
+          text: ASK_TEXT,
           flowName: 'Urgent tickets',
         },
       ],
@@ -144,8 +148,8 @@ describe('listOpenFlowAsks', () => {
         runId: 11,
         userId: 9,
         kind: FLOW_APPROVAL_BLOCK,
-        title: 'You say yes',
-        text: 'Send it?',
+        title: ASK_TITLE,
+        text: ASK_TEXT,
         flowName: 'Urgent tickets',
       },
     ])
@@ -159,7 +163,7 @@ describe('listOpenFlowAsks', () => {
 
 describe('findOpenFlowAsk', () => {
   it('returns the unanswered ask of a run of a flow the user owns, or null when there is none', async () => {
-    const ask = { id: 21, runId: 11, userId: 9, kind: FLOW_APPROVAL_BLOCK, title: 'You say yes', text: 'Send it?' }
+    const ask = { id: 21, runId: 11, userId: 9, kind: FLOW_APPROVAL_BLOCK, title: ASK_TITLE, text: ASK_TEXT }
 
     queue = [[ask], []]
 
@@ -176,7 +180,7 @@ describe('findOpenFlowAsk', () => {
 
 describe('getFlowAsk', () => {
   it('returns the ask, or null when it is not for this user', async () => {
-    const ask = { id: 21, runId: 11, userId: 9, kind: FLOW_APPROVAL_BLOCK, title: 'You say yes', text: 'Send it?' }
+    const ask = { id: 21, runId: 11, userId: 9, kind: FLOW_APPROVAL_BLOCK, title: ASK_TITLE, text: ASK_TEXT }
 
     queue = [[ask], []]
 
@@ -191,7 +195,7 @@ describe('getFlowAsk', () => {
   })
 
   it('reads the graph the run started with, or the flow graph for a run stored without one', async () => {
-    queue = [[{ id: 21, runId: 11, userId: 9, kind: FLOW_APPROVAL_BLOCK, title: 'You say yes', text: 'Send it?' }]]
+    queue = [[{ id: 21, runId: 11, userId: 9, kind: FLOW_APPROVAL_BLOCK, title: ASK_TITLE, text: ASK_TEXT }]]
 
     await getFlowAsk(21, 9)
 
@@ -202,7 +206,7 @@ describe('getFlowAsk', () => {
   })
 
   it('reads the guard verdict kept with the ask, not the steps of the whole run', async () => {
-    queue = [[{ id: 21, runId: 11, userId: 9, kind: FLOW_APPROVAL_BLOCK, title: 'You say yes', text: 'Send it?' }]]
+    queue = [[{ id: 21, runId: 11, userId: 9, kind: FLOW_APPROVAL_BLOCK, title: ASK_TITLE, text: ASK_TEXT }]]
 
     await getFlowAsk(21, 9)
 
@@ -212,7 +216,7 @@ describe('getFlowAsk', () => {
   })
 
   it('says whether the ask is of a test, so its run goes on in the test places of its flow', async () => {
-    queue = [[{ id: 21, runId: 11, userId: 9, kind: FLOW_APPROVAL_BLOCK, title: 'You say yes', text: 'Send it?' }]]
+    queue = [[{ id: 21, runId: 11, userId: 9, kind: FLOW_APPROVAL_BLOCK, title: ASK_TITLE, text: ASK_TEXT }]]
 
     await getFlowAsk(21, 9)
 
@@ -229,8 +233,8 @@ describe('answerFlowAsk', () => {
           runId: 11,
           userId: 9,
           kind: FLOW_APPROVAL_BLOCK,
-          title: 'You say yes',
-          text: 'Send it?',
+          title: ASK_TITLE,
+          text: ASK_TEXT,
           answer: { port: FLOW_YES_PORT },
         },
       ],
@@ -242,8 +246,8 @@ describe('answerFlowAsk', () => {
       runId: 11,
       userId: 9,
       kind: FLOW_APPROVAL_BLOCK,
-      title: 'You say yes',
-      text: 'Send it?',
+      title: ASK_TITLE,
+      text: ASK_TEXT,
       answer: { port: FLOW_YES_PORT },
     })
     expect(calls[0].steps.set).toEqual({ answer: { port: FLOW_YES_PORT }, answeredAt: expect.any(Date) })
@@ -291,9 +295,7 @@ describe('findAnswerRefusal', () => {
   it('says the run ended before anyone answered', () => {
     const past = new Date(Date.now() - ONE_MINUTE_MS)
 
-    expect(findAnswerRefusal({ expiresAt: null, answeredAt: past, answer: { closed: true } })).toBe(
-      'The run ended before anyone answered, so your answer no longer counts.'
-    )
+    expect(findAnswerRefusal({ expiresAt: null, answeredAt: past, answer: { closed: true } })).toBe(RUN_ENDED)
   })
 })
 
@@ -317,7 +319,7 @@ describe('closeFlowAsks', () => {
 
 describe('answerLateFlowAsks', () => {
   it('answers the open asks past their time as late', async () => {
-    const now = new Date('2026-12-21T09:00:00Z')
+    const now = new Date(NOW)
 
     await answerLateFlowAsks(now)
 

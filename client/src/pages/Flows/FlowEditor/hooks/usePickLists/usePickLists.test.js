@@ -8,6 +8,7 @@ const BOTS_URL_RE = /\/api\/bots$/
 const GUARDS_URL_RE = /\/api\/user\/guards$/
 const TEAMS_URL_RE = /\/api\/user\/shortcut\/teams$/
 const AUTH_GET = { method: 'GET', headers: { Authorization: 'Bearer tok' } }
+const ZENDESK_NOT_CONNECTED = 'Zendesk is not connected.'
 
 function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
@@ -138,7 +139,7 @@ describe('usePickLists', () => {
   })
 
   it('says why a list cannot be loaded and tries again the next time a field shows it', async () => {
-    global.fetch = vi.fn().mockResolvedValue(respond({ error: 'Zendesk is not connected.' }, 500))
+    global.fetch = vi.fn().mockResolvedValue(respond({ error: ZENDESK_NOT_CONNECTED }, 500))
 
     const { result } = renderHook(() => usePickLists('tok', vi.fn()))
 
@@ -149,7 +150,7 @@ describe('usePickLists', () => {
     })
 
     await waitFor(() => {
-      return expect(result.current.lists[FLOW_VIEW_FIELD]).toEqual({ config: null, error: 'Zendesk is not connected.' })
+      return expect(result.current.lists[FLOW_VIEW_FIELD]).toEqual({ config: null, error: ZENDESK_NOT_CONNECTED })
     })
 
     global.fetch.mockResolvedValue(respond({ views: [] }))
@@ -166,7 +167,7 @@ describe('usePickLists', () => {
   })
 
   it('tries a list on screen that could not be loaded again when the window comes back into focus', async () => {
-    global.fetch = vi.fn().mockResolvedValueOnce(respond({ error: 'Zendesk is not connected.' }, 500))
+    global.fetch = vi.fn().mockResolvedValueOnce(respond({ error: ZENDESK_NOT_CONNECTED }, 500))
 
     const { result } = renderHook(() => usePickLists('tok', vi.fn()))
 
@@ -174,7 +175,7 @@ describe('usePickLists', () => {
       result.current.show(FLOW_VIEW_FIELD)
     })
 
-    await waitFor(() => expect(result.current.lists[FLOW_VIEW_FIELD]?.error).toBe('Zendesk is not connected.'))
+    await waitFor(() => expect(result.current.lists[FLOW_VIEW_FIELD]?.error).toBe(ZENDESK_NOT_CONNECTED))
 
     global.fetch.mockResolvedValueOnce(respond({ views: [{ id: 360001, title: 'Escalations' }] }))
     focusWindow()

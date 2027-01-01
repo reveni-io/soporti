@@ -36,4 +36,8 @@ describe('describeGuardTries', () => {
       'It warns: Promises a refund.'
     )
   })
+
+  it('leaves out what it warned when a person sent the draft back and the guard never warned', () => {
+    expect(describeGuardTries({ passed: true, tries: 2, warnings: '' })).toBe('On try 2.')
+  })
 })

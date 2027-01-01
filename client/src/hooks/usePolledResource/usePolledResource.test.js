@@ -5,7 +5,8 @@ import { usePolledResource } from './usePolledResource.js'
 
 const INTERVAL_MS = 1000
 const VIDEOS_URL_RE = /\/api\/videos$/
-const GET_OPTIONS = { method: 'GET', headers: { Authorization: 'Bearer tok' } }
+const AUTHORIZATION = 'Bearer tok'
+const GET_OPTIONS = { method: 'GET', headers: { Authorization: AUTHORIZATION } }
 const LOAD_ERROR = 'Failed to load your videos'
 
 function isRunning(data) {
@@ -47,7 +48,7 @@ describe('usePolledResource', () => {
     expect(result.current.loading).toBe(false)
     expect(result.current.data).toEqual(ready)
     expect(global.fetch).toHaveBeenCalledTimes(1)
-    expect(global.fetch.mock.calls[0][1].headers.Authorization).toBe('Bearer tok')
+    expect(global.fetch.mock.calls[0][1].headers.Authorization).toBe(AUTHORIZATION)
   })
 
   it('polls while the resource is in progress and stops once it settles', async () => {
@@ -135,10 +136,10 @@ describe('usePolledResource', () => {
     expect(result.current.data).toEqual(ready)
   })
 
-  it('tries again at its interval when the first load fails for a passing reason', async () => {
+  it.each([500, 429])('tries again at its interval when the first load fails with a passing %i', async status => {
     const ready = { videos: [{ id: 'a', status: 'ready' }] }
 
-    global.fetch = vi.fn().mockResolvedValueOnce(respond({}, 500)).mockResolvedValue(respond(ready))
+    global.fetch = vi.fn().mockResolvedValueOnce(respond({}, status)).mockResolvedValue(respond(ready))
 
     const { result } = renderHook(() => {
       return usePolledResource(listVideos, { token: 'tok', intervalMs: INTERVAL_MS, shouldPoll: isRunning })
@@ -372,9 +373,9 @@ describe('usePolledResource', () => {
 
     expect(global.fetch).toHaveBeenCalledTimes(3)
     expect(global.fetch.mock.calls.map(([url, options]) => [url, options.headers.Authorization])).toEqual([
-      [expect.stringMatching(VIDEOS_URL_RE), 'Bearer tok'],
-      [expect.stringMatching(VIDEOS_URL_RE), 'Bearer tok'],
-      [expect.stringMatching(VIDEOS_URL_RE), 'Bearer tok'],
+      [expect.stringMatching(VIDEOS_URL_RE), AUTHORIZATION],
+      [expect.stringMatching(VIDEOS_URL_RE), AUTHORIZATION],
+      [expect.stringMatching(VIDEOS_URL_RE), AUTHORIZATION],
     ])
     expect(result.current.data).toEqual(other)
   })

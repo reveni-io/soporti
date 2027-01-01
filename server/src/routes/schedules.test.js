@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import express from 'express'
 import request from 'supertest'
-import { RUN_NOT_FOUND } from '../constants.js'
+import { INVALID_RUN_ID, RUN_NOT_FOUND } from '../constants.js'
 
 vi.mock('../db/schedules.js', () => ({
   listSchedules: vi.fn(),
@@ -898,7 +898,7 @@ describe('schedules routes', () => {
       const res = await request(app).get('/3/runs/nope')
 
       expect(res.status).toBe(400)
-      expect(res.body.error).toBe('Invalid run ID.')
+      expect(res.body.error).toBe(INVALID_RUN_ID)
       expect(conversationStore.getScheduleRunMessages).not.toHaveBeenCalled()
     })
 

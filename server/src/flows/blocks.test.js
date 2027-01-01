@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   FLOW_AGENT_BLOCK,
   FLOW_APPROVAL_BLOCK,
+  FLOW_ASK_WAITS,
   FLOW_CONDITION_BLOCK,
   FLOW_EACH_MESSAGE_MODE,
   FLOW_GMAIL_EMAILS_BLOCK,
@@ -19,6 +20,7 @@ import {
   FLOW_THREAD_MODE,
   FLOW_TICKET_MODE,
   FLOW_WAIT_BLOCK,
+  FLOW_WAIT_TIMES,
   FLOW_ZENDESK_TICKETS_BLOCK,
   SCHEDULE_HOURLY,
   SCHEDULE_MONTHLY,
@@ -27,6 +29,9 @@ import {
   SCHEDULE_WEEKLY,
 } from '../constants.js'
 import { findMissingValue, parseBlockValues } from './blocks.js'
+
+const WAIT_TIMES = Object.keys(FLOW_WAIT_TIMES)
+const ASK_WAITS = Object.keys(FLOW_ASK_WAITS)
 
 describe('parseBlockValues', () => {
   it('fills the fields left out with empty values and the first option', () => {
@@ -207,17 +212,17 @@ describe('parseBlockValues on a block that asks someone', () => {
     const approval = { type: FLOW_APPROVAL_BLOCK, title: 'You say yes' }
 
     expect(parseBlockValues(approval, { who: ' Lead@Example.com ', text: '@draft.reply' })).toEqual({
-      value: { who: 'lead@example.com', text: '@draft.reply', wait: 'day' },
+      value: { who: 'lead@example.com', text: '@draft.reply', wait: ASK_WAITS[0] },
     })
   })
 
   it('waits ten minutes unless told how long, and only the times it offers', () => {
     const block = { type: FLOW_WAIT_BLOCK, title: 'Wait a bit' }
 
-    expect(parseBlockValues(block, {})).toEqual({ value: { time: 'ten_minutes' } })
-    expect(parseBlockValues(block, { time: 'week' })).toEqual({ value: { time: 'week' } })
+    expect(parseBlockValues(block, {})).toEqual({ value: { time: WAIT_TIMES[0] } })
+    expect(parseBlockValues(block, { time: WAIT_TIMES.at(-1) })).toEqual({ value: { time: WAIT_TIMES.at(-1) } })
     expect(parseBlockValues(block, { time: 'year' }).error).toBe(
-      '"Wait for" in "Wait a bit" must be one of: ten_minutes, hour, day, week.'
+      `"Wait for" in "Wait a bit" must be one of: ${WAIT_TIMES.join(', ')}.`
     )
   })
 

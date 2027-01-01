@@ -37,6 +37,7 @@ export const SCHEDULE_STATUS_ERROR = 'error'
 export const SCHEDULE_ERROR_MAX_LENGTH = 500
 
 export const RUN_NOT_FOUND = 'Run not found.'
+export const INVALID_RUN_ID = 'Invalid run ID.'
 
 export const FLOW_SPENT_PORT = 'spent'
 

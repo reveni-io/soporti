@@ -94,6 +94,9 @@ const SLACK_MESSAGE_RE = /Slack message/
 const ZENDESK_TICKETS_RE = /Zendesk tickets/
 const AFTER_SAVE_DELAY_MS = 800
 const TEST_END_TIMEOUT_MS = 4000
+const AUTHORIZATION = 'Bearer tok'
+const AUTH_HEADERS = { Authorization: AUTHORIZATION }
+const GET_OPTIONS = { method: 'GET', headers: AUTH_HEADERS }
 
 function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
@@ -299,7 +302,7 @@ describe('FlowWorkbench', () => {
     const sourceLoads = global.fetch.mock.calls.filter(([url]) => INTEGRATIONS_URL_RE.test(url))
 
     expect(sourceLoads).toHaveLength(1)
-    expect(sourceLoads[0][1]).toEqual({ method: 'GET', headers: { Authorization: 'Bearer tok' } })
+    expect(sourceLoads[0][1]).toEqual(GET_OPTIONS)
   })
 
   it('loads a list to pick from once while the editor is open, and again the next time it opens', async () => {
@@ -331,7 +334,7 @@ describe('FlowWorkbench', () => {
     const firstBotLoads = global.fetch.mock.calls.filter(([url]) => BOTS_URL_RE.test(url))
 
     expect(firstBotLoads).toHaveLength(1)
-    expect(firstBotLoads[0][1]).toEqual({ method: 'GET', headers: { Authorization: 'Bearer tok' } })
+    expect(firstBotLoads[0][1]).toEqual(GET_OPTIONS)
 
     unmount()
     render(
@@ -347,7 +350,7 @@ describe('FlowWorkbench', () => {
     const botLoads = global.fetch.mock.calls.filter(([url]) => BOTS_URL_RE.test(url))
 
     expect(botLoads).toHaveLength(2)
-    expect(botLoads[1][1]).toEqual({ method: 'GET', headers: { Authorization: 'Bearer tok' } })
+    expect(botLoads[1][1]).toEqual(GET_OPTIONS)
   })
 
   it('says when an edit left a running flow incomplete and turned it off', async () => {
@@ -422,7 +425,7 @@ describe('FlowWorkbench', () => {
     expect(callsTo('PUT')[0][0]).toMatch(FLOW_URL_RE)
     expect(JSON.parse(callsTo('PUT')[0][1].body)).toEqual({ name: 'Urgent tickets!', graph: flow.graph })
     expect(callsTo('PATCH')[0][0]).toMatch(FLOW_URL_RE)
-    expect(callsTo('PATCH')[0][1]).toMatchObject({ headers: { Authorization: 'Bearer tok' } })
+    expect(callsTo('PATCH')[0][1]).toMatchObject({ headers: AUTH_HEADERS })
     expect(JSON.parse(callsTo('PATCH')[0][1].body)).toEqual({ enabled: true })
   })
 
@@ -602,7 +605,7 @@ describe('FlowWorkbench', () => {
     expect(await screen.findByText('The list')).toBeInTheDocument()
     expect(callsTo('DELETE')).toHaveLength(1)
     expect(callsTo('DELETE')[0][0]).toMatch(FLOW_URL_RE)
-    expect(callsTo('DELETE')[0][1].headers.Authorization).toBe('Bearer tok')
+    expect(callsTo('DELETE')[0][1].headers.Authorization).toBe(AUTHORIZATION)
   })
 
   it('says why the flow could not be deleted', async () => {

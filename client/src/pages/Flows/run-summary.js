@@ -7,6 +7,7 @@ import {
   FLOW_PASS_PORT,
   FLOW_RUN_DONE,
   FLOW_RUN_FAILED,
+  FLOW_RUN_LABELS,
   FLOW_RUN_RUNNING,
   FLOW_RUN_STOPPED,
   FLOW_RUN_WAITING,
@@ -32,12 +33,12 @@ const LOOKS_FOR = {
 const RUNS_ON_SCHEDULE = 'On, runs on its schedule'
 const RUNS_BY_HAND = 'Off, it runs only when you run it'
 
-const STATUSES = {
-  [FLOW_RUN_RUNNING]: { label: 'Running', tone: 'live' },
-  [FLOW_RUN_WAITING]: { label: 'Waiting', tone: 'live' },
-  [FLOW_RUN_DONE]: { label: 'Done', tone: 'good' },
-  [FLOW_RUN_STOPPED]: { label: 'Stopped', tone: 'bad' },
-  [FLOW_RUN_FAILED]: { label: 'Failed', tone: 'bad' },
+const STATUS_TONES = {
+  [FLOW_RUN_RUNNING]: 'live',
+  [FLOW_RUN_WAITING]: 'live',
+  [FLOW_RUN_DONE]: 'good',
+  [FLOW_RUN_STOPPED]: 'bad',
+  [FLOW_RUN_FAILED]: 'bad',
 }
 
 const WRAPPED_UP = 'Ran out of turns, so it answered with what it had'
@@ -64,10 +65,10 @@ export function runTitle(run) {
 }
 
 export function runStatus(run) {
-  const status = STATUSES[run.status]
-  const label = run.error ? `${status.label}: ${run.error}` : status.label
+  const status = FLOW_RUN_LABELS[run.status]
+  const label = run.error ? `${status}: ${run.error}` : status
 
-  return { label, tone: status.tone }
+  return { label, tone: STATUS_TONES[run.status] }
 }
 
 function showValue(value) {

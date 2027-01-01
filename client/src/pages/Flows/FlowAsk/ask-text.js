@@ -30,6 +30,7 @@ export function describeNext(next) {
 export function describeGuardTries(guard) {
   if (!guard.passed) return `It warns: ${guard.warnings}`
   if (guard.tries === 1) return FIRST_TRY
+  if (!guard.warnings) return `On try ${guard.tries}.`
 
   return `On try ${guard.tries}. Before, it warned: ${guard.warnings}`
 }

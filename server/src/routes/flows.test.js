@@ -15,6 +15,7 @@ import {
   FLOW_TICKET_MAX_LENGTH,
   FLOW_TICKET_MODE,
   FLOW_ZENDESK_TICKETS_BLOCK,
+  INVALID_RUN_ID,
   RUN_NOT_FOUND,
 } from '../constants.js'
 
@@ -65,6 +66,7 @@ const { hasRoomForRun, trackRun } = await import('../flows/poller.js')
 const { findTriggerSource } = await import('../flows/triggers.js')
 const { listFlowTemplates } = await import('../flows/templates.js')
 const { NoEmailMatchError } = await import('../flows/gmail-trigger.js')
+const { TicketReferenceError } = await import('../zendesk/client.js')
 const { default: flowsRouter } = await import('./flows.js')
 
 const FLOW_BUSY = 'This flow already has 3 runs at work. Run it again when one of them ends.'
@@ -850,7 +852,14 @@ describe('flows routes', () => {
       consoleError.mockRestore()
     })
 
-    it('says no email matches the search of the flow, with the search', async () => {
+    it.each([
+      ['no email matches the search of the flow', new NoEmailMatchError('No email matches "label:legal".'), ''],
+      [
+        'the ticket is from another Zendesk account',
+        new TicketReferenceError('That ticket belongs to other.zendesk.com, but this connection is acme.zendesk.com.'),
+        'https://other.zendesk.com/agent/tickets/48213',
+      ],
+    ])('says %s, with the reason', async (_case, refusal, ticket) => {
       const readyGraph = {
         blocks: [
           {
@@ -869,14 +878,14 @@ describe('flows routes', () => {
 
       findTriggerSource.mockReturnValue({ needsTicket: false, unreadable: 'No email.', readManual })
       getFlow.mockResolvedValue({ ...flow, graph: readyGraph })
-      readManual.mockRejectedValue(new NoEmailMatchError('No email matches "label:legal".'))
+      readManual.mockRejectedValue(refusal)
 
-      const res = await request(app).post('/3/runs').send({})
+      const res = await request(app).post('/3/runs').send({ ticket })
 
       expect(res.status).toBe(422)
-      expect(res.body).toEqual({ error: 'No email matches "label:legal".' })
+      expect(res.body).toEqual({ error: refusal.message })
       expect(readManual).toHaveBeenCalledTimes(1)
-      expect(readManual).toHaveBeenCalledWith(1, '', readyGraph.blocks[0])
+      expect(readManual).toHaveBeenCalledWith(1, ticket, readyGraph.blocks[0])
       expect(startFlowRun).not.toHaveBeenCalled()
     })
 
@@ -1039,7 +1048,7 @@ describe('flows routes', () => {
       const bad = await request(app).post('/3/runs/x/go-on')
 
       expect(bad.status).toBe(400)
-      expect(bad.body).toEqual({ error: 'Invalid run ID.' })
+      expect(bad.body).toEqual({ error: INVALID_RUN_ID })
 
       const missing = await request(app).post('/3/runs/11/go-on')
 

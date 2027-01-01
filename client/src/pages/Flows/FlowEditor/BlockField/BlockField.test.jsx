@@ -16,6 +16,7 @@ import {
   FLOW_TIME_NONE,
   SCHEDULE_DAILY,
   SCHEDULE_MONTHLY,
+  SCHEDULE_MONTH_DAY_MAX,
   SCHEDULE_WEEKLY,
 } from '../../../../constants.js'
 
@@ -131,7 +132,7 @@ describe('BlockField', () => {
 
     rerender(<BlockField field={field} values={{ repeats: SCHEDULE_MONTHLY }} data={[]} onChange={onChange} />)
 
-    expect(screen.getAllByRole('option')).toHaveLength(28)
+    expect(screen.getAllByRole('option')).toHaveLength(SCHEDULE_MONTH_DAY_MAX)
 
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Day' }), '15')
 

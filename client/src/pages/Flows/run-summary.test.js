@@ -45,6 +45,8 @@ describe('runStatus', () => {
       tone: 'bad',
     })
     expect(runStatus({ status: FLOW_RUN_WAITING, error: null })).toEqual({ label: 'Waiting', tone: 'live' })
+    expect(runStatus({ status: FLOW_RUN_RUNNING, error: null })).toEqual({ label: 'Running', tone: 'live' })
+    expect(runStatus({ status: FLOW_RUN_STOPPED, error: null })).toEqual({ label: 'Stopped', tone: 'bad' })
   })
 })
 

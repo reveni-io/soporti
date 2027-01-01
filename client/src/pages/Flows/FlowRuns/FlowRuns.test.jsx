@@ -65,6 +65,7 @@ const BLOCK_DETAILS = 'What the block got and gave'
 const STEPS = 'Steps'
 const RUNS = 'Runs'
 const FITS_ALL = 'Fits a, b, c'
+const DIAGRAM_REGION = 'Flow'
 const NO_RUNS = 'No runs yet. Run it now, or turn it on and it runs on its own.'
 const GET_FLOW = 'GET /api/flows/3'
 const GET_RUNS = 'GET /api/flows/3/runs'
@@ -447,7 +448,7 @@ describe('FlowRuns', () => {
       </MemoryRouter>
     )
 
-    const diagram = await screen.findByRole('region', { name: 'Flow' })
+    const diagram = await screen.findByRole('region', { name: DIAGRAM_REGION })
     const detail = screen.getByRole('complementary', { name: BLOCK_DETAILS })
 
     expect(within(diagram).getAllByText('Done')).toHaveLength(2)
@@ -581,7 +582,7 @@ describe('FlowRuns', () => {
     expect(await screen.findByText('No block has finished yet.')).toBeInTheDocument()
 
     const detail = screen.getByRole('complementary', { name: BLOCK_DETAILS })
-    const diagram = screen.getByRole('region', { name: 'Flow' })
+    const diagram = screen.getByRole('region', { name: DIAGRAM_REGION })
 
     expect(detail).toBeEmptyDOMElement()
     expect(within(diagram).getByText(FITS_ALL)).toBeInTheDocument()
@@ -644,11 +645,11 @@ describe('FlowRuns', () => {
 
     const list = await screen.findByRole('navigation', { name: RUNS })
 
-    expect(within(screen.getByRole('region', { name: 'Flow' })).getByText(FITS_ALL)).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: DIAGRAM_REGION })).getByText(FITS_ALL)).toBeInTheDocument()
 
     await userEvent.click(within(list).getByRole('button', { name: ORDER_BROKEN_RE }))
 
-    const diagram = screen.getByRole('region', { name: 'Flow' })
+    const diagram = screen.getByRole('region', { name: DIAGRAM_REGION })
 
     expect(within(diagram).getByText('Fits a, b')).toBeInTheDocument()
     expect(within(diagram).getByText('Triage')).toBeInTheDocument()

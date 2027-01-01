@@ -11,6 +11,7 @@ import { useFlowRuns } from './useFlowRuns.js'
 
 const THREE_POLLS_MS = 3 * FLOW_RUNS_POLL_MS
 const RUNS_URL_RE = /\/api\/flows\/3\/runs$/
+const GET_OPTIONS = { method: 'GET', headers: { Authorization: 'Bearer tok' } }
 
 function respond(body) {
   return { ok: true, status: 200, json: async () => body }
@@ -36,18 +37,12 @@ describe('useFlowRuns', () => {
     await act(() => vi.advanceTimersByTimeAsync(FLOW_RUNS_POLL_MS))
 
     expect(result.current.runs).toEqual([{ id: 1, status: FLOW_RUN_DONE }])
-    expect(global.fetch).toHaveBeenNthCalledWith(1, expect.stringMatching(RUNS_URL_RE), {
-      method: 'GET',
-      headers: { Authorization: 'Bearer tok' },
-    })
+    expect(global.fetch).toHaveBeenNthCalledWith(1, expect.stringMatching(RUNS_URL_RE), GET_OPTIONS)
 
     await act(() => vi.advanceTimersByTimeAsync(THREE_POLLS_MS))
 
     expect(global.fetch).toHaveBeenCalledTimes(2)
-    expect(global.fetch).toHaveBeenNthCalledWith(2, expect.stringMatching(RUNS_URL_RE), {
-      method: 'GET',
-      headers: { Authorization: 'Bearer tok' },
-    })
+    expect(global.fetch).toHaveBeenNthCalledWith(2, expect.stringMatching(RUNS_URL_RE), GET_OPTIONS)
   })
 
   it('checks less often while runs only wait for an answer, and often again once one runs', async () => {
@@ -80,7 +75,7 @@ describe('useFlowRuns', () => {
     expect(global.fetch).toHaveBeenCalledTimes(3)
     expect(global.fetch.mock.calls).toEqual(
       Array.from({ length: 3 }, () => {
-        return [expect.stringMatching(RUNS_URL_RE), { method: 'GET', headers: { Authorization: 'Bearer tok' } }]
+        return [expect.stringMatching(RUNS_URL_RE), GET_OPTIONS]
       })
     )
   })
@@ -106,7 +101,7 @@ describe('useFlowRuns', () => {
     expect(global.fetch).toHaveBeenCalledTimes(2)
     expect(global.fetch.mock.calls).toEqual(
       Array.from({ length: 2 }, () => {
-        return [expect.stringMatching(RUNS_URL_RE), { method: 'GET', headers: { Authorization: 'Bearer tok' } }]
+        return [expect.stringMatching(RUNS_URL_RE), GET_OPTIONS]
       })
     )
   })

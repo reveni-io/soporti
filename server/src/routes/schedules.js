@@ -2,6 +2,7 @@ import { Router } from 'express'
 import { isSourceList } from '../agent/sources.js'
 import { VALID_PROFILES } from '../agent/system-prompt.js'
 import {
+  INVALID_RUN_ID,
   LLM_NOT_CONFIGURED_ERROR,
   MAX_SCHEDULES_PER_USER,
   MAX_SOURCES,
@@ -283,7 +284,7 @@ export default function schedulesRoute(conversationStore) {
   })
 
   router.get('/:id/runs/:runId', async (req, res) => {
-    if (!UUID_RE.test(req.params.runId)) return res.status(400).json({ error: 'Invalid run ID.' })
+    if (!UUID_RE.test(req.params.runId)) return res.status(400).json({ error: INVALID_RUN_ID })
 
     try {
       const schedule = await getSchedule(req.scheduleId, req.user.id)

@@ -3,6 +3,7 @@ import BlockIcon from '../BlockIcon/BlockIcon.jsx'
 import {
   FLOW_RUN_DONE,
   FLOW_RUN_FAILED,
+  FLOW_RUN_LABELS,
   FLOW_RUN_STOPPED,
   FLOW_RUN_WAITING,
   FLOW_START_KIND,
@@ -14,11 +15,11 @@ import './FlowBlockNode.css'
 
 const TILE_ICON_SIZE = 16
 
-const MARKS = {
-  [FLOW_RUN_DONE]: { label: 'Done', className: 'badge badge--success' },
-  [FLOW_RUN_WAITING]: { label: 'Waiting', className: 'badge' },
-  [FLOW_RUN_FAILED]: { label: 'Failed', className: 'badge badge--warning' },
-  [FLOW_RUN_STOPPED]: { label: 'Stopped', className: 'badge badge--warning' },
+const MARK_CLASSES = {
+  [FLOW_RUN_DONE]: 'badge badge--success',
+  [FLOW_RUN_WAITING]: 'badge',
+  [FLOW_RUN_FAILED]: 'badge badge--warning',
+  [FLOW_RUN_STOPPED]: 'badge badge--warning',
 }
 
 function portTop(index, count) {
@@ -43,7 +44,7 @@ export default function FlowBlockNode({ id, data, selected }) {
         <b className="flow-block-node__title">{block.title}</b>
         <span className="flow-block-node__ref">@{block.ref}</span>
       </span>
-      {mark && <span className={`${MARKS[mark].className} flow-block-node__mark`}>{MARKS[mark].label}</span>}
+      {mark && <span className={`${MARK_CLASSES[mark]} flow-block-node__mark`}>{FLOW_RUN_LABELS[mark]}</span>}
       {ports.map((port, index) => (
         <Handle
           key={port.id}

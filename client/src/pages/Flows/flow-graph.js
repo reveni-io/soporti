@@ -24,6 +24,7 @@ const PORT_ROWS = {
 }
 
 const BLOCK_ID_BASE = 'b'
+
 const OUTPUT_HANDLE = 'source'
 
 const PORT_LABELS = {

@@ -9,12 +9,15 @@ import {
   FLOW_GMAIL_EMAILS_BLOCK,
   FLOW_GUARD_BLOCK,
   FLOW_PAUSE_KIND,
+  FLOW_RUN_PARAM,
   FLOW_SCHEDULE_BLOCK,
   FLOW_START_KIND,
   FLOW_THINK_KIND,
   FLOW_ZENDESK_TICKETS_BLOCK,
   SCHEDULE_WEEKDAYS,
 } from '../../constants.js'
+
+const FLOW_ID_PARAM = ':flowId'
 
 describe('describeStart', () => {
   it('names the Zendesk view a flow starts from', () => {
@@ -75,7 +78,7 @@ describe('describeStart', () => {
 
 describe('flowPath', () => {
   it('builds the link to a flow', () => {
-    expect(flowPath(3)).toBe(ROUTES.FLOW.replace(':flowId', '3'))
+    expect(flowPath(3)).toBe(ROUTES.FLOW.replace(FLOW_ID_PARAM, '3'))
   })
 })
 
@@ -87,7 +90,7 @@ describe('flowAskPath', () => {
 
 describe('flowRunPath', () => {
   it('builds the link to a run of a flow', () => {
-    expect(flowRunPath(3, 11)).toBe(`${ROUTES.FLOW_RUNS.replace(':flowId', '3')}?run=11`)
+    expect(flowRunPath(3, 11)).toBe(`${ROUTES.FLOW_RUNS.replace(FLOW_ID_PARAM, '3')}?${FLOW_RUN_PARAM}=11`)
   })
 })
 

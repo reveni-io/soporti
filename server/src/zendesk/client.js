@@ -80,13 +80,15 @@ async function requireConnection(userId) {
   return connection
 }
 
+export class TicketReferenceError extends Error {}
+
 function parseTicketId(reference, subdomain) {
   const raw = String(reference ?? '').trim()
 
   const urlMatch = raw.match(TICKET_URL_RE)
   if (urlMatch) {
     if (urlMatch[1].toLowerCase() !== subdomain) {
-      throw new Error(
+      throw new TicketReferenceError(
         `That ticket belongs to ${urlMatch[1]}.zendesk.com, but this connection is ${subdomain}.zendesk.com.`
       )
     }
@@ -96,7 +98,7 @@ function parseTicketId(reference, subdomain) {
   const idMatch = raw.match(TICKET_ID_RE)
   if (idMatch) return idMatch[1]
 
-  throw new Error(`"${raw}" is neither a Zendesk ticket id nor a ticket url.`)
+  throw new TicketReferenceError(`"${raw}" is neither a Zendesk ticket id nor a ticket url.`)
 }
 
 function pagePath(path, cursor) {

@@ -3,6 +3,7 @@ import { renderHook, waitFor } from '@testing-library/react'
 import { useFlows } from './useFlows.js'
 
 const FLOWS_URL_RE = /\/api\/flows$/
+const GET_OPTIONS = { method: 'GET', headers: { Authorization: 'Bearer tok' } }
 
 describe('useFlows', () => {
   it('loads the flows of the user', async () => {
@@ -15,10 +16,7 @@ describe('useFlows', () => {
     await waitFor(() => expect(result.current.loading).toBe(false))
     expect(result.current.flows).toEqual([{ id: 3 }])
     expect(global.fetch).toHaveBeenCalledTimes(1)
-    expect(global.fetch).toHaveBeenCalledWith(expect.stringMatching(FLOWS_URL_RE), {
-      method: 'GET',
-      headers: { Authorization: 'Bearer tok' },
-    })
+    expect(global.fetch).toHaveBeenCalledWith(expect.stringMatching(FLOWS_URL_RE), GET_OPTIONS)
   })
 
   it('says why the flows could not be loaded, and logs out when the session is gone', async () => {
@@ -41,9 +39,6 @@ describe('useFlows', () => {
     await waitFor(() => expect(onLogout).toHaveBeenCalledTimes(1))
     expect(onLogout).toHaveBeenCalledWith()
     expect(global.fetch).toHaveBeenCalledTimes(1)
-    expect(global.fetch).toHaveBeenCalledWith(expect.stringMatching(FLOWS_URL_RE), {
-      method: 'GET',
-      headers: { Authorization: 'Bearer tok' },
-    })
+    expect(global.fetch).toHaveBeenCalledWith(expect.stringMatching(FLOWS_URL_RE), GET_OPTIONS)
   })
 })

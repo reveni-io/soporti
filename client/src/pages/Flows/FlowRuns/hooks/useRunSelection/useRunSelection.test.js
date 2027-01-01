@@ -3,6 +3,7 @@ import { createElement } from 'react'
 import { act, renderHook } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { ROUTES } from '../../../../../router/constants.js'
+import { FLOW_RUN_PARAM } from '../../../../../constants.js'
 import { useRunSelection } from './useRunSelection.js'
 
 const FLOW_ID_PARAM = ':flowId'
@@ -45,7 +46,7 @@ describe('useRunSelection', () => {
     const second = { id: 1, steps: [{ blockId: 'a' }] }
 
     const { result } = renderHook(() => useRunSelection({ runs: [first, second], reload: vi.fn() }), {
-      wrapper: routerAt(`${RUNS_PATH}?run=1`),
+      wrapper: routerAt(`${RUNS_PATH}?${FLOW_RUN_PARAM}=1`),
     })
 
     expect(result.current.run).toBe(second)

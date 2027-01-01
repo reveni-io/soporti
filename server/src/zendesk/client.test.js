@@ -18,6 +18,7 @@ const {
   postPublicReply,
   ticketLink,
   isConfigured,
+  TicketReferenceError,
 } = await import('./client.js')
 
 const API_TOKEN = 'abcdefghijklmnopqrstuvwxyz0123456789ABCD'
@@ -88,14 +89,18 @@ describe('ticket references', () => {
   })
 
   it('refuses a ticket url of another Zendesk account', async () => {
-    await expect(getTicket(7, 'https://globex.zendesk.com/agent/tickets/123')).rejects.toThrow(
-      /globex\.zendesk\.com.*acme\.zendesk\.com/
-    )
+    const refusal = getTicket(7, 'https://globex.zendesk.com/agent/tickets/123')
+
+    await expect(refusal).rejects.toThrow(/globex\.zendesk\.com.*acme\.zendesk\.com/)
+    await expect(refusal).rejects.toBeInstanceOf(TicketReferenceError)
     expect(global.fetch).not.toHaveBeenCalled()
   })
 
   it('refuses anything that is not a ticket reference', async () => {
-    await expect(getTicket(7, 'refund')).rejects.toThrow(/neither a Zendesk ticket id nor a ticket url/)
+    const refusal = getTicket(7, 'refund')
+
+    await expect(refusal).rejects.toThrow(/neither a Zendesk ticket id nor a ticket url/)
+    await expect(refusal).rejects.toBeInstanceOf(TicketReferenceError)
     expect(global.fetch).not.toHaveBeenCalled()
   })
 })

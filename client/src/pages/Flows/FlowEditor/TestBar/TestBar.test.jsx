@@ -11,6 +11,9 @@ import {
 } from '../../../../constants.js'
 import TestBar from './TestBar.jsx'
 
+const TEST_FLOW = 'Test flow'
+const STOP_TEST = 'Stop the test'
+
 describe('TestBar', () => {
   it('tests the flow on the sample ticket, changed or not', async () => {
     const onStart = vi.fn()
@@ -19,11 +22,11 @@ describe('TestBar', () => {
 
     const customer = screen.getByRole('textbox', { name: 'Customer' })
 
-    expect(screen.queryByRole('button', { name: 'Stop the test' })).toBeNull()
+    expect(screen.queryByRole('button', { name: STOP_TEST })).toBeNull()
 
     await userEvent.clear(customer)
     await userEvent.type(customer, 'Marta')
-    await userEvent.click(screen.getByRole('button', { name: 'Test flow' }))
+    await userEvent.click(screen.getByRole('button', { name: TEST_FLOW }))
 
     expect(screen.getByText('A test uses sample data and sends nothing.')).toBeInTheDocument()
     expect(onStart).toHaveBeenCalledTimes(1)
@@ -46,7 +49,7 @@ describe('TestBar', () => {
 
     render(<TestBar startType={FLOW_SCHEDULE_BLOCK} test={null} isBusy={false} error="Failed." onStart={onStart} />)
 
-    await userEvent.click(screen.getByRole('button', { name: 'Test flow' }))
+    await userEvent.click(screen.getByRole('button', { name: TEST_FLOW }))
 
     expect(screen.queryByRole('textbox')).toBeNull()
     expect(screen.getByText('Failed.')).toBeInTheDocument()
@@ -62,7 +65,7 @@ describe('TestBar', () => {
       <TestBar startType={FLOW_SCHEDULE_BLOCK} test={null} isBusy={false} onStart={onStart} onStop={onStop} />
     )
 
-    await userEvent.click(screen.getByRole('button', { name: 'Test flow' }))
+    await userEvent.click(screen.getByRole('button', { name: TEST_FLOW }))
 
     rerender(
       <TestBar
@@ -74,7 +77,7 @@ describe('TestBar', () => {
       />
     )
 
-    expect(screen.getByRole('button', { name: 'Stop the test' })).toHaveFocus()
+    expect(screen.getByRole('button', { name: STOP_TEST })).toHaveFocus()
 
     rerender(
       <TestBar
@@ -86,7 +89,7 @@ describe('TestBar', () => {
       />
     )
 
-    expect(screen.getByRole('button', { name: 'Test flow' })).toHaveFocus()
+    expect(screen.getByRole('button', { name: TEST_FLOW })).toHaveFocus()
     expect(onStart).toHaveBeenCalledTimes(1)
     expect(onStart).toHaveBeenCalledWith({})
     expect(onStop).not.toHaveBeenCalled()
@@ -106,9 +109,9 @@ describe('TestBar', () => {
       />
     )
 
-    await userEvent.click(screen.getByRole('button', { name: 'Stop the test' }))
+    await userEvent.click(screen.getByRole('button', { name: STOP_TEST }))
 
-    expect(screen.queryByRole('button', { name: 'Test flow' })).toBeNull()
+    expect(screen.queryByRole('button', { name: TEST_FLOW })).toBeNull()
     expect(screen.getByText('Testing…')).toBeInTheDocument()
     expect(onStop).toHaveBeenCalledTimes(1)
     expect(onStop).toHaveBeenCalledWith()
@@ -123,7 +126,7 @@ describe('TestBar', () => {
       />
     )
 
-    expect(screen.getByRole('button', { name: 'Stop the test' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: STOP_TEST })).toBeDisabled()
     expect(screen.getByText('Waiting at “You say yes”. Answer on the right to go on.')).toBeInTheDocument()
     expect(onStart).not.toHaveBeenCalled()
   })

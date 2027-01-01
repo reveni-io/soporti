@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import OutputsInput from './OutputsInput.jsx'
 
 const IT_KEEPS_RE = /It keeps/
+const FIELD_NAME = 'Field name'
 
 describe('OutputsInput', () => {
   it('names up to three fields the agent gives back', async () => {
@@ -25,7 +26,7 @@ describe('OutputsInput', () => {
 
     rerender(<OutputsInput value={['a', 'b', 'c']} onChange={onChange} />)
 
-    await userEvent.clear(screen.getAllByRole('textbox', { name: 'Field name' })[1])
+    await userEvent.clear(screen.getAllByRole('textbox', { name: FIELD_NAME })[1])
     await userEvent.paste('Next Step')
 
     expect(onChange).toHaveBeenCalledTimes(3)
@@ -43,7 +44,7 @@ describe('OutputsInput', () => {
 
     render(<OutputsInput value={['a', 'b']} onChange={onChange} />)
 
-    const second = screen.getAllByRole('textbox', { name: 'Field name' })[1]
+    const second = screen.getAllByRole('textbox', { name: FIELD_NAME })[1]
 
     await userEvent.clear(second)
     await userEvent.type(second, '2nd')
@@ -61,7 +62,7 @@ describe('OutputsInput', () => {
 
     const { rerender } = render(<OutputsInput value={['a', 'b']} onChange={onChange} />)
 
-    const first = screen.getAllByRole('textbox', { name: 'Field name' })[0]
+    const first = screen.getAllByRole('textbox', { name: FIELD_NAME })[0]
 
     await userEvent.clear(first)
     await userEvent.type(first, 'b')
@@ -85,7 +86,7 @@ describe('OutputsInput', () => {
 
     const { rerender } = render(<OutputsInput value={['a', 'b']} onChange={onChange} />)
 
-    const [first, second] = screen.getAllByRole('textbox', { name: 'Field name' })
+    const [first, second] = screen.getAllByRole('textbox', { name: FIELD_NAME })
 
     await userEvent.clear(first)
     await userEvent.type(first, 'b')

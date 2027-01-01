@@ -150,6 +150,14 @@ export const FLOW_RUN_DONE = 'done'
 export const FLOW_RUN_STOPPED = 'stopped'
 export const FLOW_RUN_FAILED = 'failed'
 
+export const FLOW_RUN_LABELS = {
+  [FLOW_RUN_RUNNING]: 'Running',
+  [FLOW_RUN_WAITING]: 'Waiting',
+  [FLOW_RUN_DONE]: 'Done',
+  [FLOW_RUN_STOPPED]: 'Stopped',
+  [FLOW_RUN_FAILED]: 'Failed',
+}
+
 export const FLOW_LIVE_RUN_STATUSES = new Set([FLOW_RUN_RUNNING, FLOW_RUN_WAITING])
 
 export const FLOW_ASK_APPROVAL = 'approval'
@@ -166,6 +174,7 @@ export const FLOW_FIRST_DAY = 1
 export const FLOW_DEFAULT_TRIES = 2
 
 export const FLOW_SAVE_DELAY_MS = 700
+
 export const FLOW_CHANGE_KEY_PREFIX = 'change:'
 export const FLOW_KEEPALIVE_MAX_BYTES = 65_536
 

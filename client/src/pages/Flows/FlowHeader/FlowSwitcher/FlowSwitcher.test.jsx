@@ -9,6 +9,8 @@ import FlowSwitcher from './FlowSwitcher.jsx'
 const FLOWS_URL_RE = /\/api\/flows$/
 const RELEASE_NOTES_RE = /Release notes/
 const TRIAGE_RE = /^Triage/
+const OTHER_FLOWS = 'Other flows'
+const LIST_FAILED = 'Failed to list the flows.'
 
 function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
@@ -34,7 +36,7 @@ describe('FlowSwitcher', () => {
       </MemoryRouter>
     )
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Other flows' }))
+    await userEvent.click(await screen.findByRole('button', { name: OTHER_FLOWS }))
 
     expect(screen.getByRole('link', { name: RELEASE_NOTES_RE })).toHaveAttribute('href', flowRunsPath(4))
     expect(screen.queryByRole('link', { name: TRIAGE_RE })).toBeNull()
@@ -43,7 +45,7 @@ describe('FlowSwitcher', () => {
 
     expect(screen.queryByRole('link', { name: RELEASE_NOTES_RE })).toBeNull()
 
-    await userEvent.click(screen.getByRole('button', { name: 'Other flows' }))
+    await userEvent.click(screen.getByRole('button', { name: OTHER_FLOWS }))
     await userEvent.click(screen.getByRole('link', { name: RELEASE_NOTES_RE }))
 
     expect(screen.queryByRole('link', { name: RELEASE_NOTES_RE })).toBeNull()
@@ -64,7 +66,7 @@ describe('FlowSwitcher', () => {
       </MemoryRouter>
     )
 
-    expect(screen.getByRole('button', { name: 'Other flows', hidden: true })).toBeDisabled()
+    expect(screen.getByRole('button', { name: OTHER_FLOWS, hidden: true })).toBeDisabled()
 
     await settle()
 
@@ -73,12 +75,12 @@ describe('FlowSwitcher', () => {
       method: 'GET',
       headers: { Authorization: 'Bearer tok' },
     })
-    expect(screen.queryByRole('button', { name: 'Other flows' })).toBeNull()
-    expect(screen.getByRole('button', { name: 'Other flows', hidden: true })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: OTHER_FLOWS })).toBeNull()
+    expect(screen.getByRole('button', { name: OTHER_FLOWS, hidden: true })).toBeDisabled()
   })
 
   it('says why the other flows could not be loaded', async () => {
-    global.fetch = vi.fn().mockResolvedValue(respond({ error: 'Failed to list the flows.' }, 500))
+    global.fetch = vi.fn().mockResolvedValue(respond({ error: LIST_FAILED }, 500))
 
     render(
       <MemoryRouter>
@@ -86,7 +88,7 @@ describe('FlowSwitcher', () => {
       </MemoryRouter>
     )
 
-    expect(await screen.findByText('Failed to list the flows.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Other flows' })).toBeDisabled()
+    expect(await screen.findByText(LIST_FAILED)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: OTHER_FLOWS })).toBeDisabled()
   })
 })

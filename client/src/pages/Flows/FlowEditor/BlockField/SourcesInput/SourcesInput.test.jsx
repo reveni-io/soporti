@@ -3,7 +3,9 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import SourcesInput from './SourcesInput.jsx'
 import { fieldsOf } from '../../../block-fields.js'
-import { FLOW_AGENT_BLOCK } from '../../../../../constants.js'
+import { FLOW_AGENT_BLOCK, FLOW_INTEGRATION_PREFIX } from '../../../../../constants.js'
+
+const SHOPIFY = `${FLOW_INTEGRATION_PREFIX}shopify`
 
 describe('SourcesInput', () => {
   it('lets the agent read every source a person can pick until some are turned off', async () => {
@@ -32,7 +34,7 @@ describe('SourcesInput', () => {
     rerender(
       <SourcesInput
         field={sourcesField}
-        value={['integration:shopify']}
+        value={[SHOPIFY]}
         sources={{ integrations, error: null }}
         onChange={onChange}
       />
@@ -44,7 +46,7 @@ describe('SourcesInput', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Notion' }))
 
     expect(onChange).toHaveBeenCalledTimes(2)
-    expect(onChange).toHaveBeenNthCalledWith(1, ['integration:shopify'])
+    expect(onChange).toHaveBeenNthCalledWith(1, [SHOPIFY])
     expect(onChange).toHaveBeenNthCalledWith(2, [])
   })
 

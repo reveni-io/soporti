@@ -8,6 +8,11 @@ const TEST_ORIGIN = 'http://localhost'
 const FLOWS_PATH = '/api/flows'
 const FLOW_TEMPLATES_PATH = '/api/flows/templates'
 const ADMIN_FLOW_TEMPLATES_PATH = '/api/admin/flow-templates'
+const TEMPLATE_NAME = 'Legal replies'
+const TEMPLATE_USE = 'Answers legal emails.'
+const OTHER_FLOW = 'Ops digest'
+const OTHER_USE = 'Sums up the day.'
+const AUTH_HEADERS = { Authorization: 'Bearer tok' }
 
 function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
@@ -41,8 +46,8 @@ describe('AdminFlowTemplates', () => {
       ],
       lines: [],
     }
-    const template = { id: 'a1b2c3d4', name: 'Legal replies', about: 'Answers legal emails.', graph }
-    const flow = { id: 3, name: 'Ops digest', graph }
+    const template = { id: 'a1b2c3d4', name: TEMPLATE_NAME, about: TEMPLATE_USE, graph }
+    const flow = { id: 3, name: OTHER_FLOW, graph }
     let templates = [template]
     let finishSharing
 
@@ -50,7 +55,7 @@ describe('AdminFlowTemplates', () => {
       [`GET ${FLOW_TEMPLATES_PATH}`]: () => respond({ templates }),
       [`GET ${FLOWS_PATH}`]: respond({ flows: [flow] }),
       [`POST ${ADMIN_FLOW_TEMPLATES_PATH}`]: () => {
-        templates = [template, { ...template, id: 'ffffffff', name: 'Ops digest', about: 'Sums up the day.' }]
+        templates = [template, { ...template, id: 'ffffffff', name: OTHER_FLOW, about: OTHER_USE }]
 
         return new Promise(resolve => (finishSharing = () => resolve(respond({ template: templates[1] }, 201))))
       },
@@ -58,24 +63,24 @@ describe('AdminFlowTemplates', () => {
 
     render(<AdminFlowTemplates token="tok" onLogout={vi.fn()} />)
 
-    expect(await screen.findByRole('cell', { name: 'Answers legal emails.' })).toBeInTheDocument()
+    expect(await screen.findByRole('cell', { name: TEMPLATE_USE })).toBeInTheDocument()
     expect(screen.getByRole('cell', { name: '2' })).toBeInTheDocument()
 
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Flow to share' }), 'Ops digest')
-    await userEvent.type(screen.getByRole('textbox', { name: 'What it does' }), 'Sums up the day.')
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Flow to share' }), OTHER_FLOW)
+    await userEvent.type(screen.getByRole('textbox', { name: 'What it does' }), OTHER_USE)
     await userEvent.click(screen.getByRole('button', { name: 'Share with everyone' }))
 
     expect(await screen.findByRole('button', { name: 'Sharing...' })).toBeDisabled()
 
     finishSharing()
 
-    expect(await screen.findByRole('cell', { name: 'Sums up the day.' })).toBeInTheDocument()
+    expect(await screen.findByRole('cell', { name: OTHER_USE })).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: 'What it does' })).toHaveValue('')
 
     const posts = callsTo('POST', ADMIN_FLOW_TEMPLATES_PATH)
 
     expect(posts).toHaveLength(1)
-    expect(JSON.parse(posts[0][1].body)).toEqual({ flowId: 3, about: 'Sums up the day.' })
+    expect(JSON.parse(posts[0][1].body)).toEqual({ flowId: 3, about: OTHER_USE })
   })
 
   it('stops sharing a flow once you confirm, and says why sharing failed', async () => {
@@ -86,8 +91,8 @@ describe('AdminFlowTemplates', () => {
       ],
       lines: [],
     }
-    const template = { id: 'a1b2c3d4', name: 'Legal replies', about: 'Answers legal emails.', graph }
-    const flow = { id: 3, name: 'Ops digest', graph }
+    const template = { id: 'a1b2c3d4', name: TEMPLATE_NAME, about: TEMPLATE_USE, graph }
+    const flow = { id: 3, name: OTHER_FLOW, graph }
     const templatePath = `${ADMIN_FLOW_TEMPLATES_PATH}/${template.id}`
     let templates = [template]
 
@@ -106,20 +111,21 @@ describe('AdminFlowTemplates', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'Delete' }))
 
-    expect(screen.getByText('Stop sharing “Legal replies”?')).toBeInTheDocument()
+    expect(screen.getByText(`Stop sharing “${TEMPLATE_NAME}”?`)).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Yes, delete' }))
 
     expect(await screen.findByText('Nothing shared yet.')).toBeInTheDocument()
-    expect(screen.queryByRole('cell', { name: 'Answers legal emails.' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('cell', { name: TEMPLATE_USE })).not.toBeInTheDocument()
     expect(callsTo('GET', FLOW_TEMPLATES_PATH)).toHaveLength(2)
 
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Flow to share' }), 'Ops digest')
-    await userEvent.type(screen.getByRole('textbox', { name: 'What it does' }), 'Sums up the day.')
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Flow to share' }), OTHER_FLOW)
+    await userEvent.type(screen.getByRole('textbox', { name: 'What it does' }), OTHER_USE)
     await userEvent.click(screen.getByRole('button', { name: 'Share with everyone' }))
 
     expect(await screen.findByText('Flow not found.')).toBeInTheDocument()
     expect(callsTo('DELETE', templatePath)).toHaveLength(1)
+    expect(callsTo('DELETE', templatePath)[0][1]).toEqual({ method: 'DELETE', headers: AUTH_HEADERS })
   })
 
   it('says when nothing is shared and you have no flow to share, or when the list cannot be loaded', async () => {
@@ -148,8 +154,8 @@ describe('AdminFlowTemplates', () => {
   it('keeps the shared flows and their Delete when your own flows cannot be loaded, and says so where you share', async () => {
     const template = {
       id: 'a1b2c3d4',
-      name: 'Legal replies',
-      about: 'Answers legal emails.',
+      name: TEMPLATE_NAME,
+      about: TEMPLATE_USE,
       graph: { blocks: [{ id: 'a', type: FLOW_GMAIL_EMAILS_BLOCK }], lines: [] },
     }
 
@@ -160,11 +166,11 @@ describe('AdminFlowTemplates', () => {
 
     render(<AdminFlowTemplates token="tok" onLogout={vi.fn()} />)
 
-    expect(await screen.findByRole('cell', { name: 'Answers legal emails.' })).toBeInTheDocument()
+    expect(await screen.findByRole('cell', { name: TEMPLATE_USE })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument()
     expect(screen.getByText('Failed to list your flows.')).toBeInTheDocument()
     expect(screen.queryByRole('combobox', { name: 'Flow to share' })).not.toBeInTheDocument()
     expect(callsTo('GET', FLOWS_PATH)).toHaveLength(1)
-    expect(callsTo('GET', FLOWS_PATH)[0][1].headers).toEqual({ Authorization: 'Bearer tok' })
+    expect(callsTo('GET', FLOWS_PATH)[0][1].headers).toEqual(AUTH_HEADERS)
   })
 })
