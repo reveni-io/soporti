@@ -52,6 +52,7 @@ export default function ReviewedPullRequests({ list, activity, now, tab, shownTa
           total={list.total}
           onPage={onPage}
           empty={TABS.find(entry => entry.value === shownTab).empty}
+          isBusy={isUpdating}
         />
       </div>
     </section>

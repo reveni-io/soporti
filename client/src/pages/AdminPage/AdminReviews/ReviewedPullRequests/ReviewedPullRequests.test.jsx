@@ -121,10 +121,10 @@ describe('ReviewedPullRequests', () => {
     expect(onSelectTab).toHaveBeenCalledWith('closed')
   })
 
-  it('keeps the current rows on screen, marked as busy, while another tab or page loads', () => {
+  it('keeps the current rows on screen, marked as busy and without paging, while another tab or page loads', () => {
     render(
       <ReviewedPullRequests
-        list={listWith([pullRequest(1, { review: review(31, { finishedAt: '2027-01-01T11:00:00Z' }) })])}
+        list={listWith([pullRequest(1, { review: review(31, { finishedAt: '2027-01-01T11:00:00Z' }) })], { total: 45 })}
         activity={NO_ACTIVITY}
         now={NOW}
         tab="closed"
@@ -137,6 +137,8 @@ describe('ReviewedPullRequests', () => {
 
     expect(screen.getByRole('table').closest('[aria-busy]')).toHaveAttribute('aria-busy', 'true')
     expect(screen.getByRole('link', { name: 'Change number 1' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled()
   })
 
   it('moves to the next page', async () => {

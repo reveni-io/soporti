@@ -1,4 +1,5 @@
 import {
+  MS_PER_SECOND,
   REVIEW_MARK_APPROVED,
   REVIEW_MARK_CANCELLED,
   REVIEW_MARK_FAILED,
@@ -103,7 +104,7 @@ export function describePlace(position) {
 function describeStart(job, now) {
   const waitMs = new Date(job.startsAt) - now
 
-  return waitMs > 0 ? `starts in ${formatDuration(waitMs)}` : null
+  return waitMs >= MS_PER_SECOND ? `starts in ${formatDuration(waitMs)}` : null
 }
 
 function describeWait(job, now) {

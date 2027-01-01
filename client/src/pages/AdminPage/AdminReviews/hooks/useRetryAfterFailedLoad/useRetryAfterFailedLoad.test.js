@@ -36,6 +36,7 @@ describe('useRetryAfterFailedLoad', () => {
     await advance(INTERVAL_MS)
 
     expect(reload).toHaveBeenCalledTimes(2)
+    expect(reload).toHaveBeenLastCalledWith()
   })
 
   it('stops trying once something is shown', async () => {
@@ -48,12 +49,14 @@ describe('useRetryAfterFailedLoad', () => {
     await advance(INTERVAL_MS)
 
     expect(reload).toHaveBeenCalledTimes(1)
+    expect(reload).toHaveBeenLastCalledWith()
 
     rerender({ hasData: true, error: null, reload, intervalMs: INTERVAL_MS })
 
     await advance(INTERVAL_MS * 3)
 
     expect(reload).toHaveBeenCalledTimes(1)
+    expect(reload).toHaveBeenLastCalledWith()
   })
 
   it('leaves a load that has not failed, or a failure over data still shown, to the polling', async () => {

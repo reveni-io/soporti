@@ -74,6 +74,12 @@ describe('describeRowState', () => {
     expect(describeRowState(rowWith({ status: 'queued' }), { ...ACTIVITY, waiting }).detail).toBe('Starts in 1 min')
   })
 
+  it('gives the place of a push whose start is less than a second away instead of a wait of 0 s', () => {
+    const waiting = [{ reviewId: 40, position: 1, startsAt: '2027-01-01T12:00:00.500Z' }]
+
+    expect(describeRowState(rowWith({ status: 'queued' }), { ...ACTIVITY, waiting }).detail).toBe('Next in line')
+  })
+
   it('shows when a review was posted, how many there are and the commits since', () => {
     const finishedAt = '2027-01-01T11:00:00Z'
 

@@ -7,6 +7,8 @@ import AdminReviews from './AdminReviews.jsx'
 const SERVER_NOW = '2027-01-01T12:00:00.000Z'
 const POLL_INTERVAL_MS = 5000
 const ACTIVITY_PATH = '/api/admin/reviews/activity'
+const OPEN_FIRST_PAGE_PATH = '/api/admin/reviews?tab=open&page=1'
+const CLOSED_FIRST_PAGE_PATH = '/api/admin/reviews?tab=closed&page=1'
 const API_PREFIX_RE = /^.*\/api/
 
 const RUNNING_REVIEW = {
@@ -116,7 +118,7 @@ describe('AdminReviews', () => {
     expect(global.fetch).toHaveBeenCalledTimes(2)
     expect(global.fetch.mock.calls[0][0]).toContain(ACTIVITY_PATH)
     expect(global.fetch.mock.calls[0][1].headers.Authorization).toBe('Bearer tok')
-    expect(listCalls()[0][0]).toContain('/api/admin/reviews?tab=open&page=1')
+    expect(listCalls()[0][0]).toContain(OPEN_FIRST_PAGE_PATH)
   })
 
   it('tells how long ago from the clock of the server, not the one of the browser', async () => {
@@ -149,7 +151,9 @@ describe('AdminReviews', () => {
     )
 
     await userEvent.click(await screen.findByRole('button', { name: 'Next' }))
+
     await vi.waitFor(() => expect(listCalls()).toHaveLength(2))
+
     await userEvent.click(screen.getByRole('button', { name: 'Merged and closed 0' }))
 
     await vi.waitFor(() => expect(listCalls()).toHaveLength(3))
@@ -217,11 +221,11 @@ describe('AdminReviews', () => {
     expect(global.fetch).toHaveBeenCalledTimes(6)
     expect(global.fetch.mock.calls.map(([url]) => url.replace(API_PREFIX_RE, '/api'))).toEqual([
       ACTIVITY_PATH,
-      '/api/admin/reviews?tab=open&page=1',
+      OPEN_FIRST_PAGE_PATH,
       ACTIVITY_PATH,
-      '/api/admin/reviews?tab=open&page=1',
+      OPEN_FIRST_PAGE_PATH,
       ACTIVITY_PATH,
-      '/api/admin/reviews?tab=open&page=1',
+      OPEN_FIRST_PAGE_PATH,
     ])
     expect(global.fetch.mock.calls.every(([, options]) => options.headers.Authorization === 'Bearer tok')).toBe(true)
   })
@@ -256,9 +260,9 @@ describe('AdminReviews', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(screen.getByText('Translate the return portal')).toBeInTheDocument()
     expect(listCalls().map(([url]) => url.replace(API_PREFIX_RE, '/api'))).toEqual([
-      '/api/admin/reviews?tab=open&page=1',
-      '/api/admin/reviews?tab=closed&page=1',
-      '/api/admin/reviews?tab=closed&page=1',
+      OPEN_FIRST_PAGE_PATH,
+      CLOSED_FIRST_PAGE_PATH,
+      CLOSED_FIRST_PAGE_PATH,
     ])
   })
 

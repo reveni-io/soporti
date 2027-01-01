@@ -63,9 +63,11 @@ describe('useReviewList', () => {
         closed.resolve = () => resolve(listBody({ total: 3 }))
       })
     })
+
     const { result } = renderHook(() => useReviewList({ token: 'tok', onLogout: vi.fn() }))
 
     await waitFor(() => expect(result.current.loading).toBe(false))
+
     act(() => result.current.setPage(2))
 
     await waitFor(() => expect(result.current.isUpdating).toBe(false))
@@ -91,6 +93,7 @@ describe('useReviewList', () => {
     const { result } = renderHook(() => useReviewList({ token: 'tok', onLogout: vi.fn() }))
 
     await waitFor(() => expect(result.current.loading).toBe(false))
+
     act(() => result.current.setPage(2))
 
     await waitFor(() => expect(listUrls()).toHaveLength(2))
