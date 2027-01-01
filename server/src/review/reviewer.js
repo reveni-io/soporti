@@ -159,10 +159,12 @@ export async function runReview(trigger, { logger = console, reviewerLogin = nul
 
     const { posted, isInlineInBody } = await postReview(trigger, { review, reviewedSha, logger })
 
-    await resolveFixedThreads(
+    const resolvedThreads = await resolveFixedThreads(
       { repoFullName, prNumber, headSha: reviewedSha, threads: fixedThreads },
       { logger, signal }
     )
+
+    await record.checkedFixes(resolvedThreads, { headSha: reviewedSha })
 
     const delivered = { outcomes: verification.outcomes, placed, posted, isInlineInBody }
     await record.findings(() => describePostedFindings(trigger, delivered, logger))

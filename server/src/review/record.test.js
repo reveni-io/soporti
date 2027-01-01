@@ -6,8 +6,12 @@ const mockCompleteRunningReview = vi.fn()
 const mockUpdateStoredPullRequest = vi.fn()
 const mockCountCommitsSince = vi.fn()
 const mockSaveReviewFindings = vi.fn()
+const mockSaveCheckedFixes = vi.fn()
 const mockSaveFindingThreads = vi.fn()
-vi.mock('../db/pr-review-findings.js', () => ({ saveReviewFindings: mockSaveReviewFindings }))
+vi.mock('../db/pr-review-findings.js', () => ({
+  saveReviewFindings: mockSaveReviewFindings,
+  saveCheckedFixes: mockSaveCheckedFixes,
+}))
 vi.mock('./thread-reading.js', () => ({ saveFindingThreads: mockSaveFindingThreads }))
 vi.mock('./pr-changes.js', () => ({ countCommitsSince: mockCountCommitsSince }))
 vi.mock('../db/pr-reviews.js', () => ({
@@ -48,6 +52,7 @@ describe('createReviewRecord', () => {
     mockUpdateStoredPullRequest.mockResolvedValue({ id: 5, state: 'open' })
     mockCountCommitsSince.mockResolvedValue(undefined)
     mockSaveReviewFindings.mockResolvedValue(undefined)
+    mockSaveCheckedFixes.mockResolvedValue(undefined)
     mockSaveFindingThreads.mockResolvedValue(undefined)
   })
 
@@ -286,6 +291,38 @@ describe('createReviewRecord', () => {
     expect(logger.error).toHaveBeenCalledTimes(1)
     expect(logger.error).toHaveBeenCalledWith(
       `[review] Failed to save the threads of review ${RUN.id}:`,
+      expect.any(Error)
+    )
+  })
+
+  it('saves the threads the review resolved as fixed with the commit it checked', async () => {
+    const threads = [{ ref: 'T1', id: 'PRRT_one', commentId: 4224005529, body: 'Crashes on empty.' }]
+
+    await createReviewRecord(RUN).checkedFixes(threads, { headSha: HEAD_SHA })
+
+    expect(mockSaveCheckedFixes).toHaveBeenCalledTimes(1)
+    expect(mockSaveCheckedFixes).toHaveBeenCalledWith(threads, { headSha: HEAD_SHA })
+  })
+
+  it('saves no fixed threads without a stored review', async () => {
+    const threads = [{ ref: 'T1', id: 'PRRT_one', commentId: 4224005529, body: 'Crashes on empty.' }]
+
+    await createReviewRecord(null).checkedFixes(threads, { headSha: HEAD_SHA })
+
+    expect(mockSaveCheckedFixes).not.toHaveBeenCalled()
+  })
+
+  it('logs fixed threads that cannot be saved and carries on', async () => {
+    mockSaveCheckedFixes.mockRejectedValue(new Error('db down'))
+    const logger = { error: vi.fn() }
+    const threads = [{ ref: 'T1', id: 'PRRT_one', commentId: 4224005529, body: 'Crashes on empty.' }]
+
+    await expect(
+      createReviewRecord(RUN, { logger }).checkedFixes(threads, { headSha: HEAD_SHA })
+    ).resolves.toBeUndefined()
+    expect(logger.error).toHaveBeenCalledTimes(1)
+    expect(logger.error).toHaveBeenCalledWith(
+      `[review] Failed to save the fixed findings of review ${RUN.id}:`,
       expect.any(Error)
     )
   })

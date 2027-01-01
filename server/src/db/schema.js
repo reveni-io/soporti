@@ -992,6 +992,8 @@ export const prReviewFindings = pgTable(
     githubThreadId: text('github_thread_id'),
     threadResolvedBy: text('thread_resolved_by'),
     threadResolvedAt: timestamp('thread_resolved_at', { withTimezone: true }),
+    fixedCheckedSha: text('fixed_checked_sha'),
+    fixedCheckedAt: timestamp('fixed_checked_at', { withTimezone: true }),
     checks: jsonb('checks').notNull().default([]),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
