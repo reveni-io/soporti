@@ -866,76 +866,191 @@ describe('listPullRequestReviews', () => {
 describe('listReviewThreads', () => {
   beforeEach(() => vi.clearAllMocks())
 
-  it('returns each thread with its resolution state, location and comments', async () => {
-    mockGraphql.mockResolvedValue({
+  function threadNode(id, overrides = {}) {
+    return {
+      id,
+      isResolved: false,
+      isOutdated: false,
+      resolvedBy: null,
+      path: 'src/cart.js',
+      line: 12,
+      originalLine: 10,
+      comments: { pageInfo: { hasNextPage: false }, nodes: [] },
+      ...overrides,
+    }
+  }
+
+  function threadsPage(nodes, { hasNextPage = false, endCursor = null, state = 'OPEN', ...pr } = {}) {
+    return {
       repository: {
         pullRequest: {
-          reviewThreads: {
+          state,
+          mergedAt: null,
+          closedAt: null,
+          updatedAt: '2027-01-01T10:00:00Z',
+          ...pr,
+          reviewThreads: { pageInfo: { hasNextPage, endCursor }, nodes },
+        },
+      },
+    }
+  }
+
+  it('returns each thread with who resolved it, its location and every comment with its link and dates', async () => {
+    mockGraphql.mockResolvedValue(
+      threadsPage([
+        threadNode('PRRT_a', {
+          isResolved: true,
+          resolvedBy: { login: 'dev' },
+          comments: {
+            pageInfo: { hasNextPage: false },
             nodes: [
               {
-                id: 'PRRT_a',
-                isResolved: true,
-                isOutdated: false,
-                path: 'src/a.js',
-                line: 12,
-                originalLine: 10,
-                comments: {
-                  nodes: [
-                    { fullDatabaseId: '4224005529', author: { login: 'soporti-bot' }, body: '**[major]** bug' },
-                    { fullDatabaseId: '4224005530', author: { login: 'dev' }, body: 'fixed' },
-                  ],
-                },
+                fullDatabaseId: '4224005529',
+                author: { login: 'soporti-bot' },
+                body: '**[major]** bug',
+                url: 'https://github.com/acme/shop/pull/7#discussion_r4224005529',
+                createdAt: '2027-01-01T09:00:00Z',
+                updatedAt: '2027-01-01T09:05:00Z',
               },
               {
-                id: 'PRRT_b',
-                isResolved: false,
-                isOutdated: true,
-                path: 'src/b.js',
-                line: null,
-                originalLine: 4,
-                comments: { nodes: [{ author: null, body: null }] },
+                fullDatabaseId: '4224005530',
+                author: { login: 'dev' },
+                body: 'fixed',
+                url: 'https://github.com/acme/shop/pull/7#discussion_r4224005530',
+                createdAt: '2027-01-01T09:30:00Z',
+                updatedAt: '2027-01-01T09:30:00Z',
               },
             ],
           },
-        },
-      },
-    })
+        }),
+        threadNode('PRRT_b', {
+          isOutdated: true,
+          path: 'src/b.js',
+          line: null,
+          originalLine: 4,
+          comments: { pageInfo: { hasNextPage: false }, nodes: [{ author: null, body: null }] },
+        }),
+      ])
+    )
 
-    const threads = await listReviewThreads('acme-io/app', 7)
+    const { threads } = await listReviewThreads('acme/shop', 7)
 
-    expect(mockGraphql).toHaveBeenCalledTimes(1)
-    expect(mockGraphql).toHaveBeenCalledWith(expect.stringContaining('reviewThreads'), {
-      owner: 'acme-io',
-      repo: 'app',
-      number: 7,
-    })
     expect(threads).toEqual([
       {
         id: 'PRRT_a',
         isResolved: true,
         isOutdated: false,
-        path: 'src/a.js',
+        resolvedBy: 'dev',
+        path: 'src/cart.js',
         line: 12,
+        hasAllComments: true,
         comments: [
-          { databaseId: '4224005529', author: 'soporti-bot', body: '**[major]** bug' },
-          { databaseId: '4224005530', author: 'dev', body: 'fixed' },
+          {
+            databaseId: '4224005529',
+            author: 'soporti-bot',
+            body: '**[major]** bug',
+            url: 'https://github.com/acme/shop/pull/7#discussion_r4224005529',
+            createdAt: '2027-01-01T09:00:00Z',
+            updatedAt: '2027-01-01T09:05:00Z',
+          },
+          {
+            databaseId: '4224005530',
+            author: 'dev',
+            body: 'fixed',
+            url: 'https://github.com/acme/shop/pull/7#discussion_r4224005530',
+            createdAt: '2027-01-01T09:30:00Z',
+            updatedAt: '2027-01-01T09:30:00Z',
+          },
         ],
       },
       {
         id: 'PRRT_b',
         isResolved: false,
         isOutdated: true,
+        resolvedBy: null,
         path: 'src/b.js',
         line: 4,
-        comments: [{ databaseId: null, author: '', body: '' }],
+        hasAllComments: true,
+        comments: [{ databaseId: null, author: '', body: '', url: null, createdAt: null, updatedAt: null }],
       },
     ])
   })
 
-  it('returns no threads when the PR cannot be found', async () => {
+  it('reads every page of a PR with more than 100 threads, oldest first, following the cursor GitHub returns', async () => {
+    const firstPage = Array.from({ length: 100 }, (_, index) => threadNode(`PRRT_${index}`))
+    mockGraphql
+      .mockResolvedValueOnce(threadsPage(firstPage, { hasNextPage: true, endCursor: 'cursor-100' }))
+      .mockResolvedValueOnce(threadsPage([threadNode('PRRT_100')]))
+
+    const { threads } = await listReviewThreads('acme/shop', 7)
+
+    expect(threads).toHaveLength(101)
+    expect(threads[0].id).toBe('PRRT_0')
+    expect(threads.at(-1).id).toBe('PRRT_100')
+    expect(mockGraphql).toHaveBeenCalledTimes(2)
+    expect(mockGraphql.mock.calls.map(([query, variables]) => [query.includes('first: 100'), variables])).toEqual([
+      [true, { owner: 'acme', repo: 'shop', number: 7, cursor: null }],
+      [true, { owner: 'acme', repo: 'shop', number: 7, cursor: 'cursor-100' }],
+    ])
+  })
+
+  it('fails the whole read when a later page fails, instead of returning the threads of the first one', async () => {
+    mockGraphql
+      .mockResolvedValueOnce(threadsPage([threadNode('PRRT_0')], { hasNextPage: true, endCursor: 'cursor-100' }))
+      .mockRejectedValueOnce(new Error('GraphQL rate limit'))
+
+    await expect(listReviewThreads('acme/shop', 7)).rejects.toThrow('GraphQL rate limit')
+  })
+
+  it('fails when the PR cannot be read, instead of reading it as a PR without threads', async () => {
     mockGraphql.mockResolvedValue({ repository: null })
 
-    expect(await listReviewThreads('acme-io/app', 7)).toEqual([])
+    await expect(listReviewThreads('acme/shop', 7)).rejects.toThrow('Could not read the pull request acme/shop#7.')
+  })
+
+  it('flags a thread whose comments did not all come back, so nobody takes a missing one for a deleted one', async () => {
+    mockGraphql.mockResolvedValue(
+      threadsPage([
+        threadNode('PRRT_long', { comments: { pageInfo: { hasNextPage: true }, nodes: [] } }),
+        threadNode('PRRT_unknown', { comments: null }),
+      ])
+    )
+
+    const { threads } = await listReviewThreads('acme/shop', 7)
+
+    expect(threads.map(({ id, hasAllComments }) => [id, hasAllComments])).toEqual([
+      ['PRRT_long', false],
+      ['PRRT_unknown', false],
+    ])
+  })
+
+  it('returns the state of the PR the same query read, as the REST API names it', async () => {
+    mockGraphql.mockResolvedValueOnce(threadsPage([])).mockResolvedValueOnce(
+      threadsPage([], {
+        state: 'MERGED',
+        mergedAt: '2027-01-01T11:00:00Z',
+        closedAt: '2027-01-01T11:00:00Z',
+        updatedAt: '2027-01-01T11:00:01Z',
+      })
+    )
+
+    const open = await listReviewThreads('acme/shop', 7)
+    const merged = await listReviewThreads('acme/shop', 8)
+
+    expect(open.pullRequest).toEqual({
+      number: 7,
+      state: 'open',
+      merged_at: null,
+      closed_at: null,
+      updated_at: '2027-01-01T10:00:00Z',
+    })
+    expect(merged.pullRequest).toEqual({
+      number: 8,
+      state: 'closed',
+      merged_at: '2027-01-01T11:00:00Z',
+      closed_at: '2027-01-01T11:00:00Z',
+      updated_at: '2027-01-01T11:00:01Z',
+    })
   })
 })
 

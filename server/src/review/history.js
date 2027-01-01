@@ -23,7 +23,7 @@ export async function loadReviewHistory(
   }
 
   try {
-    const [reviews, threads, comments] = await Promise.all([
+    const [reviews, { threads }, comments] = await Promise.all([
       listPullRequestReviews(repoFullName, prNumber),
       listReviewThreads(repoFullName, prNumber),
       listIssueComments(repoFullName, prNumber),

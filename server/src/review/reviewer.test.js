@@ -1862,7 +1862,7 @@ describe('runReview record', () => {
     mockUpdateStoredPullRequest.mockResolvedValue({ id: 5, state: 'open' })
     mockSaveReviewFindings.mockResolvedValue(undefined)
     mockListCommentsOfReview.mockResolvedValue([])
-    mockListReviewThreads.mockResolvedValue([])
+    mockListReviewThreads.mockResolvedValue({ threads: [] })
   })
 
   function savedFindings() {
@@ -1900,10 +1900,12 @@ describe('runReview record', () => {
         .comments.map(({ path, body }, index) => ({ id: 4224005529 + index, path, body }))
         .reverse()
     })
-    mockListReviewThreads.mockResolvedValue([
-      { id: 'PRRT_label', comments: [{ databaseId: '4224005530' }] },
-      { id: 'PRRT_empty', comments: [{ databaseId: '4224005529' }] },
-    ])
+    mockListReviewThreads.mockResolvedValue({
+      threads: [
+        { id: 'PRRT_label', comments: [{ databaseId: '4224005530' }] },
+        { id: 'PRRT_empty', comments: [{ databaseId: '4224005529' }] },
+      ],
+    })
 
     await runReview(trigger(), { logger: silentLogger, review: REVIEW_RUN })
 
