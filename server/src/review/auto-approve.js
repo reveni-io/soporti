@@ -1,10 +1,9 @@
 import { buildGuardTools } from '../agent/guard-tools.js'
+import { REVIEW_EVENT_APPROVE, REVIEW_EVENT_COMMENT } from '../constants.js'
 import { getFileText } from '../github/client.js'
 import { checkContent } from '../guards/check.js'
 import { findGuardByName, listUsableGuards } from '../guards/registry.js'
 
-const APPROVE = 'APPROVE'
-const COMMENT = 'COMMENT'
 const REVIEW_MD_PATH = 'REVIEW.md'
 const HTTP_NOT_FOUND = 404
 const USE_GUARDS_RE = /Use the guards[*_]*:[\s*_]*((?:["“][^"“”]+["”][\s*_,]*)+)/i
@@ -111,8 +110,8 @@ function canGuardsApprove(checks) {
 }
 
 function resolveGuardedEvent(todayEvent, lowRisk, checks) {
-  if (checks.some(hasWarning)) return { event: COMMENT, byGuards: false }
-  if (lowRisk && canGuardsApprove(checks)) return { event: APPROVE, byGuards: true }
+  if (checks.some(hasWarning)) return { event: REVIEW_EVENT_COMMENT, byGuards: false }
+  if (lowRisk && canGuardsApprove(checks)) return { event: REVIEW_EVENT_APPROVE, byGuards: true }
 
   return { event: todayEvent, byGuards: false }
 }
@@ -123,5 +122,5 @@ export function decideAutoApprove({ todayEvent, lowRisk, guardChecks }) {
   const checks = guardChecks.map(toCheck)
   const { event, byGuards } = resolveGuardedEvent(todayEvent, lowRisk, checks)
 
-  return { event, autoApprove: { approve: event === APPROVE, byGuards, lowRisk, checks } }
+  return { event, autoApprove: { approve: event === REVIEW_EVENT_APPROVE, byGuards, lowRisk, checks } }
 }

@@ -23,6 +23,7 @@ import {
   REVIEW_BLOCKING_SEVERITIES,
   REVIEW_CANCELLED_PR_CLOSED,
   REVIEW_EVENT_APPROVE,
+  REVIEW_EVENT_COMMENT,
   REVIEW_PASS_FAILED,
   REVIEW_SEVERITIES,
   REVIEW_STEP_CHECKING,
@@ -257,7 +258,7 @@ function isLowRisk({ candidates, passes }, findings, { notReviewed, failedStanda
 }
 
 function resolveEvent({ overview }, lowRisk) {
-  return overview?.verdict === 'approve' && lowRisk ? REVIEW_EVENT_APPROVE : 'COMMENT'
+  return overview?.verdict === 'approve' && lowRisk ? REVIEW_EVENT_APPROVE : REVIEW_EVENT_COMMENT
 }
 
 function orderFindings(findings) {

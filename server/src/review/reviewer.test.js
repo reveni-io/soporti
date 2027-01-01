@@ -103,6 +103,7 @@ const REVIEW_RUN = { id: 40, attempt: 1 }
 const REVIEW_URL = 'https://github.com/acme/shop/pull/7#pullrequestreview-1'
 const TURN_LIMIT_ERROR = Object.assign(new Error('turns'), { code: 'REVIEW_TURN_LIMIT', maxTurns: 50 })
 const GITHUB_ERROR = Object.assign(new Error('Bad gateway'), { name: 'HttpError', status: 502 })
+const COULD_NOT_COMPLETE_RE = /could not complete/i
 
 const PATCH = [
   '@@ -8,4 +10,5 @@ function checkout() {',
@@ -1841,10 +1842,10 @@ describe('runReview record', () => {
       configured: true,
       stories: [
         {
-          id: '4120',
+          id: 4120,
           story: { name: 'Cart scroll', story_type: 'feature', state: 'Started', description: '', tasks: [] },
         },
-        { id: '4121', story: null },
+        { id: 4121, story: null },
       ],
     })
     mockLoadCiStatus.mockResolvedValue({
@@ -1879,7 +1880,7 @@ describe('runReview record', () => {
       effort: 2,
       ciState: 'pending',
       standards: ['AGENTS.md', 'docs/css.md'],
-      stories: ['4120'],
+      stories: [4120],
       approved: false,
       reviewUrl: REVIEW_URL,
       finishedAt: expect.any(Date),
@@ -1969,7 +1970,7 @@ describe('runReview record', () => {
     await runReview(trigger(), { logger: silentLogger, review: REVIEW_RUN })
 
     expect(statusWrites()).toEqual([expect.objectContaining({ status: 'failed', ...expected })])
-    expect(mockCreateIssueComment).toHaveBeenCalledWith('acme-io/app', 7, expect.stringMatching(/could not complete/i))
+    expect(mockCreateIssueComment).toHaveBeenCalledWith('acme-io/app', 7, expect.stringMatching(COULD_NOT_COMPLETE_RE))
   })
 
   it('records the review as cancelled when the PR is no longer open at its turn', async () => {

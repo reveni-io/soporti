@@ -65,6 +65,7 @@ describe('createReviewRecord', () => {
     record.step('finding')
     await vi.advanceTimersByTimeAsync(1000)
 
+    expect(mockUpdateRunningReview).toHaveBeenCalledTimes(3)
     expect(lastWrite().steps).toEqual([
       { name: 'code', startedAt: '2026-12-31T10:00:00.000Z', durationMs: 14_000 },
       { name: 'reading', startedAt: '2026-12-31T10:00:14.000Z', durationMs: 25_000 },
@@ -86,6 +87,7 @@ describe('createReviewRecord', () => {
     endOverview({ status: 'completed', proposed: null })
     await vi.advanceTimersByTimeAsync(1000)
 
+    expect(mockUpdateRunningReview).toHaveBeenCalledTimes(2)
     expect(lastWrite().passes).toEqual([
       { ...overview, status: 'completed', startedAt: '2026-12-31T10:00:00.000Z', durationMs: 52_000, proposed: null },
       { ...shard, status: 'running', startedAt: '2026-12-31T10:00:00.000Z', durationMs: null, proposed: null },
@@ -95,6 +97,7 @@ describe('createReviewRecord', () => {
     endShard({ status: 'completed', proposed: 3 })
     await vi.advanceTimersByTimeAsync(1000)
 
+    expect(mockUpdateRunningReview).toHaveBeenCalledTimes(3)
     expect(lastWrite().passes[1]).toMatchObject({ status: 'completed', durationMs: 53_000, proposed: 3 })
   })
 
@@ -106,6 +109,7 @@ describe('createReviewRecord', () => {
     record.checkDone()
     await vi.advanceTimersByTimeAsync(0)
 
+    expect(mockUpdateRunningReview).toHaveBeenCalledTimes(1)
     expect(lastWrite()).toMatchObject({ checksTotal: 3, checksDone: 2 })
   })
 
@@ -117,6 +121,7 @@ describe('createReviewRecord', () => {
     record.addUsage({ modelId: 'claude-haiku-5-5', usage: null })
     await vi.advanceTimersByTimeAsync(0)
 
+    expect(mockUpdateRunningReview).toHaveBeenCalledTimes(1)
     expect(lastWrite()).toMatchObject({
       model: 'claude-haiku-5-5',
       inputTokens: 1500,
@@ -135,6 +140,7 @@ describe('createReviewRecord', () => {
     await record.done({ headSha: 'b71e04d', summary: 'Saves the scroll.', approved: false })
     await vi.advanceTimersByTimeAsync(5000)
 
+    expect(mockUpdateRunningReview).toHaveBeenCalledTimes(2)
     expect(lastWrite()).toEqual({
       step: 'posting',
       steps: [{ name: 'posting', startedAt: '2026-12-31T10:00:00.000Z', durationMs: 8000 }],
@@ -155,6 +161,7 @@ describe('createReviewRecord', () => {
   it('redacts secrets from the summary before storing it', async () => {
     await createReviewRecord(RUN).done({ summary: 'Reads ghp_abcdefghijklmnopqrstuvwxyz0123 from the env.' })
 
+    expect(mockUpdateRunningReview).toHaveBeenCalledTimes(1)
     expect(lastWrite().summary).toBe('Reads [redacted] from the env.')
   })
 
@@ -175,12 +182,14 @@ describe('createReviewRecord', () => {
     record.step(step)
     await record.fail(err)
 
+    expect(mockUpdateRunningReview).toHaveBeenCalledTimes(1)
     expect(lastWrite()).toMatchObject({ status: 'failed', reason, step })
   })
 
   it('records a cancelled review with its reason', async () => {
     await createReviewRecord(RUN).cancel('pr_closed')
 
+    expect(mockUpdateRunningReview).toHaveBeenCalledTimes(1)
     expect(lastWrite()).toMatchObject({ status: 'cancelled', reason: 'pr_closed', finishedAt: START })
   })
 
@@ -217,6 +226,7 @@ describe('createReviewRecord', () => {
 
     expect(logger.error).toHaveBeenCalledTimes(1)
     expect(logger.error).toHaveBeenCalledWith('[review] Failed to save the progress of review 40:', expect.any(Error))
+    expect(mockUpdateRunningReview).toHaveBeenCalledTimes(2)
     expect(lastWrite().step).toBe('reading')
   })
 

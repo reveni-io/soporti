@@ -28,6 +28,7 @@ export function traceAgentRun(
 
 function withUsage(err) {
   const usage = extractUsage(err?.state?.usage)
+
   if (usage) err.usage = usage
 
   return err

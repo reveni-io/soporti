@@ -333,6 +333,7 @@ export const MAX_EMAIL_LENGTH = 254
 
 export const REVIEW_TURN_LIMIT_ERROR = 'REVIEW_TURN_LIMIT'
 export const REVIEW_EVENT_APPROVE = 'APPROVE'
+export const REVIEW_EVENT_COMMENT = 'COMMENT'
 export const REVIEW_KIND_MENTION_COMMAND = 'mention_command'
 export const REVIEW_KIND_SYNCHRONIZE = 'synchronize'
 export const REVIEW_KIND_MENTION = 'mention'
