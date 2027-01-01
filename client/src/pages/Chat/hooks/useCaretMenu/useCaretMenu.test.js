@@ -33,6 +33,7 @@ function type(result, text) {
 function press(result, key) {
   const event = { key, preventDefault: vi.fn() }
   let handled
+
   act(() => {
     handled = result.current.menu.onKeyDown(event)
   })
