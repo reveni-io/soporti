@@ -67,12 +67,14 @@ const {
 const { flowAsks } = await import('./schema.js')
 
 const TIME_RAN_OUT = 'Its time ran out, so your answer no longer counts.'
-const ONE_MINUTE_MS = 60_000
-const ONE_SECOND_MS = 1000
+const RUN_ENDED = 'The run ended before anyone answered, so your answer no longer counts.'
 const ASK_TITLE = 'You say yes'
 const ASK_TEXT = 'Send it?'
-const RUN_ENDED = 'The run ended before anyone answered, so your answer no longer counts.'
+
+const ONE_MINUTE_MS = 60_000
+const ONE_SECOND_MS = 1000
 const NOW = '2026-12-21T09:00:00Z'
+
 const ANSWERABLE_WHERE_RE =
   /^\("flow_asks"\."id" = \$1 and "flow_asks"\."user_id" = \$2 and "flow_asks"\."answered_at" is null and /
 

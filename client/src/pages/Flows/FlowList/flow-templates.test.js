@@ -2,11 +2,22 @@ import { describe, it, expect } from 'vitest'
 import {
   BROWSER_TIMEZONE,
   FLOW_GMAIL_EMAILS_BLOCK,
+  FLOW_REFERENCE_PATTERN,
   FLOW_SCHEDULE_BLOCK,
   FLOW_ZENDESK_TICKETS_BLOCK,
   SCHEDULE_WEEKDAYS,
 } from '../../../constants.js'
 import { FLOW_TEMPLATES } from './flow-templates.js'
+import { dataFor } from '../block-fields.js'
+
+const REFERENCE_RE = new RegExp(`(?<![\\w.])${FLOW_REFERENCE_PATTERN}`, 'g')
+
+function textsIn(value) {
+  if (typeof value === 'string') return [value]
+  if (!value || typeof value !== 'object') return []
+
+  return Object.values(value).flatMap(textsIn)
+}
 
 describe('FLOW_TEMPLATES', () => {
   it('draws each template with lines between its own blocks and a block that starts it', () => {
@@ -20,6 +31,24 @@ describe('FLOW_TEMPLATES', () => {
       expect(new Set(blocks.map(block => block.ref)).size).toBe(blocks.length)
       expect(lines.every(line => ids.has(line.from) && ids.has(line.to))).toBe(true)
     }
+  })
+
+  it('only refers to what an earlier block of the same template gives', () => {
+    const references = FLOW_TEMPLATES.flatMap(template => {
+      const graph = template.build()
+
+      return graph.blocks.flatMap(block => {
+        const available = dataFor(block, graph)
+        const used = textsIn(block.values).flatMap(text =>
+          [...text.matchAll(REFERENCE_RE)].map(([reference]) => reference)
+        )
+
+        return used.map(reference => ({ reference, isAvailable: available.includes(reference) }))
+      })
+    })
+
+    expect(references.length).toBeGreaterThan(0)
+    expect(references.filter(({ isAvailable }) => !isAvailable)).toEqual([])
   })
 
   it('starts the scheduled template in the time zone of whoever uses it', () => {

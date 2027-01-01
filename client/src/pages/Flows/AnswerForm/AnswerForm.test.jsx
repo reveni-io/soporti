@@ -2,9 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import AnswerForm from './AnswerForm.jsx'
-import { FLOW_ASK_APPROVAL, FLOW_ASK_QUESTION, FLOW_NO_PORT } from '../../../constants.js'
+import { CONFLICT_STATUS, FLOW_ASK_APPROVAL, FLOW_ASK_QUESTION, FLOW_NO_PORT } from '../../../constants.js'
 
-const CONFLICT_STATUS = 409
 const UNAUTHORIZED_STATUS = 401
 
 function respond(body, status = 200) {

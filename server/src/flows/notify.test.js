@@ -26,12 +26,16 @@ const { notifyFlowAsk, notifyFlowCannotCheck, notifyFlowEnded, notifyFlowMissed,
 const ASK_PATH = `${FLOW_ASKS_PATH}/21`
 const FLOW_PATH = `${FLOWS_PATH}/3`
 const RUNS_PATH = `${FLOW_PATH}/runs`
+
 const FLOW_NAME = 'Urgent tickets'
 const OWNER_SLACK_ID = 'U7'
 const OWNER_EMAIL = 'owner@example.com'
+
 const BASE_URL = 'https://soporti.example.com'
+
 const ASK_TITLE = 'You say yes'
 const ASK_TEXT = 'Send it?'
+
 const FAKE_TOKEN = 'ghp_abcdefghijklmnopqrstuvwxyz123456'
 
 describe('notifyFlowAsk', () => {

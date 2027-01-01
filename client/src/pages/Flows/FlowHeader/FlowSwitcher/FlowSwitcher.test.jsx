@@ -9,6 +9,7 @@ import FlowSwitcher from './FlowSwitcher.jsx'
 const FLOWS_URL_RE = /\/api\/flows$/
 const RELEASE_NOTES_RE = /Release notes/
 const TRIAGE_RE = /^Triage/
+
 const OTHER_FLOWS = 'Other flows'
 const LIST_FAILED = 'Failed to list the flows.'
 

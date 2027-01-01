@@ -47,6 +47,57 @@ describe('useSourceChoices', () => {
     expect(onChange).toHaveBeenCalledWith([])
   })
 
+  it('leaves out a stored source that can no longer be picked, so every source can be turned back on', () => {
+    const integrations = [
+      { id: 'shopify', name: 'Shopify', selectable: true },
+      { id: 'notion', name: 'Notion', selectable: true },
+      { id: 'jira', name: 'Jira', selectable: false },
+    ]
+    const onChange = vi.fn()
+    const jira = `${FLOW_INTEGRATION_PREFIX}jira`
+
+    const { result } = renderHook(() => useSourceChoices({ integrations, value: [jira, SHOPIFY], onChange }))
+
+    expect(result.current.isPicked(jira)).toBe(false)
+    expect(result.current.isPicked(SHOPIFY)).toBe(true)
+
+    result.current.handleToggle(NOTION)
+
+    expect(onChange).toHaveBeenCalledTimes(1)
+    expect(onChange).toHaveBeenCalledWith([])
+  })
+
+  it('shows no source on when none of the stored ones can be picked any more', () => {
+    const integrations = [{ id: 'notion', name: 'Notion', selectable: true }]
+    const onChange = vi.fn()
+
+    const { result } = renderHook(() =>
+      useSourceChoices({ integrations, value: [`${FLOW_INTEGRATION_PREFIX}jira`], onChange })
+    )
+
+    expect(result.current.isPicked(NOTION)).toBe(false)
+
+    result.current.handleToggle(NOTION)
+
+    expect(onChange).toHaveBeenCalledTimes(1)
+    expect(onChange).toHaveBeenCalledWith([])
+  })
+
+  it('keeps a stored source that is not an integration, such as a repo, when a source is turned on', () => {
+    const integrations = [{ id: 'notion', name: 'Notion', selectable: true }]
+    const onChange = vi.fn()
+    const repo = 'acme/shop'
+
+    const { result } = renderHook(() =>
+      useSourceChoices({ integrations, value: [repo, `${FLOW_INTEGRATION_PREFIX}jira`], onChange })
+    )
+
+    result.current.handleToggle(NOTION)
+
+    expect(onChange).toHaveBeenCalledTimes(1)
+    expect(onChange).toHaveBeenCalledWith([repo, NOTION])
+  })
+
   it('offers nothing while the sources load', () => {
     const { result } = renderHook(() => useSourceChoices({ integrations: null, value: [], onChange: vi.fn() }))
 

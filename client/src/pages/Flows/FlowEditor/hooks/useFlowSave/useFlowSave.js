@@ -1,12 +1,31 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { FLOW_KEEPALIVE_MAX_BYTES, FLOW_SAVE_DELAY_MS } from '../../../../../constants.js'
-import { isTemporaryFailure, isUnauthorized, updateFlow } from '../../../../../services/services.js'
+import { isConflict, isTemporaryFailure, isUnauthorized, updateFlow } from '../../../../../services/services.js'
 import { forgetUnsavedDraft, keepUnsavedDraft } from '../../unsaved-drafts.js'
 
 const SAVED = { isSaving: false, error: null }
 const SAVING = { isSaving: true, error: null }
 
-async function writeUntilSaved(token, flowId, { savedRef, pendingRef, isBusyRef, isMountedRef, callbacksRef }) {
+function keepRefused({ savedRef, refusedRef }, draft) {
+  return err => {
+    if (!isConflict(err)) throw err
+
+    savedRef.current = null
+    refusedRef.current = { draft, error: err }
+
+    throw err
+  }
+}
+
+function settledStatus(serialized, { savedRef, refusedRef }) {
+  if (serialized === savedRef.current) return SAVED
+  if (serialized === refusedRef.current?.draft) return { isSaving: false, error: refusedRef.current.error.message }
+
+  return null
+}
+
+async function writeUntilSaved(token, flowId, refs) {
+  const { savedRef, pendingRef, refusedRef, isBusyRef, isMountedRef, callbacksRef } = refs
   let written = null
   let isTurnedOff = false
 
@@ -14,9 +33,13 @@ async function writeUntilSaved(token, flowId, { savedRef, pendingRef, isBusyRef,
   try {
     while (pendingRef.current !== savedRef.current) {
       const sent = pendingRef.current
-      const response = await updateFlow(token, flowId, JSON.parse(sent))
+
+      if (sent === refusedRef.current?.draft) throw refusedRef.current.error
+
+      const response = await updateFlow(token, flowId, JSON.parse(sent)).catch(keepRefused(refs, sent))
 
       savedRef.current = sent
+      refusedRef.current = null
       written = response.flow
       isTurnedOff = isTurnedOff || Boolean(response.turnedOff)
     }
@@ -33,14 +56,15 @@ function fitsKeepalive(body) {
   return new TextEncoder().encode(body).length <= FLOW_KEEPALIVE_MAX_BYTES
 }
 
-function saveBeforeLeaving(token, flowId, { savedRef, pendingRef, isMountedRef, callbacksRef }) {
+function saveBeforeLeaving(token, flowId, { savedRef, pendingRef, refusedRef, isMountedRef, callbacksRef }) {
   const sent = pendingRef.current
 
-  if (sent === savedRef.current) return
+  if (sent === savedRef.current || sent === refusedRef.current?.draft) return
 
   updateFlow(token, flowId, JSON.parse(sent), { keepalive: fitsKeepalive(sent) })
     .then(response => {
       savedRef.current = sent
+      refusedRef.current = null
 
       if (!isMountedRef.current) return
 
@@ -56,6 +80,7 @@ export function useFlowSave({ token, flowId, draft, isUnsaved = false, onSaved, 
   const serialized = JSON.stringify(draft)
   const savedRef = useRef(isUnsaved ? null : serialized)
   const pendingRef = useRef(serialized)
+  const refusedRef = useRef(null)
   const isBusyRef = useRef(false)
   const queueRef = useRef(Promise.resolve())
   const isMountedRef = useRef(true)
@@ -66,7 +91,7 @@ export function useFlowSave({ token, flowId, draft, isUnsaved = false, onSaved, 
 
   const flush = useCallback(() => {
     const write = queueRef.current.then(async () => {
-      await writeUntilSaved(token, flowId, { savedRef, pendingRef, isBusyRef, isMountedRef, callbacksRef })
+      await writeUntilSaved(token, flowId, { savedRef, pendingRef, refusedRef, isBusyRef, isMountedRef, callbacksRef })
 
       if (isMountedRef.current) setStatus(SAVED)
     })
@@ -77,8 +102,10 @@ export function useFlowSave({ token, flowId, draft, isUnsaved = false, onSaved, 
   }, [token, flowId])
 
   useEffect(() => {
-    if (serialized === savedRef.current && !isBusyRef.current) {
-      setStatus(SAVED)
+    const settled = isBusyRef.current ? null : settledStatus(serialized, { savedRef, refusedRef })
+
+    if (settled) {
+      setStatus(settled)
       return
     }
 
@@ -108,7 +135,7 @@ export function useFlowSave({ token, flowId, draft, isUnsaved = false, onSaved, 
 
   useEffect(() => {
     function handlePageHide() {
-      saveBeforeLeaving(token, flowId, { savedRef, pendingRef, isMountedRef, callbacksRef })
+      saveBeforeLeaving(token, flowId, { savedRef, pendingRef, refusedRef, isMountedRef, callbacksRef })
     }
 
     window.addEventListener('pagehide', handlePageHide)

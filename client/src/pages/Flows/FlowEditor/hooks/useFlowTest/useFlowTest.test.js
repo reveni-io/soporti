@@ -13,12 +13,15 @@ import {
 import { useFlowTest } from './useFlowTest.js'
 
 const TWO_POLLS_MS = 2 * FLOW_TEST_POLL_MS
+
 const TESTS_PATH = '/api/flows/3/tests'
 const TEST_RUN_PATH = `${TESTS_PATH}/11`
 const START_TEST_ROUTE = `POST ${TESTS_PATH}`
 const STOP_TEST_ROUTE = `DELETE ${TESTS_PATH}`
 const CHECK_TEST_ROUTE = `GET ${TEST_RUN_PATH}`
+
 const AUTH_HEADERS = { Authorization: 'Bearer tok' }
+
 const SAVE_FAILED = 'Failed to save the flow.'
 const STOPPED = 'You stopped the test.'
 

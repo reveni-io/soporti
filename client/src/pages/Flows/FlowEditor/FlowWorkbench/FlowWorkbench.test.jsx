@@ -92,8 +92,10 @@ const LEFT_INCOMPLETE_RE = /this change left it incomplete/
 const FLOW_OFF_RE = /The flow is off/
 const SLACK_MESSAGE_RE = /Slack message/
 const ZENDESK_TICKETS_RE = /Zendesk tickets/
+
 const AFTER_SAVE_DELAY_MS = 800
 const TEST_END_TIMEOUT_MS = 4000
+
 const AUTHORIZATION = 'Bearer tok'
 const AUTH_HEADERS = { Authorization: AUTHORIZATION }
 const GET_OPTIONS = { method: 'GET', headers: AUTH_HEADERS }

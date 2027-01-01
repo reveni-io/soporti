@@ -7,6 +7,7 @@ const NO_STEP = { runId: null, index: 0 }
 export function useRunSelection({ runs, reload }) {
   const [searchParams, setSearchParams] = useSearchParams()
   const [pickedStep, setPickedStep] = useState(NO_STEP)
+
   const pickedRunId = Number(searchParams.get(FLOW_RUN_PARAM)) || null
   const picked = runs.find(other => other.id === pickedRunId) ?? null
   const run = picked ?? runs[0] ?? null

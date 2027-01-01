@@ -9,6 +9,7 @@ import {
   FLOW_GMAIL_LABEL_BLOCK,
   FLOW_GUARD_BLOCK,
   FLOW_LONG_TEXT_MAX_LENGTH,
+  FLOW_MAX_OUTPUTS,
   FLOW_OPERATOR_CONTAINS,
   FLOW_OPERATOR_IS,
   FLOW_OPERATOR_IS_NOT,
@@ -101,7 +102,7 @@ describe('parseBlockValues', () => {
     [
       { type: FLOW_AGENT_BLOCK, title: 'Triage' },
       { outputs: ['a', 'b', 'c', 'd'] },
-      '"Gives back" in "Triage" must be a list of up to 3 names.',
+      `"Gives back" in "Triage" must be a list of up to ${FLOW_MAX_OUTPUTS} names.`,
     ],
     [
       { type: FLOW_AGENT_BLOCK, title: 'Triage' },

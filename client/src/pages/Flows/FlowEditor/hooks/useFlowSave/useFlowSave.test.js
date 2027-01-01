@@ -1,6 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
-import { FLOW_AGENT_BLOCK, FLOW_KEEPALIVE_MAX_BYTES, FLOW_SAVE_DELAY_MS } from '../../../../../constants.js'
+import {
+  CONFLICT_STATUS,
+  FLOW_AGENT_BLOCK,
+  FLOW_KEEPALIVE_MAX_BYTES,
+  FLOW_SAVE_DELAY_MS,
+} from '../../../../../constants.js'
 import { findUnsavedDraft } from '../../unsaved-drafts.js'
 import { useFlowSave } from './useFlowSave.js'
 
@@ -8,6 +13,8 @@ const FLOW_URL_RE = /\/api\/flows\/3$/
 const OVER_KEEPALIVE_LIMIT = FLOW_KEEPALIVE_MAX_BYTES + 1
 const TOKEN = 'tok'
 const AUTHORIZATION = `Bearer ${TOKEN}`
+const SAVED_ELSEWHERE =
+  'This flow was saved from another tab or device at the same time. Reload the page to see that version, or make another change here to replace it.'
 
 function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
@@ -210,6 +217,142 @@ describe('useFlowSave', () => {
     expect(global.fetch.mock.calls[1][1].body).toBe(
       JSON.stringify({ name: 'Triage tickets', graph: { blocks: [], lines: [] } })
     )
+  })
+
+  it('says a change was not saved when the server kept a save made elsewhere, and leaves that version alone until the next change', async () => {
+    const onSaved = vi.fn()
+    const refused = { name: 'Triage tickets', graph: { blocks: [], lines: [] } }
+    const next = { name: 'Triage all tickets', graph: { blocks: [], lines: [] } }
+
+    global.fetch = vi
+      .fn()
+      .mockResolvedValueOnce(respond({ error: SAVED_ELSEWHERE }, CONFLICT_STATUS))
+      .mockResolvedValue(respond({ flow: { id: 3, enabled: false } }))
+
+    const { result, rerender } = renderHook(({ draft }) => useFlowSave({ token: TOKEN, flowId: 3, draft, onSaved }), {
+      initialProps: { draft: { name: 'Triage', graph: { blocks: [], lines: [] } } },
+    })
+
+    rerender({ draft: refused })
+
+    await act(() => vi.advanceTimersByTimeAsync(FLOW_SAVE_DELAY_MS))
+
+    expect(result.current).toMatchObject({ isSaving: false, error: SAVED_ELSEWHERE })
+    expect(onSaved).not.toHaveBeenCalled()
+
+    window.dispatchEvent(new Event('pagehide'))
+    await act(async () => {
+      await expect(result.current.flush()).rejects.toThrow(SAVED_ELSEWHERE)
+    })
+
+    expect(result.current).toMatchObject({ isSaving: false, error: SAVED_ELSEWHERE })
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+
+    rerender({ draft: next })
+    rerender({ draft: refused })
+
+    expect(result.current).toMatchObject({ isSaving: false, error: SAVED_ELSEWHERE })
+
+    await act(() => vi.advanceTimersByTimeAsync(FLOW_SAVE_DELAY_MS))
+
+    expect(result.current).toMatchObject({ isSaving: false, error: SAVED_ELSEWHERE })
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+
+    rerender({ draft: next })
+
+    await act(() => vi.advanceTimersByTimeAsync(FLOW_SAVE_DELAY_MS))
+
+    expect(result.current).toMatchObject({ isSaving: false, error: null })
+
+    rerender({ draft: refused })
+
+    await act(() => vi.advanceTimersByTimeAsync(FLOW_SAVE_DELAY_MS))
+
+    expect(global.fetch).toHaveBeenCalledTimes(3)
+    expect(global.fetch.mock.calls.slice(1).map(([, options]) => options.body)).toEqual([
+      JSON.stringify(next),
+      JSON.stringify(refused),
+    ])
+    expect(result.current).toMatchObject({ isSaving: false, error: null })
+  })
+
+  it('saves the flow as it was when the change the server refused is undone, since the server now holds the other version', async () => {
+    const before = { name: 'Triage', graph: { blocks: [], lines: [] } }
+
+    global.fetch = vi
+      .fn()
+      .mockResolvedValueOnce(respond({ error: SAVED_ELSEWHERE }, CONFLICT_STATUS))
+      .mockResolvedValue(respond({ flow: { id: 3, enabled: false } }))
+
+    const { result, rerender } = renderHook(
+      ({ draft }) => useFlowSave({ token: TOKEN, flowId: 3, draft, onSaved: vi.fn() }),
+      { initialProps: { draft: before } }
+    )
+
+    rerender({ draft: { name: 'Triage tickets', graph: { blocks: [], lines: [] } } })
+
+    await act(() => vi.advanceTimersByTimeAsync(FLOW_SAVE_DELAY_MS))
+
+    rerender({ draft: before })
+
+    expect(result.current).toMatchObject({ isSaving: true, error: null })
+
+    await act(() => vi.advanceTimersByTimeAsync(FLOW_SAVE_DELAY_MS))
+
+    expect(global.fetch).toHaveBeenCalledTimes(2)
+    expect(global.fetch.mock.calls[1][1].body).toBe(JSON.stringify(before))
+    expect(result.current).toMatchObject({ isSaving: false, error: null })
+  })
+
+  it('sends nothing and keeps nothing when the editor closes on the change the server refused', async () => {
+    global.fetch = vi.fn().mockResolvedValue(respond({ error: SAVED_ELSEWHERE }, CONFLICT_STATUS))
+
+    const { rerender, unmount } = renderHook(
+      ({ draft }) => useFlowSave({ token: TOKEN, flowId: 3, draft, onSaved: vi.fn() }),
+      { initialProps: { draft: { name: 'Triage', graph: { blocks: [], lines: [] } } } }
+    )
+
+    rerender({ draft: { name: 'Triage tickets', graph: { blocks: [], lines: [] } } })
+
+    await act(() => vi.advanceTimersByTimeAsync(FLOW_SAVE_DELAY_MS))
+
+    unmount()
+
+    await act(() => vi.advanceTimersByTimeAsync(FLOW_SAVE_DELAY_MS))
+
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(findUnsavedDraft(3)).toBeNull()
+  })
+
+  it('saves a change made while the save the server refused was on its way', async () => {
+    const onSaved = vi.fn()
+    const later = { name: 'Triage all tickets', graph: { blocks: [], lines: [] } }
+    let answerRefused
+
+    global.fetch = vi
+      .fn()
+      .mockReturnValueOnce(new Promise(resolve => (answerRefused = resolve)))
+      .mockResolvedValue(respond({ flow: { id: 3, enabled: false } }))
+
+    const { result, rerender } = renderHook(({ draft }) => useFlowSave({ token: TOKEN, flowId: 3, draft, onSaved }), {
+      initialProps: { draft: { name: 'Triage', graph: { blocks: [], lines: [] } } },
+    })
+
+    rerender({ draft: { name: 'Triage tickets', graph: { blocks: [], lines: [] } } })
+
+    await act(() => vi.advanceTimersByTimeAsync(FLOW_SAVE_DELAY_MS))
+
+    rerender({ draft: later })
+
+    await act(async () => {
+      answerRefused(respond({ error: SAVED_ELSEWHERE }, CONFLICT_STATUS))
+      await vi.advanceTimersByTimeAsync(FLOW_SAVE_DELAY_MS)
+    })
+
+    expect(global.fetch).toHaveBeenCalledTimes(2)
+    expect(global.fetch.mock.calls[1][1].body).toBe(JSON.stringify(later))
+    expect(onSaved).toHaveBeenCalledTimes(1)
+    expect(result.current).toMatchObject({ isSaving: false, error: null })
   })
 
   it('says why a change was not saved, and logs out when the session is gone', async () => {

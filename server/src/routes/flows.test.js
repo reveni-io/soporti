@@ -412,7 +412,7 @@ describe('flows routes', () => {
       expect(res.body).toEqual({ error: FLOW_NOT_FOUND })
     })
 
-    it('keeps a save that arrived later and answers an older one with the flow as it is stored', async () => {
+    it('keeps a save that arrived later and refuses an older one, so the editor does not say it saved', async () => {
       const flow = { id: 3, name: 'Urgent tickets to Slack', enabled: true, graph: { blocks: [], lines: [] } }
       const newer = { ...flow, name: 'Urgent tickets to Slack, checked' }
 
@@ -423,8 +423,11 @@ describe('flows routes', () => {
         .put('/3')
         .send({ name: flow.name, graph: { blocks: [], lines: [] } })
 
-      expect(res.status).toBe(200)
-      expect(res.body).toEqual({ flow: newer, turnedOff: false })
+      expect(res.status).toBe(409)
+      expect(res.body).toEqual({
+        error:
+          'This flow was saved from another tab or device at the same time. Reload the page to see that version, or make another change here to replace it.',
+      })
       expect(getFlow).toHaveBeenCalledTimes(2)
       expect(getFlow.mock.calls).toEqual([
         [3, 1],

@@ -4,7 +4,13 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import WaitingAsk from './WaitingAsk.jsx'
 import { flowAskPath } from '../../../block-catalog.js'
-import { FLOW_ASK_APPROVAL, FLOW_ASK_QUESTION, FLOW_NO_PORT, FLOW_YES_PORT } from '../../../../../constants.js'
+import {
+  CONFLICT_STATUS,
+  FLOW_ASK_APPROVAL,
+  FLOW_ASK_QUESTION,
+  FLOW_NO_PORT,
+  FLOW_YES_PORT,
+} from '../../../../../constants.js'
 
 const ANSWER_URL_RE = /\/api\/flow-asks\/5\/answer$/
 
@@ -59,7 +65,9 @@ describe('WaitingAsk', () => {
       createdAt: '2026-12-18T17:20:00.000Z',
     }
 
-    global.fetch = vi.fn().mockResolvedValue(respond({ error: 'This question already has an answer.' }, 409))
+    global.fetch = vi
+      .fn()
+      .mockResolvedValue(respond({ error: 'This question already has an answer.' }, CONFLICT_STATUS))
 
     render(
       <MemoryRouter>

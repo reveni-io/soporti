@@ -70,23 +70,28 @@ const WAIT_OPTIONS = [
   ...WAIT_LIMITS.map(limit => FLOW_WAIT_TIMES.find(time => time.value === limit)),
   { value: FLOW_TIME_NONE, name: 'No limit' },
 ]
+
 const MODE_OPTIONS = [
   { value: FLOW_TICKET_MODE, name: 'Once per ticket' },
   { value: FLOW_EACH_MESSAGE_MODE, name: 'Each time the customer writes' },
 ]
+
 const GMAIL_MODE_OPTIONS = [
   { value: FLOW_THREAD_MODE, name: 'Once per conversation' },
   { value: FLOW_EACH_MESSAGE_MODE, name: 'Each new email' },
 ]
+
 const GMAIL_ACTION_OPTIONS = [
   { value: FLOW_GMAIL_DRAFT, name: 'Save a draft' },
   { value: FLOW_GMAIL_SEND, name: 'Send it' },
 ]
+
 const OPERATOR_OPTIONS = [
   { value: FLOW_OPERATOR_IS, name: 'is' },
   { value: FLOW_OPERATOR_IS_NOT, name: 'is not' },
   { value: FLOW_OPERATOR_CONTAINS, name: 'contains' },
 ]
+
 const SHORTCUT_OPTIONS = [
   { value: FLOW_SHORTCUT_BUG, name: 'New bug' },
   { value: FLOW_SHORTCUT_FEATURE, name: 'New feature' },
@@ -317,8 +322,11 @@ export function sourceChoices(integrations, picked) {
     .filter(integration => integration.selectable)
     .map(integration => ({ value: `${FLOW_INTEGRATION_PREFIX}${integration.id}`, name: integration.name }))
   const allSources = options.map(option => option.value)
+  const stillPickable = picked.filter(
+    source => !source.startsWith(FLOW_INTEGRATION_PREFIX) || allSources.includes(source)
+  )
 
-  return { options, allSources, on: picked.length > 0 ? picked : allSources }
+  return { options, allSources, on: picked.length > 0 ? stillPickable : allSources }
 }
 
 export function nextOutputName(names) {

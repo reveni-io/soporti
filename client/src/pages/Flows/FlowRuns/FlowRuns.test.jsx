@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom'
 import {
   FLOW_AGENT_BLOCK,
   FLOW_CONDITION_BLOCK,
+  FLOW_INTEGRATION_PREFIX,
   FLOW_OUT_PORT,
   FLOW_RUNS_POLL_MS,
   FLOW_RUN_DONE,
@@ -59,6 +60,7 @@ const IS_IT_URGENT_RE = /Is it urgent\?/
 const SAVED_IN_ANOTHER_TAB_RE = /Tickets saved in another tab/
 const TELL_THE_TEAM_RE = /Tell the team/
 const TICKETS_AS_THEY_WERE_RE = /Tickets as they were/
+
 const GO_ON = 'Go on from this block'
 const LOADING = 'Loading...'
 const BLOCK_DETAILS = 'What the block got and gave'
@@ -67,6 +69,7 @@ const RUNS = 'Runs'
 const FITS_ALL = 'Fits a, b, c'
 const DIAGRAM_REGION = 'Flow'
 const NO_RUNS = 'No runs yet. Run it now, or turn it on and it runs on its own.'
+
 const GET_FLOW = 'GET /api/flows/3'
 const GET_RUNS = 'GET /api/flows/3/runs'
 const GET_INTEGRATIONS = 'GET /api/integrations'
@@ -252,7 +255,7 @@ describe('FlowRuns', () => {
     const graph = {
       blocks: [
         flow.graph.blocks[0],
-        { ...flow.graph.blocks[1], values: { sources: ['integration:notion'] } },
+        { ...flow.graph.blocks[1], values: { sources: [`${FLOW_INTEGRATION_PREFIX}notion`] } },
         flow.graph.blocks[2],
       ],
       lines: [],

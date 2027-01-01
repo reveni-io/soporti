@@ -43,6 +43,8 @@ const SAMPLE_FIELDS = ['subject', 'customer', 'body']
 const INVALID_TEST_ID = 'Invalid test ID.'
 const TEST_NOT_FOUND = 'Test not found.'
 const FLOW_CHANGED = 'The flow changed while it was being turned on. Turn it on again.'
+const FLOW_SAVED_ELSEWHERE =
+  'This flow was saved from another tab or device at the same time. Reload the page to see that version, or make another change here to replace it.'
 
 const ALREADY_WENT_ON = 'This run already went on from that block: open the newer run.'
 const FLOW_BUSY = `This flow already has ${FLOW_MAX_RUNNING} runs at work. Run it again when one of them ends.`
@@ -277,11 +279,9 @@ router.put('/:id', refuseWhileImpersonating, async (req, res) => {
 
     if (flow) return res.json({ flow, turnedOff: saved.enabled && !isReady })
 
-    const newer = await getFlow(req.flowId, req.user.id)
+    if (await getFlow(req.flowId, req.user.id)) return res.status(409).json({ error: FLOW_SAVED_ELSEWHERE })
 
-    if (!newer) return res.status(404).json({ error: FLOW_NOT_FOUND })
-
-    res.json({ flow: newer, turnedOff: false })
+    res.status(404).json({ error: FLOW_NOT_FOUND })
   } catch (err) {
     console.error('Failed to update a flow:', err)
     res.status(500).json({ error: 'Failed to update the flow.' })
