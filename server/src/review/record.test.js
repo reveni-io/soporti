@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { REVIEW_OUTPUT_ERROR, REVIEW_TURN_LIMIT_ERROR } from '../constants.js'
 
 const mockUpdateRunningReview = vi.fn()
 vi.mock('../db/pr-reviews.js', () => ({ updateRunningReview: mockUpdateRunningReview }))
@@ -172,7 +173,7 @@ describe('createReviewRecord', () => {
   })
 
   it.each([
-    ['the turn limit', 'finding', Object.assign(new Error('turns'), { code: 'REVIEW_TURN_LIMIT' }), 'turn_limit'],
+    ['the turn limit', 'finding', Object.assign(new Error('turns'), { code: REVIEW_TURN_LIMIT_ERROR }), 'turn_limit'],
     [
       'GitHub not answering',
       'reading',
@@ -184,7 +185,7 @@ describe('createReviewRecord', () => {
     [
       'an answer without the expected output',
       'finding',
-      Object.assign(new Error('no output'), { code: 'REVIEW_OUTPUT' }),
+      Object.assign(new Error('no output'), { code: REVIEW_OUTPUT_ERROR }),
       'other',
     ],
     ['anything else', 'code', new Error('ENOSPC'), 'other'],
@@ -238,7 +239,10 @@ describe('createReviewRecord', () => {
     await vi.advanceTimersByTimeAsync(PROGRESS_INTERVAL_MS)
 
     expect(logger.error).toHaveBeenCalledTimes(1)
-    expect(logger.error).toHaveBeenCalledWith('[review] Failed to save the progress of review 40:', expect.any(Error))
+    expect(logger.error).toHaveBeenCalledWith(
+      `[review] Failed to save the progress of review ${RUN.id}:`,
+      expect.any(Error)
+    )
     expect(mockUpdateRunningReview).toHaveBeenCalledTimes(2)
     expect(lastWrite().step).toBe('reading')
   })
@@ -251,6 +255,6 @@ describe('createReviewRecord', () => {
     await expect(createReviewRecord(RUN, { logger }).fail(new Error('boom'))).resolves.toBeUndefined()
 
     expect(logger.error).toHaveBeenCalledTimes(1)
-    expect(logger.error).toHaveBeenCalledWith('[review] Failed to save the end of review 40:', expect.any(Error))
+    expect(logger.error).toHaveBeenCalledWith(`[review] Failed to save the end of review ${RUN.id}:`, expect.any(Error))
   })
 })

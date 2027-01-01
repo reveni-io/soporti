@@ -113,7 +113,7 @@ function resolvedModel(modelSettings, finalAnswerModelSettings = { ...modelSetti
 
 const { recordAgentRun } = await import('../db/agent-runs.js')
 const { buildReviewInstructions } = await import('./prompt.js')
-const { MAX_PAGE_CHARS } = await import('../constants.js')
+const { MAX_PAGE_CHARS, REVIEW_OUTPUT_ERROR, REVIEW_TURN_LIMIT_ERROR } = await import('../constants.js')
 const { buildRepoTools, buildDataTools, buildDiffTools, buildReviewToolkit, runReviewAgent } =
   await import('./agent.js')
 
@@ -679,7 +679,7 @@ describe('runReviewAgent', () => {
     const err = await runReviewAgent(agentRun()).catch(error => error)
 
     expect(err.message).toMatch(/no output.*turn limit/i)
-    expect(err.code).toBe('REVIEW_OUTPUT')
+    expect(err.code).toBe(REVIEW_OUTPUT_ERROR)
 
     expect(recordAgentRun).toHaveBeenCalledTimes(1)
     expect(recordAgentRun).toHaveBeenCalledWith({
@@ -703,7 +703,7 @@ describe('runReviewAgent', () => {
 
     const err = await runReviewAgent(agentRun({ onUsage })).catch(e => e)
 
-    expect(err.code).toBe('REVIEW_TURN_LIMIT')
+    expect(err.code).toBe(REVIEW_TURN_LIMIT_ERROR)
     expect(onUsage).toHaveBeenCalledTimes(1)
     expect(onUsage).toHaveBeenCalledWith({
       modelId: REVIEW_MODEL_ID,
@@ -718,7 +718,7 @@ describe('runReviewAgent', () => {
     const err = await runReviewAgent(agentRun()).catch(e => e)
 
     expect(err.message).toBe('The run hit the turn limit of 42 turns.')
-    expect(err.code).toBe('REVIEW_TURN_LIMIT')
+    expect(err.code).toBe(REVIEW_TURN_LIMIT_ERROR)
     expect(err.maxTurns).toBe(42)
     expect(err.cause).toBe(cause)
     expect(recordAgentRun).toHaveBeenCalledTimes(1)
@@ -804,7 +804,7 @@ describe('runReviewAgent', () => {
     const err = await runReviewAgent(options).catch(e => e)
 
     expect(err.message).toBe('The run hit the turn limit of 42 turns.')
-    expect(err.code).toBe('REVIEW_TURN_LIMIT')
+    expect(err.code).toBe(REVIEW_TURN_LIMIT_ERROR)
     expect(err.cause).toBeInstanceOf(MockMaxTurnsExceededError)
     expect(recordAgentRun).toHaveBeenCalledWith({
       channel: 'pr_review',

@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { createThrottledWriter } from './throttled-writer.js'
 
 const INTERVAL_MS = 1000
+const LONG_WAIT_MS = 5000
 
 describe('createThrottledWriter', () => {
   beforeEach(() => {
@@ -41,7 +42,7 @@ describe('createThrottledWriter', () => {
     writer.schedule()
     await vi.advanceTimersByTimeAsync(0)
     writer.schedule()
-    await vi.advanceTimersByTimeAsync(5000)
+    await vi.advanceTimersByTimeAsync(LONG_WAIT_MS)
 
     expect(write).toHaveBeenCalledTimes(1)
 
@@ -60,7 +61,7 @@ describe('createThrottledWriter', () => {
     writer.schedule()
     await writer.close()
     writer.schedule()
-    await vi.advanceTimersByTimeAsync(5000)
+    await vi.advanceTimersByTimeAsync(LONG_WAIT_MS)
 
     expect(write).toHaveBeenCalledTimes(2)
   })
@@ -74,7 +75,7 @@ describe('createThrottledWriter', () => {
     writer.schedule()
     writer.cancel()
     writer.schedule()
-    await vi.advanceTimersByTimeAsync(5000)
+    await vi.advanceTimersByTimeAsync(LONG_WAIT_MS)
 
     expect(write).toHaveBeenCalledTimes(1)
   })

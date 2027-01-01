@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { REVIEW_TURN_LIMIT_ERROR } from '../constants.js'
 
 const mockGetPullRequest = vi.fn()
 const mockListPullRequestFiles = vi.fn()
@@ -103,7 +104,9 @@ const { runReview } = await import('./reviewer.js')
 const REVIEW_RUN = { id: 40, attempt: 1 }
 const REVIEW_URL = 'https://github.com/acme/shop/pull/7#pullrequestreview-1'
 const REVIEW_MODEL_ID = 'claude-haiku-5-5'
-const TURN_LIMIT_ERROR = Object.assign(new Error('turns'), { code: 'REVIEW_TURN_LIMIT', maxTurns: 50 })
+const ABORT_SETTLE_MS = 20
+const PROGRESS_WRITE_SETTLE_MS = 5
+const TURN_LIMIT_ERROR = Object.assign(new Error('turns'), { code: REVIEW_TURN_LIMIT_ERROR, maxTurns: 50 })
 const GITHUB_ERROR = Object.assign(new Error('Bad gateway'), { name: 'HttpError', status: 502 })
 const COULD_NOT_COMPLETE_RE = /could not complete/i
 
@@ -794,7 +797,7 @@ describe('runReview', () => {
     setupHappyPath()
     mockRunReviewTeam.mockRejectedValue(
       Object.assign(new Error('The review hit the turn limit of 50 turns.'), {
-        code: 'REVIEW_TURN_LIMIT',
+        code: REVIEW_TURN_LIMIT_ERROR,
         maxTurns: 50,
       })
     )
@@ -2002,7 +2005,7 @@ describe('runReview record', () => {
     })
 
     await runReview(trigger(), { logger: silentLogger, signal: controller.signal, review: REVIEW_RUN })
-    await new Promise(resolve => setTimeout(resolve, 20))
+    await new Promise(resolve => setTimeout(resolve, ABORT_SETTLE_MS))
 
     expect(statusWrites()).toHaveLength(0)
   })
@@ -2020,7 +2023,7 @@ describe('runReview record', () => {
     setupHappyPath()
     mockUpdateRunningReview.mockRejectedValue(new Error('db down'))
     mockRunReviewTeam.mockImplementation(async () => {
-      await new Promise(resolve => setTimeout(resolve, 5))
+      await new Promise(resolve => setTimeout(resolve, PROGRESS_WRITE_SETTLE_MS))
 
       return reviewed()
     })

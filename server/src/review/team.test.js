@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { REVIEW_TURN_LIMIT_ERROR } from '../constants.js'
 
 const mockRunReviewAgent = vi.fn()
 const mockBuildDiffTools = vi.fn()
@@ -731,7 +732,7 @@ describe('runReviewTeam', () => {
 
   it('fails the review with the first finder error when every finder fails', async () => {
     const turnLimit = Object.assign(new Error('The run hit the turn limit of 42 turns.'), {
-      code: 'REVIEW_TURN_LIMIT',
+      code: REVIEW_TURN_LIMIT_ERROR,
       maxTurns: 42,
     })
     respondByLens({ overview: overviewOutput(), correctness: turnLimit, security: new Error('model unavailable') })
