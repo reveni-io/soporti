@@ -29,6 +29,7 @@ const SUGGESTION_SUMMARIES = new Set(['📝 Committable suggestion', '🛠️ Pr
 const PROMPT_SUMMARY = '🤖 Prompt for AI Agents'
 const FINDING_SECTIONS = new Set([EVIDENCE_SUMMARY, ...SUGGESTION_SUMMARIES, PROMPT_SUMMARY])
 const PROMPT_SEPARATOR = '\n\n'
+const PROMPT_PATH_PREFIX = 'In @'
 const KINDS_BY_TRIGGER = new Map([
   ['label', REVIEW_KIND_LABELED],
   ['mention', REVIEW_KIND_MENTION_COMMAND],
@@ -71,7 +72,7 @@ export function readPublishedReview(body) {
 }
 
 function readLocation(prompt, path) {
-  const prefix = `In @${path}`
+  const prefix = `${PROMPT_PATH_PREFIX}${path}`
   const location = prompt.startsWith(prefix) ? LOCATION_RE.exec(prompt.slice(prefix.length)) : null
 
   if (!location) return null
