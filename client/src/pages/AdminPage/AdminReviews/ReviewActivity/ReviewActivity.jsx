@@ -21,12 +21,20 @@ const PHASE_SIZES = [1, 1, 3, 1, 1]
 const WAITING_LIST_ID = 'review-activity-waiting'
 const CHEVRON_SIZE = 16
 
+function waitingClassOf(count, isOpen) {
+  if (count === 0) return 'review-activity__waiting'
+  if (isOpen) return 'review-activity__waiting review-activity__waiting--foldable'
+
+  return 'review-activity__waiting review-activity__waiting--foldable review-activity__waiting--folded'
+}
+
 export default function ReviewActivity({ activity, now }) {
   const [isWaitingOpen, setIsWaitingOpen] = useState(false)
   const { waiting } = activity
-  const waitingClass = isWaitingOpen
-    ? 'review-activity__waiting review-activity__waiting--open'
-    : 'review-activity__waiting'
+
+  function handleToggleWaiting() {
+    setIsWaitingOpen(open => !open)
+  }
 
   return (
     <section className="card review-activity" aria-label="Right now">
@@ -38,14 +46,14 @@ export default function ReviewActivity({ activity, now }) {
             className="review-activity__toggle"
             aria-expanded={isWaitingOpen}
             aria-controls={WAITING_LIST_ID}
-            onClick={() => setIsWaitingOpen(open => !open)}
+            onClick={handleToggleWaiting}
           >
             {waiting.length} waiting
             <Icon name="chevron-down" size={CHEVRON_SIZE} className="review-activity__chevron" />
           </button>
         )}
       </div>
-      <div id={WAITING_LIST_ID} className={waitingClass}>
+      <div id={WAITING_LIST_ID} className={waitingClassOf(waiting.length, isWaitingOpen)}>
         <h2 className="review-activity__heading">Waiting</h2>
         <WaitingList waiting={waiting} now={now} />
       </div>

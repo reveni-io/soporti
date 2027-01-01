@@ -108,6 +108,7 @@ export function describeProgress(run, { isShort = false } = {}) {
 
 export function stepFillPercent(run) {
   const counts = countsOf(run)
+
   if (!counts?.total) return 0
 
   return Math.round((counts.done / counts.total) * PERCENT)

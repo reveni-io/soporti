@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import ReviewActivity from './ReviewActivity.jsx'
 
 const NOW = new Date('2027-01-01T12:00:00Z')
+const RESTART_TEXT_RE = /^Started again at \d{1,2}:\d{2}.*, after an update of Soporti\. Nothing was lost\.$/
 
 const RUNNING_REVIEW = {
   jobId: 7,
@@ -98,9 +99,7 @@ describe('ReviewActivity', () => {
 
     render(<ReviewActivity activity={activityWith({ running: [restarted] })} now={NOW} />)
 
-    expect(
-      screen.getByText(/^Started again at \d{1,2}:\d{2}.*, after an update of Soporti\. Nothing was lost\.$/)
-    ).toBeInTheDocument()
+    expect(screen.getByText(RESTART_TEXT_RE)).toBeInTheDocument()
   })
 
   it('shows an answer to a question as such, without steps, and says it takes a place', () => {
