@@ -11,7 +11,7 @@ import { loadPullRequestContext, refreshTrigger } from './pr-context.js'
 import { buildReviewToolkit } from './agent.js'
 import { runReviewTeam } from './team.js'
 import { verifyFindings } from './verify.js'
-import { renderInlineComment, renderReviewBody, renderWalkthrough } from './render.js'
+import { classifyMergeRisk, renderInlineComment, renderReviewBody, renderWalkthrough } from './render.js'
 import { buildReviewerSuggestion } from './reviewer-suggestions.js'
 import { upsertWalkthrough } from './walkthrough.js'
 import { resolveFixedThreads, selectFixedThreads } from './fixed-threads.js'
@@ -24,6 +24,11 @@ import {
   REVIEW_CANCELLED_PR_CLOSED,
   REVIEW_PASS_FAILED,
   REVIEW_SEVERITIES,
+  REVIEW_STEP_CHECKING,
+  REVIEW_STEP_CODE,
+  REVIEW_STEP_FINDING,
+  REVIEW_STEP_POSTING,
+  REVIEW_STEP_READING,
   REVIEW_TURN_LIMIT_ERROR,
 } from '../constants.js'
 
@@ -41,6 +46,7 @@ export async function runReview(trigger, { logger = console, reviewerLogin = nul
   const eyesId = await addEyes(repoFullName, prNumber, logger)
 
   try {
+    record.step(REVIEW_STEP_CODE)
     const pr = await getPullRequest(repoFullName, prNumber)
     if (pr.state !== 'open') {
       logger.log(`[review] Skipping ${dedupeKey}: PR is ${pr.state}`)
@@ -57,6 +63,7 @@ export async function runReview(trigger, { logger = console, reviewerLogin = nul
     }
 
     workspace = await acquireWorkspace(repoFullName, prNumber, logger)
+    record.step(REVIEW_STEP_READING)
     const context = await loadPullRequestContext(current, { workspace, reviewerLogin, logger })
     const { files, classifiedFiles, changedFiles, rootPath, standards, spec, history, ciStatus } = context
     reviewedSha = context.trigger.headSha
@@ -69,6 +76,7 @@ export async function runReview(trigger, { logger = console, reviewerLogin = nul
       rootPath,
       diffBaseSha: context.diffBaseSha,
       signal,
+      progress: record,
       logger,
     }
 
@@ -91,10 +99,12 @@ export async function runReview(trigger, { logger = console, reviewerLogin = nul
       rootPath,
       overviewTools: [...guards.tools, reviewerSuggestion.tool],
     })
+    record.step(REVIEW_STEP_FINDING)
     const team = await runReviewTeam({ ...scope, toolkit, standards, spec, history, ciStatus })
 
     signal?.throwIfAborted()
 
+    record.step(REVIEW_STEP_CHECKING)
     const verification = await verifyFindings(team.candidates, { ...scope, toolkit })
     const findings = orderFindings(verification.findings)
 
@@ -126,24 +136,26 @@ export async function runReview(trigger, { logger = console, reviewerLogin = nul
       context: { trigger: current, history, headSha: reviewedSha, standards, spec, reviewerLogin },
     }
 
+    record.step(REVIEW_STEP_POSTING)
     const reviewers = event === 'APPROVE' ? null : reviewerSuggestion.read()
     const walkthrough = renderWalkthrough({ ...review, ciStatus, reviewerLogin, reviewers })
     await upsertWalkthrough({ repoFullName, prNumber, reviewerLogin, body: walkthrough }, { logger })
 
     signal?.throwIfAborted()
 
-    await postReview(trigger, { review, reviewedSha, logger })
+    const posted = await postReview(trigger, { review, reviewedSha, logger })
 
     await resolveFixedThreads(
       { repoFullName, prNumber, headSha: reviewedSha, threads: fixedThreads },
       { logger, signal }
     )
 
-    await record.done({ headSha: reviewedSha })
+    await record.done(describeResult({ review, posted, workspace, ciStatus, spec }))
     logger.log(`[review] Done ${dedupeKey}: ${event}, ${findings.length} finding(s)`)
   } catch (err) {
     if (signal?.aborted) {
       logger.log(`[review] Superseded ${dedupeKey}: a newer review request replaced it; posting nothing`)
+      record.abandon()
       return
     }
 
@@ -152,16 +164,39 @@ export async function runReview(trigger, { logger = console, reviewerLogin = nul
     logger.error(`[review] Failed ${dedupeKey}:${logCause}`, err)
 
     await postReviewFailure({ ...trigger, headSha: reviewedSha }, { logger, turnLimit })
-    await record.fail()
+    await record.fail(err)
   } finally {
     await removeEyes(repoFullName, prNumber, eyesId, logger)
     await workspace?.release()
   }
 }
 
+function describeResult({ review, posted, workspace, ciStatus, spec }) {
+  const { overview, findings } = review.output
+
+  return {
+    headSha: review.context.headSha,
+    isPrHead: workspace ? workspace.isPrHead : null,
+    summary: overview?.walkthrough ?? null,
+    risk: classifyMergeRisk(findings, review.coverage, review.passes).level.toLowerCase(),
+    effort: overview?.effort ?? null,
+    ciState: worstCheckState(ciStatus),
+    standards: [...new Set(review.passes.flatMap(pass => pass.standardsPaths ?? []))],
+    stories: spec.stories.map(entry => entry.id),
+    approved: review.event === 'APPROVE',
+    reviewUrl: posted.html_url ?? null,
+  }
+}
+
+function worstCheckState(ciStatus) {
+  const [worst] = ciStatus?.checks ?? []
+
+  return worst?.state ?? null
+}
+
 async function postReview({ repoFullName, prNumber, dedupeKey }, { review, reviewedSha, logger }) {
   try {
-    await createPullRequestReview(repoFullName, prNumber, {
+    return await createPullRequestReview(repoFullName, prNumber, {
       commitId: reviewedSha,
       body: renderReviewBody(review),
       event: review.event,
@@ -170,7 +205,7 @@ async function postReview({ repoFullName, prNumber, dedupeKey }, { review, revie
   } catch (err) {
     if (err.status !== 422) throw err
     logger.warn(`[review] Inline review rejected for ${dedupeKey} (${err.message}); retrying body-only`)
-    await createPullRequestReview(repoFullName, prNumber, {
+    return createPullRequestReview(repoFullName, prNumber, {
       commitId: reviewedSha,
       body: renderReviewBody({ ...review, isInlineInBody: true }),
       event: review.event,

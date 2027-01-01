@@ -51,18 +51,19 @@ export async function trackAgentRun(
 
   const durationMs = Date.now() - startTime
   const failure = failureReason?.(result) ?? null
+  const usage = sumUsage([extractUsage(result?.state?.usage), ...nestedUsage])
 
   await recordAgentRun({
     channel,
     status: failure ? RUN_STATUS_ERROR : RUN_STATUS_OK,
     subject,
     userId,
-    usage: sumUsage([extractUsage(result?.state?.usage), ...nestedUsage]),
+    usage,
     durationMs,
     tools: [...toolNamesFromResult(result), ...toolNames(nestedToolCalls)],
   })
 
   if (failure) throw new Error(failure)
 
-  return { result, durationMs }
+  return { result, durationMs, usage }
 }

@@ -43,6 +43,7 @@ export async function verifyFindings(candidates, { logger = console, ...options 
   const skipped = skipOverflow(clusters.slice(MAX_VERIFIED_CLUSTERS).flat(), logger)
 
   const runs = verifiedClusters.flatMap(cluster => REVIEW_VERIFIER_FOCUSES.map(focus => ({ cluster, focus })))
+  scope.progress?.planChecks(runs.length)
   const verdicts = await mapWithLeader(runs, MAX_PARALLEL_VERIFICATIONS, (run, onAnswerStart) =>
     runVerifier(run, scope, onAnswerStart)
   )
@@ -141,6 +142,8 @@ async function runVerifier({ cluster, focus }, scope, onAnswerStart) {
 
     scope.logger.warn(`[review] The ${focus} verifier could not verify ${describeEntries(cluster)} (${err.message})`)
     return new Map()
+  } finally {
+    scope.progress?.checkDone()
   }
 }
 
@@ -159,6 +162,7 @@ function runVerifierAgent({ cluster, focus }, scope, onAnswerStart) {
     maxTurns: Math.min(MAX_VERIFIER_TURNS, config.review.maxTurns),
     signal: AbortSignal.any([scope.signal, AbortSignal.timeout(VERIFICATION_TIMEOUT_MS)].filter(Boolean)),
     onAnswerStart,
+    onUsage: scope.progress?.addUsage,
     logger: scope.logger,
   })
 }

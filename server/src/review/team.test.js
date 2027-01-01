@@ -486,6 +486,53 @@ describe('runReviewTeam', () => {
     }
   })
 
+  it('tells the progress every pass it plans and what it looks at, then when each starts, ends and what it proposed', async () => {
+    const standards = { documents: [{ path: 'REVIEW.md', content: 'No comments.' }], notInlined: [] }
+    const files = [file('src/a.js', 1000), file('src/b.js', 1000)]
+    const planned = []
+    const ended = []
+    const progress = {
+      planPasses: vi.fn(passes => planned.push(...passes)),
+      startPass: vi.fn(position => result => ended.push({ ...planned[position], ...result })),
+      addUsage: vi.fn(),
+    }
+    respondByLens({
+      overview: overviewOutput(),
+      correctness: { findings: [finding({ path: 'src/a.js' }), finding({ path: 'src/b.js' })], note: '' },
+      security: new Error('model unavailable'),
+      standards: ({ task }) => {
+        const issue = finding({ path: 'src/a.js', category: 'standards' })
+
+        return { findings: task.includes('"src/a.js"') ? [issue] : [], note: '' }
+      },
+    })
+
+    await runReviewTeam(teamOptions({ files, standards, progress }))
+
+    expect(progress.planPasses).toHaveBeenCalledTimes(1)
+    expect(progress.startPass.mock.calls.map(([position]) => position).sort()).toEqual([0, 1, 2, 3, 4, 5])
+    expect(planned).toEqual([
+      { lens: 'overview', part: null, parts: null, paths: null },
+      { lens: 'correctness', part: 1, parts: 2, paths: ['src/a.js'] },
+      { lens: 'correctness', part: 2, parts: 2, paths: ['src/b.js'] },
+      { lens: 'security', part: null, parts: null, paths: null },
+      { lens: 'standards', part: null, parts: null, paths: ['src/a.js'] },
+      { lens: 'standards', part: null, parts: null, paths: ['src/b.js'] },
+    ])
+    expect(ended).toHaveLength(6)
+    expect(ended).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ lens: 'overview', status: 'completed', proposed: null }),
+        expect.objectContaining({ lens: 'correctness', part: 1, status: 'completed', proposed: 2 }),
+        expect.objectContaining({ lens: 'correctness', part: 2, status: 'completed', proposed: 2 }),
+        expect.objectContaining({ lens: 'security', status: 'failed', proposed: null }),
+        expect.objectContaining({ lens: 'standards', paths: ['src/a.js'], status: 'completed', proposed: 1 }),
+        expect.objectContaining({ lens: 'standards', paths: ['src/b.js'], status: 'completed', proposed: 0 }),
+      ])
+    )
+    expect(mockRunReviewAgent.mock.calls.map(([options]) => options.onUsage)).toEqual(Array(6).fill(progress.addUsage))
+  })
+
   it('shards the correctness pass of a big PR into contiguous groups of files, ignoring generated ones', async () => {
     const files = [
       file('src/a.js', 1000),

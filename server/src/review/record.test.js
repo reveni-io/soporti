@@ -6,13 +6,26 @@ vi.mock('../db/pr-reviews.js', () => ({ updateRunningReview: mockUpdateRunningRe
 const { createReviewRecord } = await import('./record.js')
 
 const RUN = { id: 40, attempt: 2 }
-const NOW = new Date('2026-12-31T10:00:00Z')
+const START = new Date('2026-12-31T10:00:00.000Z')
+const NO_TOKENS = { inputTokens: 0, outputTokens: 0, cachedInputTokens: 0, cacheWriteTokens: 0 }
+
+function writes() {
+  return mockUpdateRunningReview.mock.calls.map(([, fields]) => fields)
+}
+
+function lastWrite() {
+  return writes().at(-1)
+}
+
+function usage(inputTokens, outputTokens, cachedInputTokens = 0, cacheWriteTokens = 0) {
+  return { requests: 1, inputTokens, outputTokens, cachedInputTokens, cacheWriteTokens }
+}
 
 describe('createReviewRecord', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.useFakeTimers({ toFake: ['Date'] })
-    vi.setSystemTime(NOW)
+    vi.useFakeTimers()
+    vi.setSystemTime(START)
     mockUpdateRunningReview.mockResolvedValue(undefined)
   })
 
@@ -20,44 +33,200 @@ describe('createReviewRecord', () => {
     vi.useRealTimers()
   })
 
-  it('records a finished review as done with its result and when it ended', async () => {
-    await createReviewRecord(RUN).done({ headSha: 'b71e04d' })
+  it('writes the progress of the run at once, then at most once per second with the latest state', async () => {
+    const record = createReviewRecord(RUN)
+
+    record.step('code')
+    await vi.advanceTimersByTimeAsync(0)
+    record.step('reading')
+    record.planChecks(6)
+    await vi.advanceTimersByTimeAsync(500)
 
     expect(mockUpdateRunningReview).toHaveBeenCalledTimes(1)
-    expect(mockUpdateRunningReview).toHaveBeenCalledWith(RUN, { headSha: 'b71e04d', status: 'done', finishedAt: NOW })
+
+    await vi.advanceTimersByTimeAsync(500)
+
+    expect(mockUpdateRunningReview).toHaveBeenCalledTimes(2)
+    expect(mockUpdateRunningReview).toHaveBeenNthCalledWith(1, RUN, expect.objectContaining({ step: 'code' }))
+    expect(mockUpdateRunningReview).toHaveBeenNthCalledWith(
+      2,
+      RUN,
+      expect.objectContaining({ step: 'reading', checksTotal: 6 })
+    )
   })
 
-  it('records a failed review with a known cause', async () => {
-    await createReviewRecord(RUN).fail()
+  it('records each step with when it started and how long it took', async () => {
+    const record = createReviewRecord(RUN)
 
-    expect(mockUpdateRunningReview).toHaveBeenCalledTimes(1)
-    expect(mockUpdateRunningReview).toHaveBeenCalledWith(RUN, { status: 'failed', reason: 'other', finishedAt: NOW })
+    record.step('code')
+    await vi.advanceTimersByTimeAsync(14_000)
+    record.step('reading')
+    await vi.advanceTimersByTimeAsync(25_000)
+    record.step('finding')
+    await vi.advanceTimersByTimeAsync(1000)
+
+    expect(lastWrite().steps).toEqual([
+      { name: 'code', startedAt: '2026-12-31T10:00:00.000Z', durationMs: 14_000 },
+      { name: 'reading', startedAt: '2026-12-31T10:00:14.000Z', durationMs: 25_000 },
+      { name: 'finding', startedAt: '2026-12-31T10:00:39.000Z', durationMs: null },
+    ])
+  })
+
+  it('records every planned pass with what it looks at, then its status, how long it took and what it proposed', async () => {
+    const record = createReviewRecord(RUN)
+    const overview = { lens: 'overview', part: null, parts: null, paths: null }
+    const shard = { lens: 'correctness', part: 1, parts: 2, paths: ['src/cart/CartDrawer.jsx'] }
+    const security = { lens: 'security', part: null, parts: null, paths: null }
+    const waiting = { status: 'waiting', startedAt: null, durationMs: null, proposed: null }
+
+    record.planPasses([overview, shard, security])
+    const endOverview = record.startPass(0)
+    const endShard = record.startPass(1)
+    await vi.advanceTimersByTimeAsync(52_000)
+    endOverview({ status: 'completed', proposed: null })
+    await vi.advanceTimersByTimeAsync(1000)
+
+    expect(lastWrite().passes).toEqual([
+      { ...overview, status: 'completed', startedAt: '2026-12-31T10:00:00.000Z', durationMs: 52_000, proposed: null },
+      { ...shard, status: 'running', startedAt: '2026-12-31T10:00:00.000Z', durationMs: null, proposed: null },
+      { ...security, ...waiting },
+    ])
+
+    endShard({ status: 'completed', proposed: 3 })
+    await vi.advanceTimersByTimeAsync(1000)
+
+    expect(lastWrite().passes[1]).toMatchObject({ status: 'completed', durationMs: 53_000, proposed: 3 })
+  })
+
+  it('counts the checks planned and the ones done', async () => {
+    const record = createReviewRecord(RUN)
+
+    record.planChecks(3)
+    record.checkDone()
+    record.checkDone()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(lastWrite()).toMatchObject({ checksTotal: 3, checksDone: 2 })
+  })
+
+  it('adds up the tokens of every agent run and keeps the model they ran on', async () => {
+    const record = createReviewRecord(RUN)
+
+    record.addUsage({ modelId: 'claude-haiku-5-5', usage: usage(1000, 50, 800, 100) })
+    record.addUsage({ modelId: 'claude-haiku-5-5', usage: usage(500, 20, 400) })
+    record.addUsage({ modelId: 'claude-haiku-5-5', usage: null })
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(lastWrite()).toMatchObject({
+      model: 'claude-haiku-5-5',
+      inputTokens: 1500,
+      outputTokens: 70,
+      cachedInputTokens: 1200,
+      cacheWriteTokens: 100,
+    })
+  })
+
+  it('records a done review with its result after the last progress, and writes no progress after it', async () => {
+    const record = createReviewRecord(RUN)
+
+    record.step('posting')
+    await vi.advanceTimersByTimeAsync(8000)
+    record.checkDone()
+    await record.done({ headSha: 'b71e04d', summary: 'Saves the scroll.', approved: false })
+    await vi.advanceTimersByTimeAsync(5000)
+
+    expect(lastWrite()).toEqual({
+      step: 'posting',
+      steps: [{ name: 'posting', startedAt: '2026-12-31T10:00:00.000Z', durationMs: 8000 }],
+      passes: [],
+      checksDone: 1,
+      checksTotal: 0,
+      model: null,
+      ...NO_TOKENS,
+      headSha: 'b71e04d',
+      summary: 'Saves the scroll.',
+      approved: false,
+      status: 'done',
+      finishedAt: new Date('2026-12-31T10:00:08.000Z'),
+    })
+    expect(writes().filter(fields => fields.status)).toHaveLength(1)
+  })
+
+  it('redacts secrets from the summary before storing it', async () => {
+    await createReviewRecord(RUN).done({ summary: 'Reads ghp_abcdefghijklmnopqrstuvwxyz0123 from the env.' })
+
+    expect(lastWrite().summary).toBe('Reads [redacted] from the env.')
+  })
+
+  it.each([
+    ['the turn limit', 'finding', Object.assign(new Error('turns'), { code: 'REVIEW_TURN_LIMIT' }), 'turn_limit'],
+    [
+      'GitHub not answering',
+      'reading',
+      Object.assign(new Error('Bad gateway'), { name: 'HttpError' }),
+      'github_unavailable',
+    ],
+    ['the model not answering while it looks for problems', 'finding', new Error('overloaded'), 'model_unavailable'],
+    ['the model not answering while it checks them', 'checking', new Error('overloaded'), 'model_unavailable'],
+    ['anything else', 'code', new Error('ENOSPC'), 'other'],
+  ])('records a failure from %s with the step it failed on', async (_label, step, err, reason) => {
+    const record = createReviewRecord(RUN)
+
+    record.step(step)
+    await record.fail(err)
+
+    expect(lastWrite()).toMatchObject({ status: 'failed', reason, step })
   })
 
   it('records a cancelled review with its reason', async () => {
     await createReviewRecord(RUN).cancel('pr_closed')
 
-    expect(mockUpdateRunningReview).toHaveBeenCalledTimes(1)
-    expect(mockUpdateRunningReview).toHaveBeenCalledWith(RUN, {
-      status: 'cancelled',
-      reason: 'pr_closed',
-      finishedAt: NOW,
-    })
+    expect(lastWrite()).toMatchObject({ status: 'cancelled', reason: 'pr_closed', finishedAt: START })
   })
 
-  it('writes nothing without a stored review', async () => {
-    await createReviewRecord(null).done({ headSha: 'b71e04d' })
+  it('stops writing once abandoned and never touches the state', async () => {
+    const record = createReviewRecord(RUN)
+
+    record.step('finding')
+    record.abandon()
+    record.checkDone()
+    await vi.advanceTimersByTimeAsync(5000)
 
     expect(mockUpdateRunningReview).not.toHaveBeenCalled()
   })
 
-  it('logs a failed write instead of throwing', async () => {
+  it('writes nothing without a stored review', async () => {
+    const record = createReviewRecord(null)
+
+    record.step('code')
+    await vi.advanceTimersByTimeAsync(1000)
+    await record.done({ headSha: 'b71e04d' })
+
+    expect(mockUpdateRunningReview).not.toHaveBeenCalled()
+  })
+
+  it('logs a failed progress write and keeps writing the next ones', async () => {
+    const logger = { error: vi.fn() }
+    const record = createReviewRecord(RUN, { logger })
+    mockUpdateRunningReview.mockRejectedValueOnce(new Error('db down'))
+
+    record.step('code')
+    await vi.advanceTimersByTimeAsync(0)
+    record.step('reading')
+    await vi.advanceTimersByTimeAsync(1000)
+
+    expect(logger.error).toHaveBeenCalledTimes(1)
+    expect(logger.error).toHaveBeenCalledWith('[review] Failed to save the progress of review 40:', expect.any(Error))
+    expect(lastWrite().step).toBe('reading')
+  })
+
+  it('logs a failed final write instead of throwing', async () => {
     mockUpdateRunningReview.mockRejectedValue(new Error('db down'))
     const logger = { error: vi.fn() }
 
-    await expect(createReviewRecord(RUN, { logger }).fail()).resolves.toBeUndefined()
+    await expect(createReviewRecord(RUN, { logger }).fail(new Error('boom'))).resolves.toBeUndefined()
 
     expect(logger.error).toHaveBeenCalledTimes(1)
-    expect(logger.error).toHaveBeenCalledWith('[review] Failed to save how review 40 ended:', expect.any(Error))
+    expect(logger.error).toHaveBeenCalledWith('[review] Failed to save the end of review 40:', expect.any(Error))
   })
 })

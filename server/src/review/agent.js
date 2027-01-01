@@ -348,9 +348,10 @@ export async function runReviewAgent({
   maxTurns,
   signal,
   onAnswerStart = null,
+  onUsage = null,
   logger = console,
 }) {
-  const [{ model, modelSettings, finalAnswerModelSettings }, breakpoint] = await Promise.all([
+  const [{ modelId, model, modelSettings, finalAnswerModelSettings }, breakpoint] = await Promise.all([
     resolveModelForAgent({ channel: LLM_CHANNEL_REVIEW }),
     cacheBreakpoint({ channel: LLM_CHANNEL_REVIEW }),
   ])
@@ -402,7 +403,10 @@ export async function runReviewAgent({
 
   try {
     const trace = { sessionId: subject, question: `${name} on ${subject}` }
-    const { result } = await trackAgentRun({ channel, subject, failureReason }, () => traceAgentRun(trace, runAgent))
+    const { result, usage } = await trackAgentRun({ channel, subject, failureReason }, () =>
+      traceAgentRun(trace, runAgent)
+    )
+    onUsage?.({ modelId, usage })
 
     return { output: result.finalOutput, wrappedUp, unreadStandards: [...pending.keys()] }
   } catch (err) {

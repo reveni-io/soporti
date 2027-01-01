@@ -338,6 +338,30 @@ describe('verifyFindings', () => {
     ])
   })
 
+  it('tells the progress how many checks it will run and counts each one done, the failed ones too', async () => {
+    voteWith({
+      'call-path': new Error('model unavailable'),
+      reproduction: { F1: verdict('F1'), F2: verdict('F2') },
+      refutation: { F1: verdict('F1'), F2: verdict('F2') },
+    })
+    const counted = { total: null, done: 0 }
+    const progress = {
+      planChecks: vi.fn(total => {
+        counted.total = total
+      }),
+      checkDone: vi.fn(() => {
+        counted.done += 1
+      }),
+      addUsage: vi.fn(),
+    }
+
+    await verifyFindings([finding(), finding({ line: 40 })], scope({ progress }))
+
+    expect(counted).toEqual({ total: 6, done: 6 })
+    expect(progress.planChecks).toHaveBeenCalledTimes(1)
+    expect(mockRunReviewAgent.mock.calls.map(([options]) => options.onUsage)).toEqual(Array(6).fill(progress.addUsage))
+  })
+
   it('lets the verifiers that answered decide when one of them fails', async () => {
     voteWith({
       'call-path': new Error('model unavailable'),

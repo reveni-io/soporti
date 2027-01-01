@@ -634,6 +634,23 @@ describe('runReviewAgent', () => {
     })
   })
 
+  it('hands the model it ran on and the tokens it spent to the caller', async () => {
+    mockResolveModel.mockResolvedValueOnce({ ...resolvedModel({}), modelId: 'claude-haiku-5-5' })
+    mockRunStreamed.mockResolvedValue({
+      finalOutput: reviewOutput({ note: 'ok' }),
+      state: { usage: { requests: 4, inputTokens: 40_000, outputTokens: 1500 } },
+    })
+    const onUsage = vi.fn()
+
+    await runReviewAgent(agentRun({ onUsage }))
+
+    expect(onUsage).toHaveBeenCalledTimes(1)
+    expect(onUsage).toHaveBeenCalledWith({
+      modelId: 'claude-haiku-5-5',
+      usage: { requests: 4, inputTokens: 40_000, outputTokens: 1500, cachedInputTokens: 0, cacheWriteTokens: 0 },
+    })
+  })
+
   it('throws and records the tokens it burnt when the run produces no final output', async () => {
     mockRunStreamed.mockResolvedValueOnce({
       finalOutput: undefined,

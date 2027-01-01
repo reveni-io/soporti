@@ -1,4 +1,5 @@
 import { saveVersionProgress } from '../db/video-versions.js'
+import { createThrottledWriter } from '../progress/throttled-writer.js'
 
 const WRITE_INTERVAL_MS = 1000
 const MAX_EVENTS = 50
@@ -18,18 +19,9 @@ function clip(text) {
 }
 
 export function createProgressReporter(version, { save = saveVersionProgress, onCancelRequested = () => {} } = {}) {
-  const state = {
-    pending: {},
-    events: Array.isArray(version.events) ? version.events : [],
-    lastWrite: 0,
-    timer: null,
-    writing: Promise.resolve(),
-    closed: false,
-  }
+  const state = { pending: {}, events: Array.isArray(version.events) ? version.events : [] }
 
   async function write() {
-    state.timer = null
-    state.lastWrite = Date.now()
     const fields = { ...state.pending, events: state.events }
     state.pending = {}
 
@@ -42,21 +34,11 @@ export function createProgressReporter(version, { save = saveVersionProgress, on
     }
   }
 
-  function enqueueWrite() {
-    state.writing = state.writing.then(write)
-    return state.writing
-  }
-
-  function schedule() {
-    if (state.closed || state.timer) return
-
-    const wait = Math.max(0, state.lastWrite + WRITE_INTERVAL_MS - Date.now())
-    state.timer = setTimeout(enqueueWrite, wait)
-  }
+  const writer = createThrottledWriter(write, { intervalMs: WRITE_INTERVAL_MS })
 
   function update(fields) {
     Object.assign(state.pending, fields)
-    schedule()
+    writer.schedule()
   }
 
   function step(text) {
@@ -65,19 +47,8 @@ export function createProgressReporter(version, { save = saveVersionProgress, on
 
   function event(text) {
     state.events = [...state.events, { at: new Date().toISOString(), text: clip(text) }].slice(-MAX_EVENTS)
-    schedule()
+    writer.schedule()
   }
 
-  async function close() {
-    if (state.closed) return state.writing
-
-    state.closed = true
-    if (state.timer) {
-      clearTimeout(state.timer)
-      enqueueWrite()
-    }
-    return state.writing
-  }
-
-  return { update, step, event, close }
+  return { update, step, event, close: writer.close }
 }

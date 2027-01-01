@@ -12,17 +12,27 @@ beforeEach(() => {
 })
 
 describe('trackAgentRun', () => {
-  it('records the usage, duration and tool names the run reported', async () => {
+  it('records the usage, duration and tool names the run reported, and returns the usage', async () => {
     const runResult = {
       finalOutput: 'done',
       state: { usage: { requests: 2, inputTokens: 900, outputTokens: 30 } },
       newItems: [{ type: 'tool_call_item', rawItem: { name: 'search_code' } }],
     }
 
-    const { result, durationMs } = await trackAgentRun({ channel: 'web', subject: 'acme/app#3' }, async () => runResult)
+    const { result, durationMs, usage } = await trackAgentRun(
+      { channel: 'web', subject: 'acme/app#3' },
+      async () => runResult
+    )
 
     expect(result).toBe(runResult)
     expect(durationMs).toBeGreaterThanOrEqual(0)
+    expect(usage).toEqual({
+      requests: 2,
+      inputTokens: 900,
+      outputTokens: 30,
+      cachedInputTokens: 0,
+      cacheWriteTokens: 0,
+    })
     expect(recordAgentRun).toHaveBeenCalledTimes(1)
     expect(recordAgentRun).toHaveBeenCalledWith({
       channel: 'web',

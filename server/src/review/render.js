@@ -459,7 +459,7 @@ function renderCappedList(entries) {
   return [...shown.map(entry => `- ${entry}`), renderMore(entries.length, shown.length)].filter(Boolean).join('\n')
 }
 
-function classifyMergeRisk(findings, coverage, passes) {
+export function classifyMergeRisk(findings, coverage, passes) {
   const { notReviewed } = coverage
   const [mostSevere] = sortBySeverity(findings)
   const failedChecks = describeSearchFailure(coverage) ?? describeFailedFinders(passes)
