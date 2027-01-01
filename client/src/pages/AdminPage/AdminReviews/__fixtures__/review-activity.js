@@ -1,3 +1,11 @@
+export const idleReviewActivityFixture = {
+  concurrency: 1,
+  webhookConfigured: true,
+  running: [],
+  waiting: [],
+  lastFinishedAt: null,
+}
+
 export const runningReviewFixture = {
   jobId: 7,
   reviewId: 40,

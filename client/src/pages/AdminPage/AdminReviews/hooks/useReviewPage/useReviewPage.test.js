@@ -1,17 +1,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
+import { idleReviewActivityFixture } from '../../__fixtures__/review-activity.js'
 import { useReviewPage } from './useReviewPage.js'
 
 const SERVER_NOW = '2027-01-01T12:00:00.000Z'
 const POLL_INTERVAL_MS = 5000
-const ACTIVITY = {
-  now: SERVER_NOW,
-  concurrency: 1,
-  webhookConfigured: true,
-  running: [],
-  waiting: [],
-  lastFinishedAt: null,
-}
+const ACTIVITY_PATH = '/api/admin/reviews/activity'
+const ACTIVITY = { now: SERVER_NOW, ...idleReviewActivityFixture }
 const REVIEW = { id: 40, status: 'running', repoFullName: 'acme/shop', prNumber: 1284 }
 
 function respond(body, status = 200) {
@@ -20,14 +15,14 @@ function respond(body, status = 200) {
 
 function routeFetch(review) {
   return vi.fn(async url => {
-    if (url.includes('/api/admin/reviews/activity')) return respond(ACTIVITY)
+    if (url.includes(ACTIVITY_PATH)) return respond(ACTIVITY)
 
     return review()
   })
 }
 
 function reviewUrls() {
-  return global.fetch.mock.calls.map(([url]) => url).filter(url => !url.includes('/activity'))
+  return global.fetch.mock.calls.map(([url]) => url).filter(url => !url.includes(ACTIVITY_PATH))
 }
 
 function advance(ms) {
@@ -59,6 +54,7 @@ describe('useReviewPage', () => {
     expect(reviewUrls()[0]).toContain('/api/admin/reviews/40')
     await advance(POLL_INTERVAL_MS)
     expect(reviewUrls()).toHaveLength(2)
+    expect(reviewUrls()[1]).toContain('/api/admin/reviews/40')
   })
 
   it('stops polling once the review has ended', async () => {
@@ -70,6 +66,7 @@ describe('useReviewPage', () => {
 
     expect(result.current.isLive).toBe(false)
     expect(reviewUrls()).toHaveLength(1)
+    expect(reviewUrls()[0]).toContain('/api/admin/reviews/40')
   })
 
   it('gives no review for an id that does not exist or is not valid, without an error', async () => {
@@ -85,6 +82,10 @@ describe('useReviewPage', () => {
     expect(missing.result.current.error).toBeFalsy()
     expect(missing.result.current.isLive).toBe(false)
     expect(reviewUrls()).toHaveLength(2)
+    expect(reviewUrls().sort()).toEqual([
+      expect.stringContaining('/api/admin/reviews/999'),
+      expect.stringContaining('/api/admin/reviews/abc'),
+    ])
   })
 
   it('reports any other failure as an error', async () => {

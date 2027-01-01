@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act, renderHook, waitFor } from '@testing-library/react'
+import { idleReviewActivityFixture } from '../../__fixtures__/review-activity.js'
 import { useReviewList } from './useReviewList.js'
 
 const CLOCK_AHEAD_MS = 60_000
@@ -8,7 +9,6 @@ const ACTIVITY_PATH = '/api/admin/reviews/activity'
 const LIST_PATH = '/api/admin/reviews'
 const OPEN_FIRST_PAGE = 'tab=open&page=1'
 const CLOSED_FIRST_PAGE = 'tab=closed&page=1'
-const IDLE_ACTIVITY = { concurrency: 1, webhookConfigured: true, running: [], waiting: [], lastFinishedAt: null }
 
 function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
@@ -21,7 +21,7 @@ function listBody(fields) {
 function routeFetch(list) {
   return vi.fn(async url => {
     if (url.includes(ACTIVITY_PATH)) {
-      return respond({ now: new Date(Date.now() + CLOCK_AHEAD_MS).toISOString(), ...IDLE_ACTIVITY })
+      return respond({ now: new Date(Date.now() + CLOCK_AHEAD_MS).toISOString(), ...idleReviewActivityFixture })
     }
 
     return respond(await list(url))
@@ -178,7 +178,7 @@ describe('useReviewList', () => {
 
     global.fetch = vi.fn(async url => {
       if (url.includes(ACTIVITY_PATH)) {
-        return respond({ now: new Date().toISOString(), ...IDLE_ACTIVITY })
+        return respond({ now: new Date().toISOString(), ...idleReviewActivityFixture })
       }
 
       return lists.shift() ?? respond(listBody())

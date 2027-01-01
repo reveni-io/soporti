@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, generatePath } from 'react-router-dom'
 import AdminLayout from './AdminLayout.jsx'
 import { ROUTES } from '../../../router/constants.js'
 
@@ -225,7 +225,7 @@ describe('AdminLayout', () => {
 
   it('opens a review inside PR reviews with its own heading and its name in the breadcrumb', async () => {
     render(
-      <MemoryRouter initialEntries={['/admin/reviews/40']}>
+      <MemoryRouter initialEntries={[generatePath(ROUTES.ADMIN_REVIEW, { reviewId: '40' })]}>
         <Routes>
           <Route path="/admin/*" element={<AdminLayout token="tok" user={ADMIN} onLogout={vi.fn()} />} />
         </Routes>

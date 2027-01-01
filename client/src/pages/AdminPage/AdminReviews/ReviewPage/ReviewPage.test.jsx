@@ -1,10 +1,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act, render, screen } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, generatePath } from 'react-router-dom'
+import { ROUTES } from '../../../../router/constants.js'
 import ReviewPage from './ReviewPage.jsx'
 
 const SERVER_NOW = '2027-01-01T12:00:00.000Z'
 const POLL_INTERVAL_MS = 5000
+const ACTIVITY_PATH = '/api/admin/reviews/activity'
 
 const REVIEW = {
   id: 40,
@@ -53,20 +55,24 @@ const ACTIVITY = {
   lastFinishedAt: null,
 }
 
+function reviewPath(reviewId) {
+  return generatePath(ROUTES.ADMIN_REVIEW, { reviewId })
+}
+
 function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
 }
 
 function routeFetch(review) {
   return vi.fn(async url => {
-    if (url.includes('/api/admin/reviews/activity')) return respond(ACTIVITY)
+    if (url.includes(ACTIVITY_PATH)) return respond(ACTIVITY)
 
     return review()
   })
 }
 
 function reviewCalls() {
-  return global.fetch.mock.calls.filter(([url]) => !url.includes('/activity'))
+  return global.fetch.mock.calls.filter(([url]) => !url.includes(ACTIVITY_PATH))
 }
 
 function advance(ms) {
@@ -89,12 +95,9 @@ describe('ReviewPage', () => {
     const onLabel = vi.fn()
 
     render(
-      <MemoryRouter initialEntries={['/admin/reviews/40']}>
+      <MemoryRouter initialEntries={[reviewPath('40')]}>
         <Routes>
-          <Route
-            path="/admin/reviews/:reviewId"
-            element={<ReviewPage token="tok" onLogout={vi.fn()} onLabel={onLabel} />}
-          />
+          <Route path={ROUTES.ADMIN_REVIEW} element={<ReviewPage token="tok" onLogout={vi.fn()} onLabel={onLabel} />} />
         </Routes>
       </MemoryRouter>
     )
@@ -123,17 +126,15 @@ describe('ReviewPage', () => {
       reviewUrl: 'https://github.com/acme/shop/pull/1284#pullrequestreview-1',
     }
     const reviews = [REVIEW, done]
+
     global.fetch = routeFetch(() =>
       respond({ now: SERVER_NOW, review: reviews.length > 1 ? reviews.shift() : reviews[0] })
     )
 
     render(
-      <MemoryRouter initialEntries={['/admin/reviews/40']}>
+      <MemoryRouter initialEntries={[reviewPath('40')]}>
         <Routes>
-          <Route
-            path="/admin/reviews/:reviewId"
-            element={<ReviewPage token="tok" onLogout={vi.fn()} onLabel={vi.fn()} />}
-          />
+          <Route path={ROUTES.ADMIN_REVIEW} element={<ReviewPage token="tok" onLogout={vi.fn()} onLabel={vi.fn()} />} />
         </Routes>
       </MemoryRouter>
     )
@@ -154,19 +155,16 @@ describe('ReviewPage', () => {
     const onLabel = vi.fn()
 
     render(
-      <MemoryRouter initialEntries={['/admin/reviews/999']}>
+      <MemoryRouter initialEntries={[reviewPath('999')]}>
         <Routes>
-          <Route
-            path="/admin/reviews/:reviewId"
-            element={<ReviewPage token="tok" onLogout={vi.fn()} onLabel={onLabel} />}
-          />
+          <Route path={ROUTES.ADMIN_REVIEW} element={<ReviewPage token="tok" onLogout={vi.fn()} onLabel={onLabel} />} />
         </Routes>
       </MemoryRouter>
     )
     await advance(0)
 
     expect(screen.getByRole('heading', { name: 'There is no such review' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Back to PR reviews' })).toHaveAttribute('href', '/admin/reviews')
+    expect(screen.getByRole('link', { name: 'Back to PR reviews' })).toHaveAttribute('href', ROUTES.ADMIN_REVIEWS)
     expect(onLabel).toHaveBeenLastCalledWith('Review not found')
     expect(onLabel).toHaveBeenCalledTimes(2)
     expect(onLabel).toHaveBeenNthCalledWith(1, null)
@@ -180,10 +178,10 @@ describe('ReviewPage', () => {
     const onLogout = vi.fn()
 
     render(
-      <MemoryRouter initialEntries={['/admin/reviews/40']}>
+      <MemoryRouter initialEntries={[reviewPath('40')]}>
         <Routes>
           <Route
-            path="/admin/reviews/:reviewId"
+            path={ROUTES.ADMIN_REVIEW}
             element={<ReviewPage token="tok" onLogout={onLogout} onLabel={vi.fn()} />}
           />
         </Routes>
@@ -197,12 +195,9 @@ describe('ReviewPage', () => {
     global.fetch = routeFetch(() => respond({ error: 'Failed to load the review.' }, 500))
 
     render(
-      <MemoryRouter initialEntries={['/admin/reviews/40']}>
+      <MemoryRouter initialEntries={[reviewPath('40')]}>
         <Routes>
-          <Route
-            path="/admin/reviews/:reviewId"
-            element={<ReviewPage token="tok" onLogout={vi.fn()} onLabel={vi.fn()} />}
-          />
+          <Route path={ROUTES.ADMIN_REVIEW} element={<ReviewPage token="tok" onLogout={vi.fn()} onLabel={vi.fn()} />} />
         </Routes>
       </MemoryRouter>
     )

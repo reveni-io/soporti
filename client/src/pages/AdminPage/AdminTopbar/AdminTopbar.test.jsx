@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, generatePath } from 'react-router-dom'
 import { ROUTES } from '../../../router/constants.js'
 import { findSection } from '../navigation.js'
 import AdminTopbar from './AdminTopbar.jsx'
@@ -22,7 +22,11 @@ describe('AdminTopbar', () => {
   it('links a page inside a section back to the section and names the page', () => {
     render(
       <MemoryRouter>
-        <AdminTopbar section={findSection('/admin/reviews/40')} subpageLabel="acme/shop#1284" onOpenMenu={vi.fn()} />
+        <AdminTopbar
+          section={findSection(generatePath(ROUTES.ADMIN_REVIEW, { reviewId: '40' }))}
+          subpageLabel="acme/shop#1284"
+          onOpenMenu={vi.fn()}
+        />
       </MemoryRouter>
     )
 
