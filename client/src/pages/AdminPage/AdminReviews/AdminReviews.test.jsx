@@ -206,7 +206,7 @@ describe('AdminReviews', () => {
     await advance(LESS_THAN_DEBOUNCE_MS)
 
     expect(listCalls()).toHaveLength(3)
-    expect(listCalls()[2][0].replace(API_PREFIX_RE, '/api')).toBe('/api/admin/reviews?tab=open&page=1')
+    expect(listCalls()[2][0].replace(API_PREFIX_RE, '/api')).toBe(OPEN_FIRST_PAGE_PATH)
   })
 
   it('says nothing matches when the repository picked has no pull request in the tab', async () => {

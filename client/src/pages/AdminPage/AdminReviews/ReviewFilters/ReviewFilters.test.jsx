@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import ReviewFilters from './ReviewFilters.jsx'
 
 const REPOS = ['acme/api', 'acme/shop']
+const MAX_SEARCH_LENGTH = 200
 
 describe('ReviewFilters', () => {
   it('shows the search and the repository picked', () => {
@@ -12,7 +13,10 @@ describe('ReviewFilters', () => {
     const repository = screen.getByRole('combobox', { name: 'Repository' })
 
     expect(screen.getByRole('searchbox', { name: 'Search pull requests' })).toHaveValue('#1284')
-    expect(screen.getByRole('searchbox', { name: 'Search pull requests' })).toHaveAttribute('maxlength', '200')
+    expect(screen.getByRole('searchbox', { name: 'Search pull requests' })).toHaveAttribute(
+      'maxlength',
+      String(MAX_SEARCH_LENGTH)
+    )
     expect(repository).toHaveValue('acme/shop')
     expect(
       within(repository)
