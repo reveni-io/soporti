@@ -63,5 +63,7 @@ export function useReviewList({ token, onLogout }) {
     setPage(FIRST_PAGE)
   }
 
-  return { data, loading, error, tab, selectTab, setPage, isUpdating }
+  const hasActivity = Boolean(data) && isActive(data.activity)
+
+  return { data, loading, error, tab, selectTab, setPage, isUpdating, hasActivity }
 }

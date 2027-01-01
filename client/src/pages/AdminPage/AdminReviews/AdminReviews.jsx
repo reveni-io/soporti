@@ -1,13 +1,14 @@
 import { Link } from 'react-router-dom'
 import { ROUTES } from '../../../router/constants.js'
+import ReviewActivity from './ReviewActivity/ReviewActivity.jsx'
 import ReviewedPullRequests from './ReviewedPullRequests/ReviewedPullRequests.jsx'
 import { useReviewList } from './hooks/useReviewList/useReviewList.js'
 import { useServerClock } from './hooks/useServerClock/useServerClock.js'
 import './AdminReviews.css'
 
 export default function AdminReviews({ token, onLogout }) {
-  const { data, loading, error, tab, selectTab, setPage, isUpdating } = useReviewList({ token, onLogout })
-  const { now } = useServerClock(data?.clockOffsetMs ?? 0)
+  const { data, loading, error, tab, selectTab, setPage, isUpdating, hasActivity } = useReviewList({ token, onLogout })
+  const { now } = useServerClock(data?.clockOffsetMs ?? 0, { isLive: hasActivity })
 
   if (loading) return <p className="admin__muted">Loading...</p>
   if (!data) return <p className="alert alert--error">{error}</p>
@@ -22,6 +23,7 @@ export default function AdminReviews({ token, onLogout }) {
         </p>
       )}
       {!activity.webhookConfigured && <WebhookMissing />}
+      {(activity.webhookConfigured || hasActivity) && <ReviewActivity activity={activity} now={now} />}
       <ReviewedPullRequests
         list={list}
         activity={activity}

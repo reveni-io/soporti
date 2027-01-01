@@ -13,24 +13,33 @@ afterEach(() => {
 
 describe('useServerClock', () => {
   it('moves the local clock by the offset of the server, so a browser clock that is off does not matter', () => {
-    const { result } = renderHook(() => useServerClock(-90_000))
+    const { result } = renderHook(() => useServerClock(-90_000, { isLive: false }))
 
     expect(result.current.now).toEqual(new Date('2027-01-01T11:58:30Z'))
   })
 
-  it('moves forward every half minute without asking the server', () => {
-    const { result } = renderHook(() => useServerClock(0))
+  it('ticks every second while something runs, and every half minute otherwise', () => {
+    const { result, rerender } = renderHook(({ isLive }) => useServerClock(0, { isLive }), {
+      initialProps: { isLive: true },
+    })
 
+    act(() => {
+      vi.advanceTimersByTime(3000)
+    })
+
+    expect(result.current.now).toEqual(new Date('2027-01-01T12:00:03Z'))
+
+    rerender({ isLive: false })
     act(() => {
       vi.advanceTimersByTime(29_000)
     })
 
-    expect(result.current.now).toEqual(new Date('2027-01-01T12:00:00Z'))
+    expect(result.current.now).toEqual(new Date('2027-01-01T12:00:03Z'))
 
     act(() => {
       vi.advanceTimersByTime(1000)
     })
 
-    expect(result.current.now).toEqual(new Date('2027-01-01T12:00:30Z'))
+    expect(result.current.now).toEqual(new Date('2027-01-01T12:00:33Z'))
   })
 })

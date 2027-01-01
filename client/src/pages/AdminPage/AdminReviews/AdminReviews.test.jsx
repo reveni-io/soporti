@@ -112,7 +112,7 @@ describe('AdminReviews', () => {
       </MemoryRouter>
     )
 
-    expect(await screen.findByRole('link', { name: 'Refund the shipping cost on partial returns' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Reviewing now' })).toBeInTheDocument()
     expect(screen.getByText('Reviewing')).toBeInTheDocument()
     expect(screen.getByText('6 of 49 passes')).toBeInTheDocument()
     expect(global.fetch).toHaveBeenCalledTimes(2)
@@ -139,6 +139,20 @@ describe('AdminReviews', () => {
     )
 
     expect(await screen.findByText('1 h ago')).toBeInTheDocument()
+  })
+
+  it('counts the running time from the clock of the server, not the one of the browser', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    vi.setSystemTime(new Date('2027-01-01T12:30:00Z'))
+    global.fetch = routeFetch({ activity: () => respond(activityBody({ running: [RUNNING_REVIEW] })) })
+
+    render(
+      <MemoryRouter>
+        <AdminReviews token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+
+    expect(await screen.findByText('6 min')).toBeInTheDocument()
   })
 
   it('asks for the picked tab from its first page', async () => {
@@ -278,6 +292,22 @@ describe('AdminReviews', () => {
     expect(await screen.findByRole('heading', { name: 'Reviews are off' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Set up GitHub' })).toHaveAttribute('href', '/admin/github')
     expect(screen.getByRole('link', { name: 'Refund the shipping cost on partial returns' })).toBeInTheDocument()
+    expect(screen.queryByText('Nothing to review.')).not.toBeInTheDocument()
+  })
+
+  it('still shows what runs when the webhook secret was removed in the meantime', async () => {
+    global.fetch = routeFetch({
+      activity: () => respond(activityBody({ webhookConfigured: false, running: [RUNNING_REVIEW] })),
+    })
+
+    render(
+      <MemoryRouter>
+        <AdminReviews token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+
+    expect(await screen.findByRole('heading', { name: 'Reviews are off' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Reviewing now' })).toBeInTheDocument()
   })
 
   it('logs out when the session expired', async () => {

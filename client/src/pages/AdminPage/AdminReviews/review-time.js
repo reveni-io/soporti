@@ -6,6 +6,7 @@ const MS_PER_MINUTE = MS_PER_SECOND * SECONDS_PER_MINUTE
 const MS_PER_HOUR = MS_PER_SECOND * SECONDS_PER_HOUR
 const HOURS_PER_DAY = 24
 const MS_PER_DAY = MS_PER_HOUR * HOURS_PER_DAY
+const CLOCK_OPTIONS = { hour: 'numeric', minute: '2-digit' }
 
 function elapsedMs(from, to) {
   return Math.max(0, new Date(to) - new Date(from))
@@ -46,6 +47,14 @@ export function formatDuration(ms) {
   if (minutes === 0) return `${seconds} s`
 
   return `${minutes} min`
+}
+
+export function formatElapsed(from, now) {
+  return formatDuration(elapsedMs(from, now))
+}
+
+export function formatClock(value) {
+  return new Date(value).toLocaleTimeString([], CLOCK_OPTIONS)
 }
 
 export function capitalize(text) {

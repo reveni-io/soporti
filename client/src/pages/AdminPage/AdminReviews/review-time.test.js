@@ -1,5 +1,7 @@
 import { afterEach, describe, it, expect, vi } from 'vitest'
-import { capitalize, describeAgo, formatDuration } from './review-time.js'
+import { capitalize, describeAgo, formatDuration, formatElapsed } from './review-time.js'
+
+const NOW = new Date('2027-01-01T12:00:00Z')
 
 const ZONE_WITH_CLOCKS_BACK = 'Europe/Madrid'
 
@@ -35,6 +37,13 @@ describe('formatDuration', () => {
     [65 * 60_000, '1 h 5 min'],
   ])('formats %d ms as %s', (ms, expected) => {
     expect(formatDuration(ms)).toBe(expected)
+  })
+})
+
+describe('formatElapsed', () => {
+  it('formats the time between two moments and never goes below zero', () => {
+    expect(formatElapsed('2027-01-01T11:54:00Z', NOW)).toBe('6 min')
+    expect(formatElapsed('2027-01-01T12:01:00Z', NOW)).toBe('0 s')
   })
 })
 

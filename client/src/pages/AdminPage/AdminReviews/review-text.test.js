@@ -1,5 +1,15 @@
 import { describe, it, expect } from 'vitest'
-import { describeOpened, describePlace, describeProgress, describeRowState, pullRequestUrl } from './review-text.js'
+import {
+  describeOpened,
+  describePhases,
+  describePlace,
+  describePlaces,
+  describeProgress,
+  describeQueueTime,
+  describeRowState,
+  pullRequestUrl,
+  stepFillPercent,
+} from './review-text.js'
 
 const NOW = new Date('2027-01-01T12:00:00Z')
 const RUN = { kind: 'review_requested', step: 'finding', passesDone: 6, passesTotal: 49, checksDone: 0, checksTotal: 0 }
@@ -23,11 +33,34 @@ describe('describeProgress', () => {
   })
 })
 
-describe('describePlace', () => {
+describe('the progress of the steps', () => {
+  it('fills the current step with what is done and tells which step it is in words', () => {
+    expect(stepFillPercent(RUN)).toBe(12)
+    expect(stepFillPercent({ ...RUN, step: 'posting' })).toBe(0)
+    expect(describePhases(RUN)).toBe('Third of five steps. Looking for problems, 6 of 49 passes done')
+    expect(describePhases({ ...RUN, step: 'posting' })).toBe('Last of five steps. Posting')
+    expect(describePhases({ ...RUN, step: null })).toBe('First of five steps. Starting')
+  })
+})
+
+describe('the queue', () => {
   it('names the place in line', () => {
     expect(describePlace(1)).toBe('Next in line')
     expect(describePlace(3)).toBe('Third in line')
     expect(describePlace(12)).toBe('Number 12 in line')
+  })
+
+  it('says when a push still waiting for more pushes starts, and otherwise when it was asked', () => {
+    const asked = { requestedAt: '2027-01-01T11:58:00Z', startsAt: '2027-01-01T11:58:00Z', position: 1 }
+    const delayed = { ...asked, startsAt: '2027-01-01T12:01:30Z' }
+
+    expect(describeQueueTime(asked, NOW)).toBe('asked 2 min ago')
+    expect(describeQueueTime(delayed, NOW)).toBe('starts in 1 min')
+  })
+
+  it('does not assume how many reviews fit at once', () => {
+    expect(describePlaces(1)).toBe('It takes the only place while it runs.')
+    expect(describePlaces(2)).toBe('It takes one of the 2 places while it runs.')
   })
 })
 
