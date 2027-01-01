@@ -19,6 +19,8 @@ const { answerFlowAsk, getFlowAsk, listOpenFlowAsks } = await import('../db/flow
 const { continueAnsweredRun } = await import('../flows/poller.js')
 const { default: flowAsksRouter } = await import('./flow-asks.js')
 
+const ALREADY_ANSWERED = 'This question already has an answer.'
+
 const GRAPH = {
   blocks: [
     { id: 'b', type: 'agent', ref: 'draft', title: 'Write it', values: {} },
@@ -81,6 +83,7 @@ describe('flow asks routes', () => {
       listOpenFlowAsks.mockRejectedValue(new Error('DB down'))
 
       expect((await request(app).get('/')).status).toBe(500)
+
       consoleError.mockRestore()
     })
   })
@@ -170,6 +173,7 @@ describe('flow asks routes', () => {
       getFlowAsk.mockRejectedValue(new Error('DB down'))
 
       expect((await request(app).get('/21')).status).toBe(500)
+
       consoleError.mockRestore()
     })
   })
@@ -293,7 +297,7 @@ describe('flow asks routes', () => {
       const res = await request(app).post('/22/answer').send({ text: 'Yes.' })
 
       expect(res.status).toBe(409)
-      expect(res.body).toEqual({ error: 'This question already has an answer.' })
+      expect(res.body).toEqual({ error: ALREADY_ANSWERED })
       expect(continueAnsweredRun).not.toHaveBeenCalled()
     })
 
@@ -310,7 +314,7 @@ describe('flow asks routes', () => {
       const res = await request(app).post('/22/answer').send({ text: 'Yes.' })
 
       expect(res.status).toBe(409)
-      expect(res.body).toEqual({ error: 'This question already has an answer.' })
+      expect(res.body).toEqual({ error: ALREADY_ANSWERED })
     })
 
     it('returns 409 and says the run ended when it ended before anyone answered', async () => {
@@ -343,6 +347,7 @@ describe('flow asks routes', () => {
       answerFlowAsk.mockRejectedValueOnce(new Error('DB down'))
 
       expect((await request(app).post('/22/answer').send({ text: 'Yes.' })).status).toBe(500)
+
       consoleError.mockRestore()
     })
   })

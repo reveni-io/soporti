@@ -41,10 +41,10 @@ describe('toEdge', () => {
       sourceHandle: 'no',
       target: 'b',
       label: 'Back, up to 2 times',
-      className: 'flow-line flow-line--back',
+      className: 'flows__line flows__line--back',
     })
     expect(toEdge({ from: 'c', port: 'no', to: 'b', max: 1 }).label).toBe('Back, up to 1 time')
-    expect(toEdge(forward[0])).toMatchObject({ label: '', className: 'flow-line' })
+    expect(toEdge(forward[0])).toMatchObject({ label: '', className: 'flows__line' })
   })
 })
 

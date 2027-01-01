@@ -68,7 +68,7 @@ export default function BlockInspector({
   return (
     <aside className="block-inspector" aria-label="Block">
       <div className="block-inspector__top">
-        <span className={`flow-tile flow-tile--${definition.kind}`}>
+        <span className={`flows__tile flows__tile--${definition.kind}`}>
           <BlockIcon definition={definition} size={TILE_ICON_SIZE} />
         </span>
         <input
@@ -97,7 +97,7 @@ export default function BlockInspector({
       {test?.note && (
         <section className="block-inspector__section" aria-label="Last test">
           <span className="block-inspector__label">Last test</span>
-          <pre className="flow-values">{test.note}</pre>
+          <pre className="flows__values">{test.note}</pre>
         </section>
       )}
       <button
@@ -133,6 +133,10 @@ function TestAsk({ test, token, onLogout }) {
 function BlockLines({ block, lines, onRemoveLine, onSetTries, onConnect }) {
   const { ports, back, spent } = lines
 
+  function isBackLimit(tries) {
+    return tries === back.max
+  }
+
   return (
     <>
       <section className="block-inspector__section" aria-label="Goes to">
@@ -147,7 +151,7 @@ function BlockLines({ block, lines, onRemoveLine, onSetTries, onConnect }) {
           <ChipGroup
             label="Times it can go back"
             options={TRY_OPTIONS}
-            isOn={tries => tries === back.max}
+            isOn={isBackLimit}
             onPick={tries => onSetTries(block.id, tries)}
           />
           <PortLines port={spent} onRemoveLine={onRemoveLine} onConnect={onConnect} />

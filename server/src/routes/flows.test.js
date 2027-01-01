@@ -24,6 +24,7 @@ vi.mock('../db/flow-runs.js', () => {
     stopLiveFlowTests: vi.fn(),
   }
 })
+
 vi.mock('../db/flow-asks.js', () => ({ findOpenFlowAsk: vi.fn() }))
 vi.mock('../llm/model.js', () => ({ isChannelConfigured: vi.fn() }))
 vi.mock('../flows/run.js', () => ({ forgetFlowRuns: vi.fn(), startFlowRun: vi.fn() }))
@@ -52,6 +53,9 @@ const { default: flowsRouter } = await import('./flows.js')
 
 const FLOW_BUSY = 'This flow already has 3 runs at work. Run it again when one of them ends.'
 const FLOW_BUSY_TESTING = 'This flow already has 3 runs at work. Test it again when one of them ends.'
+const NO_START = 'Add a block that starts the flow.'
+const FLOW_NOT_FOUND = 'Flow not found.'
+const TICKET_UNREADABLE = 'Could not read that Zendesk ticket.'
 
 describe('flows routes', () => {
   let app
@@ -405,7 +409,7 @@ describe('flows routes', () => {
       const res = await request(app).patch('/3').send({ enabled: true })
 
       expect(res.status).toBe(422)
-      expect(res.body.error).toBe('Add a block that starts the flow.')
+      expect(res.body.error).toBe(NO_START)
       expect(setFlowEnabled).not.toHaveBeenCalled()
     })
 
@@ -539,7 +543,7 @@ describe('flows routes', () => {
       const res = await request(app).get('/3/runs')
 
       expect(res.status).toBe(404)
-      expect(res.body).toEqual({ error: 'Flow not found.' })
+      expect(res.body).toEqual({ error: FLOW_NOT_FOUND })
       expect(listFlowRuns).not.toHaveBeenCalled()
     })
 
@@ -602,7 +606,7 @@ describe('flows routes', () => {
     beforeEach(() => {
       findTriggerSource.mockReturnValue({
         needsTicket: true,
-        unreadable: 'Could not read that Zendesk ticket.',
+        unreadable: TICKET_UNREADABLE,
         readManual,
       })
     })
@@ -726,7 +730,7 @@ describe('flows routes', () => {
       const res = await request(app).post('/3/runs').send({ ticket: '48213' })
 
       expect(res.status).toBe(422)
-      expect(res.body.error).toBe('Add a block that starts the flow.')
+      expect(res.body.error).toBe(NO_START)
       expect(readManual).not.toHaveBeenCalled()
     })
 
@@ -755,8 +759,9 @@ describe('flows routes', () => {
       const res = await request(app).post('/3/runs').send({ ticket: '48213' })
 
       expect(res.status).toBe(422)
-      expect(res.body.error).toBe('Could not read that Zendesk ticket.')
+      expect(res.body.error).toBe(TICKET_UNREADABLE)
       expect(startFlowRun).not.toHaveBeenCalled()
+
       consoleError.mockRestore()
     })
 
@@ -792,6 +797,7 @@ describe('flows routes', () => {
       expect(answers.map(res => res.status)).toEqual([500, 500, 500, 500])
       expect(answers.map(res => res.body)).toEqual(Array(4).fill({ error: 'Failed to run the flow.' }))
       expect(startFlowRun).not.toHaveBeenCalled()
+
       consoleError.mockRestore()
     })
 
@@ -1071,6 +1077,7 @@ describe('flows routes', () => {
       expect(clearFlowRunContinued).toHaveBeenCalledWith(11, 1)
       expect(trackRun).toHaveBeenCalledTimes(1)
       await expect(trackRun.mock.calls[0][1]).resolves.toBeNull()
+
       consoleError.mockRestore()
     })
 
@@ -1089,6 +1096,7 @@ describe('flows routes', () => {
       expect((await request(app).post('/3/runs/11/go-on')).status).toBe(500)
       expect(consoleError).toHaveBeenCalledTimes(1)
       expect(consoleError).toHaveBeenCalledWith('Failed to go on with a flow run:', expect.any(Error))
+
       consoleError.mockRestore()
     })
   })
@@ -1361,7 +1369,7 @@ describe('flows routes', () => {
       const res = await request(app).delete('/3/tests')
 
       expect(res.status).toBe(404)
-      expect(res.body).toEqual({ error: 'Flow not found.' })
+      expect(res.body).toEqual({ error: FLOW_NOT_FOUND })
       expect(getFlow).toHaveBeenCalledTimes(1)
       expect(getFlow).toHaveBeenCalledWith(3, 1)
       expect(stopLiveFlowTests).not.toHaveBeenCalled()

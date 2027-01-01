@@ -13,7 +13,9 @@ import WaitingAsks from './WaitingAsks/WaitingAsks.jsx'
 import './FlowList.css'
 
 const BACK_ICON_SIZE = 20
+
 const NEW_FLOW = { name: 'New flow', graph: { blocks: [], lines: [] } }
+
 const WAIT_ROWS = ['first', 'second']
 const WAIT_CELLS = ['flow', 'start', 'last', 'state']
 

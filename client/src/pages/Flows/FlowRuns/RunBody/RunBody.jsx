@@ -106,11 +106,11 @@ function StepDetail({ step, blocks, describeSources }) {
     <aside className="run-body__values" aria-label={STEP_DETAIL_LABEL}>
       <h2 className="run-body__title">{describeStep(step, blocks).title}</h2>
       {step.got && <p className="run-body__label">Got</p>}
-      {step.got && <pre className="flow-values">{step.got}</pre>}
+      {step.got && <pre className="flows__values">{step.got}</pre>}
       {agent && <p className="run-body__label">Looked at</p>}
       {agent && <p>{describeSources(agent.values?.sources ?? [])}</p>}
       <p className="run-body__label">{outcomeLabel}</p>
-      <pre className="flow-values">{outcome}</pre>
+      <pre className="flows__values">{outcome}</pre>
     </aside>
   )
 }

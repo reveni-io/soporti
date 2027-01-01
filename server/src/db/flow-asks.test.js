@@ -65,6 +65,8 @@ const {
 
 const ASK = { id: 21, runId: 11, userId: 9, kind: 'approval', title: 'You say yes', text: 'Send it?' }
 const TIME_RAN_OUT = 'Its time ran out, so your answer no longer counts.'
+const ANSWERABLE_WHERE_RE =
+  /^\("flow_asks"\."id" = \$1 and "flow_asks"\."user_id" = \$2 and "flow_asks"\."answered_at" is null and /
 
 beforeEach(() => {
   queue = []
@@ -176,9 +178,7 @@ describe('answerFlowAsk', () => {
 
     const { sql, params } = new PgDialect().sqlToQuery(calls[1].steps.where)
 
-    expect(sql).toMatch(
-      /^\("flow_asks"\."id" = \$1 and "flow_asks"\."user_id" = \$2 and "flow_asks"\."answered_at" is null and /
-    )
+    expect(sql).toMatch(ANSWERABLE_WHERE_RE)
     expect(params.slice(0, 2)).toEqual([21, 9])
   })
 

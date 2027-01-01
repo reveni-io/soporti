@@ -7,13 +7,13 @@ import {
   FLOW_NO_PORT,
   FLOW_NOTE_MAX_LENGTH,
   FLOW_YES_PORT,
+  ID_RE,
 } from '../constants.js'
 import { findDraftingAgent, nextBlockTitles } from '../flows/graph.js'
 import { summarizeGuardChecks } from '../flows/guard-checks.js'
 import { continueAnsweredRun } from '../flows/poller.js'
 import { refuseWhileImpersonating } from '../middleware/auth.js'
 
-const ID_RE = /^\d{1,9}$/
 const APPROVAL_PORTS = [FLOW_YES_PORT, FLOW_NO_PORT]
 const ALREADY_ANSWERED = 'This question already has an answer.'
 

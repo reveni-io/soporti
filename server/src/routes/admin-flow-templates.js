@@ -1,11 +1,10 @@
 import { Router } from 'express'
-import { FLOW_TEMPLATE_ID_BYTES } from '../constants.js'
+import { FLOW_TEMPLATE_ID_BYTES, ID_RE } from '../constants.js'
 import { getFlow } from '../db/flows.js'
 import { addFlowTemplate, removeFlowTemplate } from '../flows/templates.js'
 
 const TEMPLATE_ID_RE = new RegExp(`^[a-f0-9]{${FLOW_TEMPLATE_ID_BYTES * 2}}$`)
 
-const FLOW_ID_RE = /^\d{1,9}$/
 const ABOUT_MAX_LENGTH = 200
 
 const router = Router()
@@ -13,7 +12,7 @@ const router = Router()
 function parseTemplateInput(body) {
   const about = typeof body?.about === 'string' ? body.about.trim() : ''
 
-  if (!FLOW_ID_RE.test(String(body?.flowId ?? ''))) return { error: 'Say which of your flows to share.' }
+  if (!ID_RE.test(String(body?.flowId ?? ''))) return { error: 'Say which of your flows to share.' }
   if (!about || about.length > ABOUT_MAX_LENGTH) {
     return { error: `Say what the flow does in up to ${ABOUT_MAX_LENGTH} characters.` }
   }

@@ -6,9 +6,11 @@ import './BlockPalette.css'
 const TILE_ICON_SIZE = 16
 const TYPES = Object.entries(BLOCK_TYPES)
 const IN_FLOW_LABEL = 'Already in this flow'
+const NEXT_TITLE = 'What comes next?'
+const ADD_TITLE = 'Add block'
 
 export default function BlockPalette({ isNext, hasStart, targets, onAdd, onPick, onClose }) {
-  const title = isNext ? 'What comes next?' : 'Add block'
+  const title = isNext ? NEXT_TITLE : ADD_TITLE
   const groups = isNext ? BLOCK_KINDS.filter(group => group.kind !== FLOW_START_KIND) : BLOCK_KINDS
 
   return (
@@ -66,7 +68,7 @@ function PaletteGroup({ group, isTaken, onAdd }) {
 function PaletteItem({ definition, name, hint, isDisabled, onClick }) {
   return (
     <button type="button" className="block-palette__item" disabled={isDisabled} onClick={onClick}>
-      <span className={`flow-tile flow-tile--${definition.kind}`}>
+      <span className={`flows__tile flows__tile--${definition.kind}`}>
         <BlockIcon definition={definition} size={TILE_ICON_SIZE} />
       </span>
       <span className="block-palette__text">

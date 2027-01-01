@@ -14,6 +14,7 @@ import { continueAnsweredRun } from './poller.js'
 
 const ANSWER_ACTION_PREFIX = 'flow_ask_'
 const ANSWER_ACTION_RE = new RegExp(`^${ANSWER_ACTION_PREFIX}(${FLOW_YES_PORT}|${FLOW_NO_PORT})$`)
+
 const SECTION_MAX_LENGTH = 3000
 const SECTION_LINE_BREAKS = 2
 const CUT_MARK = '…'
@@ -22,23 +23,29 @@ const AMPERSAND_RE = /&/g
 const LESS_THAN_RE = /</g
 const GREATER_THAN_RE = />/g
 const WIDEST_FLOW_NAME = '&'.repeat(FLOW_NAME_MAX_LENGTH)
+
 const KIND_PROMPTS = {
   [FLOW_APPROVAL_BLOCK]: 'needs a yes or a no from you',
   [FLOW_QUESTION_BLOCK]: 'has a question for you',
 }
+
 const ANSWERED = {
   [FLOW_YES_PORT]: 'You said yes. The flow goes on through Yes.',
   [FLOW_NO_PORT]: 'You said no. The flow goes on through No.',
 }
+
 const NOT_YOURS = 'This is not yours to answer, or it is gone. Open it in Soporti.'
 const ALREADY_ANSWERED = 'This already has an answer.'
 const NOT_WHOLE = 'Slack cannot show all of this. Read it whole and answer it in Soporti.'
+
 const OPEN_LABELS = {
   whole: 'Read it or change it in Soporti',
   cut: 'Not all of it shows in Slack: read it whole and answer in Soporti',
   question: 'Answer in Soporti',
 }
+
 const FAILED = 'Could not save your answer. Answer it in Soporti.'
+
 const ANSWER_BUTTONS = [
   { port: FLOW_YES_PORT, label: 'Yes, go on', style: 'primary' },
   { port: FLOW_NO_PORT, label: 'No' },

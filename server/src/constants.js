@@ -233,6 +233,7 @@ export const MERMAID_RENDER_COLORS = { bg: '#ffffff', fg: '#042503' }
 export const SHARE_TTL_MS = 30 * 24 * 60 * 60 * 1000
 export const SHARE_ID_BYTES = 16
 export const SHARE_ID_RE = /^[a-f0-9]{32}$/
+export const ID_RE = /^\d{1,9}$/
 
 export const MCP_ENDPOINT_PATH = '/api/mcp'
 export const PROTECTED_RESOURCE_METADATA_PATH = `/.well-known/oauth-protected-resource${MCP_ENDPOINT_PATH}`

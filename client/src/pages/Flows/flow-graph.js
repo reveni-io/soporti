@@ -34,8 +34,8 @@ const PORT_LABELS = {
 
 const ONE_TIME = '1 time'
 
-const LINE_CLASS = 'flow-line'
-const BACK_LINE_CLASS = 'flow-line flow-line--back'
+const LINE_CLASS = 'flows__line'
+const BACK_LINE_CLASS = 'flows__line flows__line--back'
 
 function lineKey(line) {
   return `${line.from} ${line.port} ${line.to}`

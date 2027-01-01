@@ -82,7 +82,7 @@ function AskBody({ ask, token, onLogout, onAnswered }) {
   return (
     <section className="flow-ask__card flow-ask__card--done" role="status">
       <p>{describeAnswer(ask.answer)}</p>
-      {(ask.answer.text || ask.answer.note) && <p className="flow-text">{ask.answer.text || ask.answer.note}</p>}
+      {(ask.answer.text || ask.answer.note) && <p className="flows__text">{ask.answer.text || ask.answer.note}</p>}
       <Link to={ROUTES.FLOWS}>Back to your flows</Link>
     </section>
   )

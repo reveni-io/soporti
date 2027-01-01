@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util'
 import { Router } from 'express'
-import { FLOW_MAX_RUNNING, FLOW_NAME_MAX_LENGTH, FLOW_RUN_WAITING, LLM_CHANNEL_BOTS } from '../constants.js'
+import { FLOW_MAX_RUNNING, FLOW_NAME_MAX_LENGTH, FLOW_RUN_WAITING, ID_RE, LLM_CHANNEL_BOTS } from '../constants.js'
 import { findOpenFlowAsk } from '../db/flow-asks.js'
 import {
   getFlowRun,
@@ -22,8 +22,6 @@ import { findTriggerSource } from '../flows/triggers.js'
 import { isChannelConfigured } from '../llm/model.js'
 import { refuseWhileImpersonating } from '../middleware/auth.js'
 
-const ID_RE = /^\d{1,9}$/
-
 const TICKET_MAX_LENGTH = 200
 const SAMPLE_FIELDS = ['subject', 'customer', 'body']
 const SAMPLE_MAX_LENGTH = 5000
@@ -34,6 +32,7 @@ const INVALID_TEST_ID = 'Invalid test ID.'
 
 const TOO_MANY_REQUESTS_STATUS = 429
 const SERVER_ERROR_STATUS = 500
+
 const ALREADY_WENT_ON = 'This run already went on from that block: open the newer run.'
 const FLOW_BUSY = `This flow already has ${FLOW_MAX_RUNNING} runs at work. Run it again when one of them ends.`
 const FLOW_BUSY_TESTING = `This flow already has ${FLOW_MAX_RUNNING} runs at work. Test it again when one of them ends.`

@@ -27,7 +27,7 @@ export default function OutputName({ name, isTaken, onRename, onRemove }) {
         </button>
       </div>
       {isInvalid && (
-        <p className="block-field__help">Start with a letter and use a name no other field has. It keeps “{name}”.</p>
+        <p className="output-name__help">Start with a letter and use a name no other field has. It keeps “{name}”.</p>
       )}
     </div>
   )

@@ -14,5 +14,9 @@ export default function SourcesInput({ field, value, sources, onChange }) {
     if (next) onChange(next)
   }
 
-  return <ChipGroup label={field.label} options={options} isOn={source => on.includes(source)} onPick={handleToggle} />
+  function isPicked(source) {
+    return on.includes(source)
+  }
+
+  return <ChipGroup label={field.label} options={options} isOn={isPicked} onPick={handleToggle} />
 }

@@ -122,6 +122,7 @@ describe('runFlowPollOnce', () => {
     expect(setFlowCheckedAt).toHaveBeenCalledWith(3, CHECKED_AT, CHECKED_AT)
     expect(consoleError).toHaveBeenCalledTimes(1)
     expect(consoleError).toHaveBeenCalledWith('[flows] Failed to run flow 3 on ticket:48213:', 'Zendesk is down')
+
     consoleError.mockRestore()
   })
 
@@ -135,6 +136,7 @@ describe('runFlowPollOnce', () => {
     expect(releaseFlowItem).toHaveBeenCalledWith(3, 'ticket:48213')
     expect(setFlowCheckedAt).toHaveBeenCalledTimes(1)
     expect(setFlowCheckedAt).toHaveBeenCalledWith(3, CHECKED_AT, CHECKED_AT)
+
     consoleError.mockRestore()
   })
 
@@ -212,6 +214,7 @@ describe('runFlowPollOnce', () => {
 
     await vi.waitFor(() => expect(hasRoomForRun(3)).toBe(true))
     expect(startFlowRun).not.toHaveBeenCalled()
+
     consoleError.mockRestore()
   })
 
@@ -310,6 +313,7 @@ describe('runFlowPollOnce', () => {
     expect(continueFlowRun).not.toHaveBeenCalled()
     expect(consoleError).toHaveBeenCalledTimes(1)
     expect(consoleError).toHaveBeenCalledWith('[flows] Failed to go on with answered run 11:', 'DB down')
+
     consoleError.mockRestore()
   })
 
@@ -330,6 +334,7 @@ describe('runFlowPollOnce', () => {
 
     expect(startFlowRun).toHaveBeenCalledTimes(4)
     expect(startFlowRun.mock.calls[3][1].trigger.id).toBe('4')
+
     vi.useRealTimers()
   })
 
@@ -365,6 +370,7 @@ describe('runFlowPollOnce', () => {
       FLOW,
       'It gave up on 48213 after 3 failed tries, so no run started for it. The last error was: Ticket deleted'
     )
+
     consoleError.mockRestore()
   })
 
@@ -382,6 +388,7 @@ describe('runFlowPollOnce', () => {
       FLOW,
       'It gave up on 48213, 48217 after 3 failed tries, so no run started for them. The last error was: Zendesk answered 429.'
     )
+
     consoleError.mockRestore()
   })
 
@@ -401,6 +408,7 @@ describe('runFlowPollOnce', () => {
       expect(consoleError).toHaveBeenCalledWith('[flows] Failed to go on with answered run 11:', 'No saved state')
       expect(consoleError).toHaveBeenCalledTimes(1)
     })
+
     consoleError.mockRestore()
   })
 
@@ -543,6 +551,7 @@ describe('runFlowPollOnce', () => {
     expect(consoleError.mock.calls).toEqual(
       Array(7).fill(['[flows] Failed to check what starts flow 3:', 'Zendesk is not connected.'])
     )
+
     consoleError.mockRestore()
   })
 
@@ -561,6 +570,7 @@ describe('runFlowPollOnce', () => {
     expect(findItems).toHaveBeenCalledTimes(3)
     expect(findItems.mock.calls).toEqual(Array(3).fill([7, START, CHECKED_AT, { watchedSince: FLOW.watchedSince }]))
     expect(notifyFlowCannotCheck).not.toHaveBeenCalled()
+
     consoleError.mockRestore()
   })
 
@@ -576,6 +586,7 @@ describe('runFlowPollOnce', () => {
       'Could not read the Zendesk view "Inbox"'
     )
     expect(setFlowCheckedAt).not.toHaveBeenCalled()
+
     consoleError.mockRestore()
   })
 
@@ -724,6 +735,7 @@ describe('startFlowPoller', () => {
     expect(resumedIds).toEqual([[11]])
     expect(consoleError).toHaveBeenCalledTimes(1)
     expect(consoleError).toHaveBeenCalledWith('[flows] Failed to go on with interrupted runs:', 'Connection lost')
+
     consoleError.mockRestore()
   })
 
@@ -738,6 +750,7 @@ describe('startFlowPoller', () => {
     await vi.waitFor(() => expect(listEnabledFlows).toHaveBeenCalledTimes(1))
     expect(consoleError).toHaveBeenCalledTimes(1)
     expect(consoleError).toHaveBeenCalledWith('[flows] Failed to go on with interrupted run 11:', 'Gone')
+
     consoleError.mockRestore()
   })
 
@@ -768,6 +781,7 @@ describe('startFlowPoller', () => {
     expect(listAnsweredFlowRuns).toHaveBeenCalledTimes(3)
     expect(consoleError).toHaveBeenCalledTimes(1)
     expect(consoleError).toHaveBeenCalledWith('[flows] Failed to go on with held runs:', 'DB down')
+
     consoleError.mockRestore()
   })
 
@@ -781,6 +795,7 @@ describe('startFlowPoller', () => {
     await vi.waitFor(() => expect(consoleError).toHaveBeenCalledWith('[flows] Poll failed:', 'DB down'))
     expect(consoleError).toHaveBeenCalledTimes(2)
     expect(consoleError).toHaveBeenCalledWith('[flows] Failed to go on with interrupted runs:', 'No saved state')
+
     consoleError.mockRestore()
   })
 })

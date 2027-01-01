@@ -43,7 +43,7 @@ export default function FlowCanvas({
   return (
     <section className="flow-canvas" aria-label="Canvas">
       <ReactFlow
-        className="flow-diagram"
+        className="flows__diagram"
         nodes={shownNodes}
         edges={shownEdges}
         nodeTypes={NODE_TYPES}

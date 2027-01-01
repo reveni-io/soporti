@@ -63,6 +63,7 @@ const INTEGRATIONS_PATH = '/api/integrations'
 const BOTS_PATH = '/api/bots'
 const FLOW_ID_PARAM = ':flowId'
 const FLOW_URL_RE = /\/api\/flows\/3$/
+const FLOW_TESTS_URL_RE = /\/api\/flows\/3\/tests$/
 const INTEGRATIONS_URL_RE = /\/api\/integrations$/
 const BOTS_URL_RE = /\/api\/bots$/
 const DELETE_LINE_RE = /^Delete line/
@@ -592,7 +593,7 @@ describe('FlowWorkbench', () => {
     expect(await screen.findByText('Stopped: You stopped the test.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Test flow' })).toBeEnabled()
     expect(callsTo('DELETE')).toHaveLength(1)
-    expect(callsTo('DELETE')[0][0]).toMatch(new RegExp(`${FLOW_TESTS_PATH}$`))
+    expect(callsTo('DELETE')[0][0]).toMatch(FLOW_TESTS_URL_RE)
   })
 
   it('undoes the last change to the drawing', async () => {

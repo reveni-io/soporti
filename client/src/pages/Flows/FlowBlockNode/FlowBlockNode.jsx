@@ -13,6 +13,7 @@ import './FlowBlockNode.css'
 
 const TILE_ICON_SIZE = 16
 const PERCENT = 100
+
 const MARKS = {
   [FLOW_RUN_DONE]: { label: 'Done', className: 'badge badge--success' },
   [FLOW_RUN_WAITING]: { label: 'Waiting', className: 'badge' },
@@ -35,7 +36,7 @@ export default function FlowBlockNode({ id, data, selected }) {
       {definition.kind !== FLOW_START_KIND && (
         <Handle type="target" position={Position.Left} className="flow-block-node__in" />
       )}
-      <span className={`flow-tile flow-tile--${definition.kind}`}>
+      <span className={`flows__tile flows__tile--${definition.kind}`}>
         <BlockIcon definition={definition} size={TILE_ICON_SIZE} />
       </span>
       <span className="flow-block-node__text">

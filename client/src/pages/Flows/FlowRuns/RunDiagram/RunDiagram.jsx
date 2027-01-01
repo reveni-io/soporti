@@ -17,7 +17,7 @@ export default function RunDiagram({ graph, marks, onPickBlock }) {
   return (
     <section className="run-diagram" aria-label="Flow">
       <ReactFlow
-        className="flow-diagram"
+        className="flows__diagram"
         nodes={nodes}
         edges={edges}
         nodeTypes={NODE_TYPES}

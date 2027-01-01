@@ -36,7 +36,7 @@ export default function AnswerForm({ ask, token, onLogout, onAnswered }) {
         />
       )}
       {!isApproval && <p className="answer-form__muted">{QUESTION_HELP}</p>}
-      {!canWrite && <p className="flow-text">{ask.text}</p>}
+      {!canWrite && <p className="flows__text">{ask.text}</p>}
       <div className="answer-form__actions">
         {isApproval && (
           <button
