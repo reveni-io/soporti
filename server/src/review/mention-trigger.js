@@ -1,4 +1,9 @@
-import { PR_HEAD_PLACEHOLDER, REVIEW_KIND_MENTION, REVIEW_KIND_MENTION_COMMAND } from '../constants.js'
+import {
+  GITHUB_REVIEW_COMMENT_EVENT,
+  PR_HEAD_PLACEHOLDER,
+  REVIEW_KIND_MENTION,
+  REVIEW_KIND_MENTION_COMMAND,
+} from '../constants.js'
 import { buildTrigger } from './trigger.js'
 import { redactSecrets } from './output-guard.js'
 
@@ -23,7 +28,7 @@ function resolveTitle(payload) {
 
 function resolvePrNumber(eventName, payload) {
   if (eventName === 'issue_comment') return payload.issue?.pull_request ? payload.issue.number : null
-  if (eventName === 'pull_request_review_comment') return payload.pull_request?.number ?? null
+  if (eventName === GITHUB_REVIEW_COMMENT_EVENT) return payload.pull_request?.number ?? null
 
   return null
 }

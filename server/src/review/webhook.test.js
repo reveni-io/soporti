@@ -6,6 +6,7 @@ import request from 'supertest'
 const mockCreateIssueCommentReaction = vi.fn()
 const mockCreateReviewCommentReaction = vi.fn()
 const mockRecordPullRequestChange = vi.fn()
+const mockSaveFindingReply = vi.fn()
 
 vi.mock('../github/client.js', () => ({
   createIssueCommentReaction: mockCreateIssueCommentReaction,
@@ -13,6 +14,7 @@ vi.mock('../github/client.js', () => ({
 }))
 
 vi.mock('./pr-changes.js', () => ({ recordPullRequestChange: mockRecordPullRequestChange }))
+vi.mock('../db/pr-review-finding-replies.js', () => ({ saveFindingReply: mockSaveFindingReply }))
 
 const { createGithubWebhookRouter } = await import('./webhook.js')
 
@@ -161,6 +163,68 @@ describe('POST /api/webhooks/github', () => {
       expect.objectContaining({ kind: 'mention', channel: 'issue', dedupeKey: 'acme-io/app#7@mention-100' })
     )
     expect(queue.enqueue.mock.calls[0][0].supersedeKey).toBeUndefined()
+  })
+
+  it('saves a reply in the thread of a finding and still answers it when it mentions the reviewer', async () => {
+    const payload = {
+      action: 'created',
+      repository: { full_name: 'acme-io/app' },
+      pull_request: { number: 7, title: 'Fix rounding' },
+      comment: {
+        id: 4224005530,
+        in_reply_to_id: 4224005529,
+        body: '@soporti-bot is this still needed after the refactor?',
+        user: { login: 'dev' },
+        author_association: 'MEMBER',
+        html_url: 'https://github.com/acme-io/app/pull/7#discussion_r4224005530',
+        created_at: '2027-01-01T09:30:00Z',
+        updated_at: '2027-01-01T09:30:00Z',
+      },
+    }
+
+    const res = await post(buildApp(queue), payload, { event: 'pull_request_review_comment' })
+
+    expect(res.status).toBe(202)
+    expect(res.body).toEqual({ queued: true })
+    expect(mockSaveFindingReply).toHaveBeenCalledTimes(1)
+    expect(mockSaveFindingReply).toHaveBeenCalledWith(
+      '4224005529',
+      expect.objectContaining({
+        githubCommentId: '4224005530',
+        author: 'dev',
+        body: '@soporti-bot is this still needed after the refactor?',
+        deletedAt: null,
+      })
+    )
+    expect(queue.enqueue).toHaveBeenCalledTimes(1)
+    expect(queue.enqueue).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'mention', channel: 'review_thread', inReplyToId: 4224005529 })
+    )
+  })
+
+  it('saves an edited reply without queueing anything', async () => {
+    const payload = {
+      action: 'edited',
+      repository: { full_name: 'acme-io/app' },
+      pull_request: { number: 7 },
+      comment: {
+        id: 4224005530,
+        in_reply_to_id: 4224005529,
+        body: 'Fixed in 1a2b3c4.',
+        user: { login: 'dev' },
+        created_at: '2027-01-01T09:30:00Z',
+        updated_at: '2027-01-01T09:45:00Z',
+      },
+    }
+
+    const res = await post(buildApp(queue), payload, { event: 'pull_request_review_comment' })
+
+    expect(res.body).toEqual({ queued: false })
+    expect(mockSaveFindingReply).toHaveBeenCalledTimes(1)
+    expect(mockSaveFindingReply.mock.calls[0][1]).toEqual(
+      expect.objectContaining({ body: 'Fixed in 1a2b3c4.', githubUpdatedAt: new Date('2027-01-01T09:45:00Z') })
+    )
+    expect(queue.enqueue).not.toHaveBeenCalled()
   })
 
   it('queues a review of the current head for a review command from a member and reacts to the comment', async () => {

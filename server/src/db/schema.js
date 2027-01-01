@@ -992,7 +992,33 @@ export const prReviewFindings = pgTable(
     checks: jsonb('checks').notNull().default([]),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  table => [index('pr_review_findings_review_idx').on(table.reviewId)]
+  table => [
+    index('pr_review_findings_review_idx').on(table.reviewId),
+    index('pr_review_findings_comment_idx').on(table.githubCommentId),
+  ]
+)
+
+export const prReviewFindingReplies = pgTable(
+  'pr_review_finding_replies',
+  {
+    id: serial('id').primaryKey(),
+    findingId: integer('finding_id')
+      .notNull()
+      .references(() => prReviewFindings.id, { onDelete: 'cascade' }),
+    githubCommentId: text('github_comment_id').notNull(),
+    author: text('author').notNull(),
+    body: text('body').notNull(),
+    url: text('url'),
+    githubCreatedAt: timestamp('github_created_at', { withTimezone: true }).notNull(),
+    githubUpdatedAt: timestamp('github_updated_at', { withTimezone: true }).notNull(),
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  table => [
+    uniqueIndex('pr_review_finding_replies_comment_idx').on(table.githubCommentId),
+    index('pr_review_finding_replies_finding_idx').on(table.findingId),
+  ]
 )
 
 export const reviewJobs = pgTable('review_jobs', {
