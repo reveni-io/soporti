@@ -5,6 +5,7 @@ import { formatElapsed, formatWhen } from './review-time.js'
 const SHORT_SHA_LENGTH = 7
 const COUNT_WORDS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine']
 const LIST_FORMAT = new Intl.ListFormat('en', { type: 'conjunction' })
+const WAITING_AGAIN = 'Waiting again after an update'
 
 const KIND_NAMES = {
   review_requested: 'Review request',
@@ -56,6 +57,15 @@ function describeBusyLead(busy, isRunning) {
   return busy.some(isQuestion) ? 'Now it is working on' : 'Now it is reviewing'
 }
 
+function describeQueuedWait(job, now) {
+  const start = describeStart(job, now)
+
+  if (start) return start
+  if (job.restarts) return WAITING_AGAIN
+
+  return formatElapsed(job.requestedAt, now)
+}
+
 export function describeOthers(review, { activity, now }) {
   const waiting = activity.waiting.filter(job => job.reviewId !== review.id)
   const busy = activity.running.filter(job => job.reviewId !== review.id)
@@ -65,7 +75,7 @@ export function describeOthers(review, { activity, now }) {
     concurrency: describeConcurrency(activity.concurrency),
     busyLead: busy.length ? describeBusyLead(busy, review.status === REVIEW_STATUS_RUNNING) : null,
     busy,
-    waiting: waiting.map(job => ({ ...job, wait: describeStart(job, now) ?? formatElapsed(job.requestedAt, now) })),
+    waiting: waiting.map(job => ({ ...job, wait: describeQueuedWait(job, now) })),
   }
 }
 

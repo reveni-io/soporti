@@ -61,6 +61,19 @@ describe('describeOthers', () => {
     ).toBe('Now it is reviewing')
     expect(describeOthers({ id: 39, status: 'running' }, { activity, now: NOW }).busyLead).toBe('The other one is')
   })
+
+  it('counts the wait of each review in line, but not of one that waits again after an update', () => {
+    const waiting = [
+      { jobId: 3, reviewId: 41, position: 1, restarts: 0, requestedAt: '2027-01-01T11:55:00Z', startsAt: null },
+      { jobId: 4, reviewId: 42, position: 2, restarts: 1, requestedAt: '2027-01-01T11:30:00Z', startsAt: null },
+    ]
+    const activity = { concurrency: 1, running: [], waiting }
+
+    expect(describeOthers({ id: 40, status: 'running' }, { activity, now: NOW }).waiting.map(job => job.wait)).toEqual([
+      '5 min',
+      'Waiting again after an update',
+    ])
+  })
 })
 
 describe('listBusy', () => {

@@ -7,17 +7,6 @@ const NOW = new Date(2027, 0, 1, 12)
 const ASKED_TODAY = new Date(2027, 0, 1, 11, 51).toISOString()
 const ASKED_LAST_YEAR = new Date(2026, 11, 30, 12).toISOString()
 
-const RUNNING = {
-  status: 'running',
-  kind: 'review_requested',
-  requestedBy: 'priya-n',
-  requestedAt: ASKED_TODAY,
-  startedAt: new Date(2027, 0, 1, 11, 54).toISOString(),
-  finishedAt: null,
-  commit: 'b71e04d9c2f1aa0e3b5c7d9e1f2a3b4c5d6e7f80',
-  model: 'claude-haiku-5-5',
-}
-
 function factsOf() {
   const card = within(screen.getByRole('region', { name: 'This review' }))
   const values = card.getAllByRole('definition')
@@ -27,7 +16,18 @@ function factsOf() {
 
 describe('ReviewFacts', () => {
   it('says who asked, how, when, how long it waited and how long it has been running', () => {
-    render(<ReviewFacts review={RUNNING} now={NOW} />)
+    const review = {
+      status: 'running',
+      kind: 'review_requested',
+      requestedBy: 'priya-n',
+      requestedAt: ASKED_TODAY,
+      startedAt: new Date(2027, 0, 1, 11, 54).toISOString(),
+      finishedAt: null,
+      commit: 'b71e04d9c2f1aa0e3b5c7d9e1f2a3b4c5d6e7f80',
+      model: 'claude-haiku-5-5',
+    }
+
+    render(<ReviewFacts review={review} now={NOW} />)
 
     const facts = factsOf()
 
@@ -53,11 +53,14 @@ describe('ReviewFacts', () => {
     render(
       <ReviewFacts
         review={{
-          ...RUNNING,
           status: 'done',
           kind: 'synchronize',
           requestedBy: null,
+          requestedAt: ASKED_TODAY,
+          startedAt: new Date(2027, 0, 1, 11, 54).toISOString(),
           finishedAt: new Date(2027, 0, 1, 12, 2).toISOString(),
+          commit: 'b71e04d9c2f1aa0e3b5c7d9e1f2a3b4c5d6e7f80',
+          model: 'claude-haiku-5-5',
         }}
         now={NOW}
       />
@@ -74,11 +77,12 @@ describe('ReviewFacts', () => {
     render(
       <ReviewFacts
         review={{
-          ...RUNNING,
           status: 'queued',
           kind: 'labeled',
+          requestedBy: 'priya-n',
           requestedAt: ASKED_LAST_YEAR,
           startedAt: null,
+          finishedAt: null,
           commit: null,
           model: null,
         }}

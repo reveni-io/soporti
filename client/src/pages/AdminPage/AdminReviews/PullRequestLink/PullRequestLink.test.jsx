@@ -4,13 +4,11 @@ import { MemoryRouter, generatePath } from 'react-router-dom'
 import { ROUTES } from '../../../../router/constants.js'
 import PullRequestLink from './PullRequestLink.jsx'
 
-const PULL_REQUEST = { repoFullName: 'acme/shop', prNumber: 1284 }
-
 describe('PullRequestLink', () => {
   it('opens the page of the review when there is one to follow', () => {
     render(
       <MemoryRouter>
-        <PullRequestLink pullRequest={PULL_REQUEST} reviewId={40} className="title">
+        <PullRequestLink pullRequest={{ repoFullName: 'acme/shop', prNumber: 1284 }} reviewId={40} className="title">
           Refund the shipping cost
         </PullRequestLink>
       </MemoryRouter>
@@ -26,7 +24,7 @@ describe('PullRequestLink', () => {
   it('opens the pull request on GitHub in a new tab otherwise', () => {
     render(
       <MemoryRouter>
-        <PullRequestLink pullRequest={PULL_REQUEST} reviewId={null} className="title">
+        <PullRequestLink pullRequest={{ repoFullName: 'acme/shop', prNumber: 1284 }} reviewId={null} className="title">
           Refund the shipping cost
         </PullRequestLink>
       </MemoryRouter>
