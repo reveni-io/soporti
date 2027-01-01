@@ -1,6 +1,6 @@
 import {
   claimNextReviewJob,
-  deleteReviewJob,
+  finishReviewJob,
   findReviewJobIds,
   requeueInterruptedReviewJobs,
   saveReviewJob,
@@ -130,27 +130,27 @@ export class ReviewQueue {
     return [...this.#running.values()].map(({ job }) => job.supersedeKey).filter(Boolean)
   }
 
-  #launch({ id, job }) {
+  #launch({ id, job, review }) {
     const controller = new AbortController()
 
     this.#running.set(id, { job, controller })
 
     Promise.resolve()
-      .then(() => this.processor(job, { signal: controller.signal }))
+      .then(() => this.processor(job, { signal: controller.signal, review }))
       .catch(err => this.logger.error(`[review] Job failed (${job.dedupeKey}):`, err))
-      .finally(() => this.#finish(id, job))
+      .finally(() => this.#finish({ id, job, review }))
   }
 
-  async #finish(id, job) {
-    if (!this.#stopped) await this.#forget(id, job)
+  async #finish(claimed) {
+    if (!this.#stopped) await this.#forget(claimed)
 
-    this.#running.delete(id)
+    this.#running.delete(claimed.id)
     this.wake()
   }
 
-  async #forget(id, job) {
+  async #forget({ id, job, review }) {
     try {
-      await deleteReviewJob(id)
+      await finishReviewJob(id, review)
     } catch (err) {
       this.logger.error(`[review] Failed to delete the finished review job ${job.dedupeKey}:`, err)
     }

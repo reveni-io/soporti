@@ -1,5 +1,6 @@
-import { PR_HEAD_PLACEHOLDER, REVIEW_KIND_MENTION_COMMAND } from '../constants.js'
+import { PR_HEAD_PLACEHOLDER, REVIEW_KIND_MENTION, REVIEW_KIND_MENTION_COMMAND } from '../constants.js'
 import { buildTrigger } from './trigger.js'
+import { redactSecrets } from './output-guard.js'
 
 const REPO_FULL_NAME = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/
 const TRUSTED_ASSOCIATIONS = new Set(['OWNER', 'MEMBER', 'COLLABORATOR'])
@@ -14,6 +15,10 @@ function mentionsLogin(body, login) {
 
 function isReviewCommand(comment, login) {
   return new RegExp(`^\\s*@${escapeRegExp(login)}\\s+review(?![\\w-])`, 'i').test(comment.body)
+}
+
+function resolveTitle(payload) {
+  return redactSecrets(payload.issue?.title ?? payload.pull_request?.title ?? '')
 }
 
 function resolvePrNumber(eventName, payload) {
@@ -42,13 +47,13 @@ export function detectMention({ eventName, payload, reviewerLogin }) {
   if (!prNumber) return null
 
   const channel = eventName === 'issue_comment' ? 'issue' : 'review_thread'
-  if (isReviewCommand(comment, reviewerLogin)) {
-    return buildReviewCommand(channel, repoFullName, prNumber, comment)
-  }
-  if (channel === 'issue') return buildMention(channel, repoFullName, prNumber, comment)
+  const pr = { number: prNumber, title: resolveTitle(payload) }
+
+  if (isReviewCommand(comment, reviewerLogin)) return buildReviewCommand(channel, repoFullName, pr, comment)
+  if (channel === 'issue') return buildMention(channel, repoFullName, pr, comment)
 
   return {
-    ...buildMention(channel, repoFullName, prNumber, comment),
+    ...buildMention(channel, repoFullName, pr, comment),
     path: comment.path ?? null,
     line: comment.line ?? null,
     diffHunk: comment.diff_hunk ?? '',
@@ -56,22 +61,23 @@ export function detectMention({ eventName, payload, reviewerLogin }) {
   }
 }
 
-function buildReviewCommand(channel, repoFullName, prNumber, comment) {
-  const pr = { number: prNumber, head: { sha: PR_HEAD_PLACEHOLDER } }
+function buildReviewCommand(channel, repoFullName, pr, comment) {
+  const current = { ...pr, head: { sha: PR_HEAD_PLACEHOLDER } }
 
   return {
-    ...buildTrigger(REVIEW_KIND_MENTION_COMMAND, repoFullName, pr),
+    ...buildTrigger(REVIEW_KIND_MENTION_COMMAND, repoFullName, current, comment.user?.login),
     channel,
     commentId: comment.id,
   }
 }
 
-function buildMention(channel, repoFullName, prNumber, comment) {
+function buildMention(channel, repoFullName, { number: prNumber, title }, comment) {
   return {
-    kind: 'mention',
+    kind: REVIEW_KIND_MENTION,
     channel,
     repoFullName,
     prNumber,
+    title,
     commentId: comment.id,
     commentBody: comment.body,
     commentAuthor: comment.user?.login ?? '',

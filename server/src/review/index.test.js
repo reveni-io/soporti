@@ -33,11 +33,11 @@ vi.mock('../db/review-jobs.js', () => ({
   claimNextReviewJob: vi.fn(async () => {
     const job = storedJobs.shift()
 
-    return job ? { id: job.dedupeKey, job } : null
+    return job ? { id: job.dedupeKey, job, review: job.kind === 'mention' ? null : { id: 40, attempt: 1 } } : null
   }),
   requeueInterruptedReviewJobs: mockRequeueInterruptedReviewJobs,
   findReviewJobIds: vi.fn(async ids => new Set(ids)),
-  deleteReviewJob: vi.fn(async () => {}),
+  finishReviewJob: vi.fn(async () => {}),
 }))
 
 vi.mock('../github/client.js', () => ({
@@ -138,7 +138,10 @@ describe('setupReviewWebhook', () => {
     await tick()
     expect(mockRunReview).toHaveBeenCalledTimes(1)
     expect(mockRunReview.mock.calls[0][0]).toMatchObject({ dedupeKey: 'acme-io/app#3@cafe123' })
-    expect(mockRunReview.mock.calls[0][1]).toMatchObject({ reviewerLogin: 'soporti-bot' })
+    expect(mockRunReview.mock.calls[0][1]).toMatchObject({
+      reviewerLogin: 'soporti-bot',
+      review: { id: 40, attempt: 1 },
+    })
     expect(mockRunReview.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal)
   })
 

@@ -1,6 +1,7 @@
 import { and, asc, eq, gte, inArray, isNull, lte, notInArray, or, sql } from 'drizzle-orm'
 import { getDb } from './index.js'
 import { reviewJobs } from './schema.js'
+import { closeUnfinishedReview, recordReviewRequest, requeueInterruptedReviews, startReview } from './pr-reviews.js'
 
 const QUEUED = 'queued'
 const RUNNING = 'running'
@@ -12,6 +13,7 @@ const MATCHED_COLUMNS = {
   dedupeKey: reviewJobs.dedupeKey,
   status: reviewJobs.status,
   notBefore: reviewJobs.notBefore,
+  reviewId: reviewJobs.reviewId,
 }
 
 function matchesJob({ dedupeKey, supersedeKey }) {
@@ -30,6 +32,14 @@ function startsAt(job, now) {
   const delayMs = job.delayMs > 0 ? job.delayMs : 0
 
   return new Date(now.getTime() + delayMs)
+}
+
+function reviewIdsOf(rows) {
+  return rows.map(row => row.reviewId).filter(Boolean)
+}
+
+function withStatus(rows, status) {
+  return rows.filter(row => row.status === status)
 }
 
 function isFree(busySupersedeKeys) {
@@ -69,6 +79,13 @@ export async function saveReviewJob(job) {
 
     if (inserted.length === 0) return { accepted: false, reason: IN_FLIGHT }
 
+    const reviewId = await recordReviewRequest(tx, job, {
+      waitingReviewIds: reviewIdsOf(withStatus(rows, QUEUED)),
+      runningReviewIds: reviewIdsOf(withStatus(rows, RUNNING)),
+    })
+
+    if (reviewId) await tx.update(reviewJobs).set({ reviewId }).where(eq(reviewJobs.id, inserted[0].id))
+
     return { accepted: true, superseded: replacedIds.length > 0, replacedIds }
   })
 }
@@ -89,9 +106,10 @@ export async function claimNextReviewJob(busySupersedeKeys) {
       .update(reviewJobs)
       .set({ status: RUNNING, attempts: sql`${reviewJobs.attempts} + 1`, startedAt: new Date() })
       .where(eq(reviewJobs.id, next.id))
-      .returning({ id: reviewJobs.id, job: reviewJobs.job })
+      .returning({ id: reviewJobs.id, job: reviewJobs.job, reviewId: reviewJobs.reviewId })
+    const review = claimed.reviewId ? await startReview(tx, claimed.reviewId) : null
 
-    return claimed
+    return { id: claimed.id, job: claimed.job, review }
   })
 }
 
@@ -100,12 +118,14 @@ export async function requeueInterruptedReviewJobs(maxAttempts) {
     const abandoned = await tx
       .delete(reviewJobs)
       .where(and(eq(reviewJobs.status, RUNNING), gte(reviewJobs.attempts, maxAttempts)))
-      .returning({ job: reviewJobs.job })
+      .returning({ job: reviewJobs.job, reviewId: reviewJobs.reviewId })
     const requeued = await tx
       .update(reviewJobs)
       .set({ status: QUEUED, startedAt: null })
       .where(eq(reviewJobs.status, RUNNING))
-      .returning({ id: reviewJobs.id })
+      .returning({ id: reviewJobs.id, reviewId: reviewJobs.reviewId })
+
+    await requeueInterruptedReviews(tx, { requeuedIds: reviewIdsOf(requeued), abandonedIds: reviewIdsOf(abandoned) })
 
     return { abandoned: abandoned.map(row => row.job), requeued: requeued.length }
   })
@@ -117,6 +137,10 @@ export async function findReviewJobIds(ids) {
   return new Set(rows.map(row => row.id))
 }
 
-export async function deleteReviewJob(id) {
-  await getDb().delete(reviewJobs).where(eq(reviewJobs.id, id))
+export async function finishReviewJob(id, review) {
+  await getDb().transaction(async tx => {
+    await tx.delete(reviewJobs).where(eq(reviewJobs.id, id))
+
+    if (review) await closeUnfinishedReview(tx, review)
+  })
 }

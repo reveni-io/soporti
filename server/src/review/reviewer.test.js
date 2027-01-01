@@ -94,7 +94,12 @@ const mockStat = vi.fn()
 const mockReadFile = vi.fn()
 vi.mock('node:fs/promises', () => ({ stat: mockStat, readFile: mockReadFile }))
 
+const mockUpdateRunningReview = vi.fn()
+vi.mock('../db/pr-reviews.js', () => ({ updateRunningReview: mockUpdateRunningReview }))
+
 const { runReview } = await import('./reviewer.js')
+
+const REVIEW_RUN = { id: 40, attempt: 1 }
 
 const PATCH = [
   '@@ -8,4 +10,5 @@ function checkout() {',
@@ -1806,5 +1811,87 @@ describe('walkthrough comment', () => {
 
     expect(mockCreateIssueComment).toHaveBeenCalledTimes(1)
     expect(mockCreatePullRequestReview).not.toHaveBeenCalled()
+  })
+})
+
+describe('runReview record', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockUpdateRunningReview.mockResolvedValue(undefined)
+  })
+
+  it('records the review as done, with the commit it reviewed, once it is posted', async () => {
+    setupHappyPath()
+
+    await runReview(trigger(), { logger: silentLogger, review: REVIEW_RUN })
+
+    expect(mockCreatePullRequestReview).toHaveBeenCalledTimes(1)
+    expect(mockUpdateRunningReview).toHaveBeenCalledTimes(1)
+    expect(mockUpdateRunningReview).toHaveBeenCalledWith(REVIEW_RUN, {
+      headSha: 'deadbeef',
+      status: 'done',
+      finishedAt: expect.any(Date),
+    })
+  })
+
+  it('records the review as failed when it cannot be completed', async () => {
+    setupHappyPath()
+    mockRunReviewTeam.mockRejectedValue(new Error('boom'))
+
+    await runReview(trigger(), { logger: silentLogger, review: REVIEW_RUN })
+
+    expect(mockUpdateRunningReview).toHaveBeenCalledTimes(1)
+    expect(mockUpdateRunningReview).toHaveBeenCalledWith(REVIEW_RUN, {
+      status: 'failed',
+      reason: 'other',
+      finishedAt: expect.any(Date),
+    })
+  })
+
+  it('records the review as cancelled when the PR is no longer open at its turn', async () => {
+    setupHappyPath({ pr: prData({ state: 'closed' }) })
+
+    await runReview(trigger(), { logger: silentLogger, review: REVIEW_RUN })
+
+    expect(mockUpdateRunningReview).toHaveBeenCalledTimes(1)
+    expect(mockUpdateRunningReview).toHaveBeenCalledWith(REVIEW_RUN, {
+      status: 'cancelled',
+      reason: 'pr_closed',
+      finishedAt: expect.any(Date),
+    })
+  })
+
+  it('leaves an aborted review as it is, for the request that replaced it or the task that resumes it to decide', async () => {
+    setupHappyPath()
+    const controller = new AbortController()
+    mockRunReviewTeam.mockImplementation(async () => {
+      controller.abort()
+      throw new DOMException('This operation was aborted', 'AbortError')
+    })
+
+    await runReview(trigger(), { logger: silentLogger, signal: controller.signal, review: REVIEW_RUN })
+
+    expect(mockUpdateRunningReview).not.toHaveBeenCalled()
+  })
+
+  it('records nothing for a job queued before reviews were recorded', async () => {
+    setupHappyPath()
+
+    await runReview(trigger(), { logger: silentLogger })
+
+    expect(mockCreatePullRequestReview).toHaveBeenCalledTimes(1)
+    expect(mockUpdateRunningReview).not.toHaveBeenCalled()
+  })
+
+  it('still posts the review and logs when its end cannot be saved', async () => {
+    setupHappyPath()
+    mockUpdateRunningReview.mockRejectedValue(new Error('db down'))
+    const logger = { log: vi.fn(), warn: vi.fn(), error: vi.fn() }
+
+    await expect(runReview(trigger(), { logger, review: REVIEW_RUN })).resolves.toBeUndefined()
+
+    expect(mockCreatePullRequestReview).toHaveBeenCalledTimes(1)
+    expect(logger.error).toHaveBeenCalledTimes(1)
+    expect(logger.error).toHaveBeenCalledWith('[review] Failed to save how review 40 ended:', expect.any(Error))
   })
 })

@@ -10,6 +10,7 @@ function basePayload(overrides = {}) {
     action: 'review_requested',
     requested_reviewer: { login: 'soporti-bot' },
     repository: { full_name: 'acme-io/app' },
+    sender: { login: 'lead-user' },
     pull_request: {
       number: 42,
       state: 'open',
@@ -60,6 +61,17 @@ describe('detectTrigger', () => {
       dedupeKey: 'acme-io/app#42@abc123',
       supersedeKey: 'acme-io/app#42',
     })
+  })
+
+  it.each([
+    ['a review request', basePayload()],
+    ['a label', basePayload({ action: 'labeled', label: { name: LABEL } })],
+  ])('records who asked for %s, not who wrote the PR', (_label, payload) => {
+    expect(detect(payload)).toMatchObject({ requestedBy: 'lead-user', authorLogin: 'dev-user' })
+  })
+
+  it('records who pushed as the one asking for the review of a push', () => {
+    expect(detectPush(pushPayload())).toMatchObject({ requestedBy: 'lead-user' })
   })
 
   it('matches the reviewer login case-insensitively', () => {

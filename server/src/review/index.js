@@ -5,6 +5,7 @@ import { createGithubWebhookRouter } from './webhook.js'
 import { ReviewQueue } from './queue.js'
 import { postReviewFailure, runReview } from './reviewer.js'
 import { postMentionFailure, runMention } from './mention.js'
+import { REVIEW_KIND_MENTION } from '../constants.js'
 
 export function setupReviewWebhook(app, { logger = console } = {}) {
   const state = { reviewerLogin: config.review.reviewerLogin, resolving: false }
@@ -31,11 +32,18 @@ export function setupReviewWebhook(app, { logger = console } = {}) {
   }
 
   const queue = new ReviewQueue({
-    processor: (job, { signal }) =>
-      job.kind === 'mention'
-        ? runMention(job, { logger, reviewerLogin: getReviewerLogin(), signal })
-        : runReview(job, { logger, reviewerLogin: getReviewerLogin(), signal }),
-    onAbandoned: job => (job.kind === 'mention' ? postMentionFailure(job, logger) : postReviewFailure(job, { logger })),
+    processor: (job, { signal, review }) => {
+      const reviewerLogin = getReviewerLogin()
+
+      if (job.kind === REVIEW_KIND_MENTION) return runMention(job, { logger, reviewerLogin, signal })
+
+      return runReview(job, { logger, reviewerLogin, signal, review })
+    },
+    onAbandoned: job => {
+      if (job.kind === REVIEW_KIND_MENTION) return postMentionFailure(job, logger)
+
+      return postReviewFailure(job, { logger })
+    },
     concurrency: config.review.concurrency,
     logger,
   })

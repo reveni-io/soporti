@@ -12,22 +12,24 @@ export function detectTrigger({ eventName, payload, reviewerLogin, label, review
   const repoFullName = payload.repository?.full_name
   if (!repoFullName || !REPO_FULL_NAME.test(repoFullName)) return null
 
+  const requestedBy = payload.sender?.login
+
   if (payload.action === 'review_requested') {
     const requested = payload.requested_reviewer?.login
     if (!requested || !reviewerLogin) return null
     if (requested.toLowerCase() !== reviewerLogin.toLowerCase()) return null
-    return buildTrigger('review_requested', repoFullName, pr)
+    return buildTrigger('review_requested', repoFullName, pr, requestedBy)
   }
 
   if (payload.action === 'labeled') {
     const added = payload.label?.name
     if (!label || !added || added.toLowerCase() !== label.toLowerCase()) return null
-    return buildTrigger('labeled', repoFullName, pr)
+    return buildTrigger('labeled', repoFullName, pr, requestedBy)
   }
 
   if (payload.action === 'synchronize') {
     if (!reviewOnPush || pr.draft || !hasLabel(pr, label)) return null
-    return { ...buildTrigger(REVIEW_KIND_SYNCHRONIZE, repoFullName, pr), delayMs: pushDebounceMs }
+    return { ...buildTrigger(REVIEW_KIND_SYNCHRONIZE, repoFullName, pr, requestedBy), delayMs: pushDebounceMs }
   }
 
   return null
@@ -40,9 +42,10 @@ function hasLabel(pr, label) {
   return pr.labels.some(candidate => candidate?.name?.toLowerCase() === wanted)
 }
 
-export function buildTrigger(kind, repoFullName, pr) {
+export function buildTrigger(kind, repoFullName, pr, requestedBy) {
   return {
     kind,
+    requestedBy: requestedBy ?? null,
     repoFullName,
     prNumber: pr.number,
     headSha: pr.head.sha,

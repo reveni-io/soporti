@@ -48,7 +48,7 @@ const mockClaimNextReviewJob = vi.fn(async busySupersedeKeys => {
   row.status = 'running'
   row.attempts++
 
-  return { id: row.id, job: row.job }
+  return { id: row.id, job: row.job, review: { id: row.id * 10, attempt: row.attempts } }
 })
 
 const mockRequeueInterruptedReviewJobs = vi.fn(async maxAttempts => {
@@ -65,7 +65,7 @@ const mockFindReviewJobIds = vi.fn(async ids => {
   return new Set(table.rows.filter(row => ids.includes(row.id)).map(row => row.id))
 })
 
-const mockDeleteReviewJob = vi.fn(async id => {
+const mockFinishReviewJob = vi.fn(async id => {
   table.rows = table.rows.filter(row => row.id !== id)
 })
 
@@ -74,7 +74,7 @@ vi.mock('../db/review-jobs.js', () => ({
   claimNextReviewJob: mockClaimNextReviewJob,
   requeueInterruptedReviewJobs: mockRequeueInterruptedReviewJobs,
   findReviewJobIds: mockFindReviewJobIds,
-  deleteReviewJob: mockDeleteReviewJob,
+  finishReviewJob: mockFinishReviewJob,
 }))
 
 const { ReviewQueue } = await import('./queue.js')
@@ -153,6 +153,20 @@ describe('ReviewQueue', () => {
     await tick()
 
     expect(table.rows).toEqual([])
+  })
+
+  it('hands the processor the review of the job it claimed and closes both once done', async () => {
+    const processor = vi.fn(async () => {})
+    const queue = new ReviewQueue({ processor, logger: silentLogger })
+
+    queue.start()
+    await queue.enqueue({ dedupeKey: 'repo#1@sha', supersedeKey: 'repo#1' })
+    await tick()
+
+    expect(processor).toHaveBeenCalledTimes(1)
+    expect(processor.mock.calls[0][1].review).toEqual({ id: 10, attempt: 1 })
+    expect(mockFinishReviewJob).toHaveBeenCalledTimes(1)
+    expect(mockFinishReviewJob).toHaveBeenCalledWith(1, { id: 10, attempt: 1 })
   })
 
   it('runs jobs in parallel up to the concurrency limit', async () => {
@@ -292,11 +306,11 @@ describe('ReviewQueue', () => {
     expect(mockClaimNextReviewJob).toHaveBeenCalledTimes(1)
     expect(mockClaimNextReviewJob).toHaveBeenCalledWith([])
     expect(processor).not.toHaveBeenCalled()
-    expect(mockDeleteReviewJob).not.toHaveBeenCalled()
+    expect(mockFinishReviewJob).not.toHaveBeenCalled()
     expect(storedStatuses()).toEqual(['repo#1@sha:running'])
   })
 
-  it('leaves the queued and running jobs stored when it stops', async () => {
+  it('leaves the queued and running jobs stored when it stops, without closing the review it aborted', async () => {
     const processor = vi.fn((job, { signal }) => untilAborted(signal))
     const queue = new ReviewQueue({ processor, logger: silentLogger })
 
@@ -309,7 +323,7 @@ describe('ReviewQueue', () => {
 
     expect(startedKeys(processor)).toEqual(['repo#1@sha'])
     expect(processor.mock.calls[0][1].signal.aborted).toBe(true)
-    expect(mockDeleteReviewJob).not.toHaveBeenCalled()
+    expect(mockFinishReviewJob).not.toHaveBeenCalled()
     expect(storedStatuses()).toEqual(['repo#1@sha:running', 'repo#2@sha:queued'])
   })
 
@@ -455,7 +469,7 @@ describe('ReviewQueue', () => {
     expect(logger.error).toHaveBeenCalledTimes(2)
     expect(logger.error).toHaveBeenCalledWith('[review] Failed to check the running review jobs:', expect.any(Error))
 
-    mockDeleteReviewJob.mockRejectedValueOnce(new Error('db down'))
+    mockFinishReviewJob.mockRejectedValueOnce(new Error('db down'))
     table.rows = []
     await vi.advanceTimersByTimeAsync(POLL_MS)
     await tick()
