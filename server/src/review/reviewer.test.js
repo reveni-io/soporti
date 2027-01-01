@@ -102,6 +102,7 @@ const { runReview } = await import('./reviewer.js')
 
 const REVIEW_RUN = { id: 40, attempt: 1 }
 const REVIEW_URL = 'https://github.com/acme/shop/pull/7#pullrequestreview-1'
+const REVIEW_MODEL_ID = 'claude-haiku-5-5'
 const TURN_LIMIT_ERROR = Object.assign(new Error('turns'), { code: 'REVIEW_TURN_LIMIT', maxTurns: 50 })
 const GITHUB_ERROR = Object.assign(new Error('Bad gateway'), { name: 'HttpError', status: 502 })
 const COULD_NOT_COMPLETE_RE = /could not complete/i
@@ -1885,6 +1886,19 @@ describe('runReview record', () => {
     expect(finalWrite().steps.every(entry => Number.isInteger(entry.durationMs))).toBe(true)
   })
 
+  it.each([
+    [9, 5],
+    [0, 1],
+  ])('stores an effort of %i as %i, the level the walkthrough shows', async (effort, stored) => {
+    setupHappyPath()
+    mockRunReviewTeam.mockResolvedValue(reviewed({ effort }))
+
+    await runReview(trigger(), { logger: silentLogger, review: REVIEW_RUN })
+
+    expect(statusWrites()).toHaveLength(1)
+    expect(finalWrite()).toMatchObject({ status: 'done', effort: stored })
+  })
+
   it('takes the link from the body-only review when GitHub rejects the inline comments', async () => {
     setupHappyPath({ findings: [finding()] })
     mockCreatePullRequestReview
@@ -1912,7 +1926,7 @@ describe('runReview record', () => {
       progress.planPasses([{ lens: 'security', part: null, parts: null, paths: null }])
       progress.startPass(0)({ status: 'completed', proposed: 1 })
       progress.addUsage({
-        modelId: 'claude-haiku-5-5',
+        modelId: REVIEW_MODEL_ID,
         usage: { requests: 2, inputTokens: 900, outputTokens: 40, cachedInputTokens: 700, cacheWriteTokens: 0 },
       })
 
@@ -1931,7 +1945,7 @@ describe('runReview record', () => {
       passes: [{ lens: 'security', status: 'completed', proposed: 1 }],
       checksTotal: 3,
       checksDone: 1,
-      model: 'claude-haiku-5-5',
+      model: REVIEW_MODEL_ID,
       inputTokens: 900,
       cachedInputTokens: 700,
       outputTokens: 40,
@@ -2016,7 +2030,13 @@ describe('runReview record', () => {
     await expect(runReview(trigger(), { logger, review: REVIEW_RUN })).resolves.toBeUndefined()
 
     expect(mockCreatePullRequestReview).toHaveBeenCalledTimes(1)
-    expect(logger.error).toHaveBeenCalledWith('[review] Failed to save the progress of review 40:', expect.any(Error))
-    expect(logger.error).toHaveBeenLastCalledWith('[review] Failed to save the end of review 40:', expect.any(Error))
+    expect(logger.error).toHaveBeenCalledWith(
+      `[review] Failed to save the progress of review ${REVIEW_RUN.id}:`,
+      expect.any(Error)
+    )
+    expect(logger.error).toHaveBeenLastCalledWith(
+      `[review] Failed to save the end of review ${REVIEW_RUN.id}:`,
+      expect.any(Error)
+    )
   })
 })

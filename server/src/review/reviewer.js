@@ -12,7 +12,7 @@ import { buildReviewToolkit } from './agent.js'
 import { runReviewTeam } from './team.js'
 import { verifyFindings } from './verify.js'
 import { listStandardsPaths } from './standards.js'
-import { classifyMergeRisk, renderInlineComment, renderReviewBody, renderWalkthrough } from './render.js'
+import { classifyMergeRisk, effortLevel, renderInlineComment, renderReviewBody, renderWalkthrough } from './render.js'
 import { buildReviewerSuggestion } from './reviewer-suggestions.js'
 import { upsertWalkthrough } from './walkthrough.js'
 import { resolveFixedThreads, selectFixedThreads } from './fixed-threads.js'
@@ -187,7 +187,7 @@ function describeResult({ review, posted, workspace, ciStatus, spec }) {
     isPrHead: workspace ? workspace.isPrHead : null,
     summary: overview?.walkthrough ?? null,
     risk: classifyMergeRisk(findings, review.coverage, review.passes).level.toLowerCase(),
-    effort: overview?.effort ?? null,
+    effort: overview ? effortLevel(overview.effort) : null,
     ciState: worstCheckState(ciStatus),
     standards: listStandardsPaths(review.context.standards),
     stories: spec.stories.filter(entry => entry.story || entry.epic).map(entry => entry.id),

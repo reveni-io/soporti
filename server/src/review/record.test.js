@@ -6,6 +6,7 @@ vi.mock('../db/pr-reviews.js', () => ({ updateRunningReview: mockUpdateRunningRe
 const { createReviewRecord } = await import('./record.js')
 
 const RUN = { id: 40, attempt: 2 }
+const PROGRESS_INTERVAL_MS = 1000
 const START_ISO = '2026-12-31T10:00:00.000Z'
 const START = new Date(START_ISO)
 const HEAD_SHA = 'b71e04d'
@@ -43,11 +44,11 @@ describe('createReviewRecord', () => {
     await vi.advanceTimersByTimeAsync(0)
     record.step('reading')
     record.planChecks(6)
-    await vi.advanceTimersByTimeAsync(500)
+    await vi.advanceTimersByTimeAsync(PROGRESS_INTERVAL_MS / 2)
 
     expect(mockUpdateRunningReview).toHaveBeenCalledTimes(1)
 
-    await vi.advanceTimersByTimeAsync(500)
+    await vi.advanceTimersByTimeAsync(PROGRESS_INTERVAL_MS / 2)
 
     expect(mockUpdateRunningReview).toHaveBeenCalledTimes(2)
     expect(mockUpdateRunningReview).toHaveBeenNthCalledWith(1, RUN, expect.objectContaining({ step: 'code' }))
@@ -66,7 +67,7 @@ describe('createReviewRecord', () => {
     record.step('reading')
     await vi.advanceTimersByTimeAsync(25_000)
     record.step('finding')
-    await vi.advanceTimersByTimeAsync(1000)
+    await vi.advanceTimersByTimeAsync(PROGRESS_INTERVAL_MS)
 
     expect(mockUpdateRunningReview).toHaveBeenCalledTimes(3)
     expect(lastWrite().steps).toEqual([
@@ -90,7 +91,7 @@ describe('createReviewRecord', () => {
 
     await vi.advanceTimersByTimeAsync(52_000)
     endOverview({ status: 'completed', proposed: null })
-    await vi.advanceTimersByTimeAsync(1000)
+    await vi.advanceTimersByTimeAsync(PROGRESS_INTERVAL_MS)
 
     expect(mockUpdateRunningReview).toHaveBeenCalledTimes(2)
     expect(lastWrite().passes).toEqual([
@@ -100,7 +101,7 @@ describe('createReviewRecord', () => {
     ])
 
     endShard({ status: 'completed', proposed: 3 })
-    await vi.advanceTimersByTimeAsync(1000)
+    await vi.advanceTimersByTimeAsync(PROGRESS_INTERVAL_MS)
 
     expect(mockUpdateRunningReview).toHaveBeenCalledTimes(3)
     expect(lastWrite().passes[1]).toMatchObject({ status: 'completed', durationMs: 53_000, proposed: 3 })
@@ -219,7 +220,7 @@ describe('createReviewRecord', () => {
     const record = createReviewRecord(null)
 
     record.step('code')
-    await vi.advanceTimersByTimeAsync(1000)
+    await vi.advanceTimersByTimeAsync(PROGRESS_INTERVAL_MS)
     await record.done({ headSha: HEAD_SHA })
 
     expect(mockUpdateRunningReview).not.toHaveBeenCalled()
@@ -228,12 +229,13 @@ describe('createReviewRecord', () => {
   it('logs a failed progress write and keeps writing the next ones', async () => {
     const logger = { error: vi.fn() }
     const record = createReviewRecord(RUN, { logger })
+
     mockUpdateRunningReview.mockRejectedValueOnce(new Error('db down'))
 
     record.step('code')
     await vi.advanceTimersByTimeAsync(0)
     record.step('reading')
-    await vi.advanceTimersByTimeAsync(1000)
+    await vi.advanceTimersByTimeAsync(PROGRESS_INTERVAL_MS)
 
     expect(logger.error).toHaveBeenCalledTimes(1)
     expect(logger.error).toHaveBeenCalledWith('[review] Failed to save the progress of review 40:', expect.any(Error))
@@ -242,8 +244,9 @@ describe('createReviewRecord', () => {
   })
 
   it('logs a failed final write instead of throwing', async () => {
-    mockUpdateRunningReview.mockRejectedValue(new Error('db down'))
     const logger = { error: vi.fn() }
+
+    mockUpdateRunningReview.mockRejectedValue(new Error('db down'))
 
     await expect(createReviewRecord(RUN, { logger }).fail(new Error('boom'))).resolves.toBeUndefined()
 
