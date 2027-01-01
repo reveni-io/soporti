@@ -104,7 +104,7 @@ describe('useBotSkills', () => {
     expect(result.current.skills).toEqual([SKILL, saved])
   })
 
-  it('shows none of the skills of the bot opened before while the skills of the new one load', async () => {
+  it('shows none of the skills of the bot opened before and says it is loading while the skills of the new one load', async () => {
     global.fetch = vi
       .fn()
       .mockResolvedValueOnce(respond({ skills: [SKILL] }))
@@ -120,5 +120,6 @@ describe('useBotSkills', () => {
     expect(global.fetch).toHaveBeenCalledTimes(2)
     expect(global.fetch.mock.calls[1][0]).toBe('/api/bots/4/skills')
     expect(result.current.skills).toEqual([])
+    expect(result.current.loading).toBe(true)
   })
 })

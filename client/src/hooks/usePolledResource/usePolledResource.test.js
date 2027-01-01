@@ -218,6 +218,11 @@ describe('usePolledResource', () => {
     })
 
     expect(global.fetch).toHaveBeenCalledTimes(3)
+    expect(global.fetch.mock.calls.map(([url, options]) => [url, options.headers.Authorization])).toEqual([
+      ['/api/videos', 'Bearer tok'],
+      ['/api/videos', 'Bearer tok'],
+      ['/api/videos', 'Bearer tok'],
+    ])
     expect(result.current.data).toEqual(OTHER)
   })
 

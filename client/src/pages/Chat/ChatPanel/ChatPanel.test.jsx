@@ -38,6 +38,10 @@ const defaultProps = {
   token: 'test-token',
 }
 
+function skillReads() {
+  return global.fetch.mock.calls.filter(([url]) => String(url).includes('/skills')).map(([url]) => url)
+}
+
 describe('ChatPanel', () => {
   function mockApi({ stats, attachment, botSkills = [] } = {}) {
     global.fetch = vi.fn(url => {
@@ -679,7 +683,7 @@ describe('ChatPanel', () => {
       mockApi({ botSkills: BOT_SKILLS })
       const user = userEvent.setup()
       render(<ChatPanel {...defaultProps} bot={BOT} skills={USER_SKILLS} />)
-      await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/bots/3/skills', expect.anything()))
+      await waitFor(() => expect(skillReads()).toEqual(['/api/bots/3/skills']))
 
       await user.type(screen.getByPlaceholderText(/ask/i), '/')
 
@@ -699,7 +703,7 @@ describe('ChatPanel', () => {
       const onSend = vi.fn()
       const user = userEvent.setup()
       render(<ChatPanel {...defaultProps} bot={BOT} skills={USER_SKILLS} onSend={onSend} />)
-      await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/bots/3/skills', expect.anything()))
+      await waitFor(() => expect(skillReads()).toEqual(['/api/bots/3/skills']))
 
       const textarea = screen.getByPlaceholderText(/ask/i)
       await user.type(textarea, '/')

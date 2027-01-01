@@ -26,9 +26,12 @@ export function useBotCollection(fetchCollection, { token, botId, onLogout }) {
     if (isDone) await reload()
   }
 
+  const isForBot = data?.botId === botId
+  const isLoadingAnotherBot = data !== null && !isForBot && !error
+
   return {
-    data: data?.botId === botId ? data : null,
-    loading,
+    data: isForBot ? data : null,
+    loading: loading || isLoadingAnotherBot,
     error,
     isBusy: action.saving,
     actionError: action.error,

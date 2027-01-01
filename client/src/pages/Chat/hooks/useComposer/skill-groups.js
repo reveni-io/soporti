@@ -18,10 +18,11 @@ export function launchedSkill(skill) {
 }
 
 function withOffsets(groups) {
-  return groups.map((group, index) => ({
-    ...group,
-    offset: groups.slice(0, index).reduce((total, previous) => total + previous.skills.length, 0),
-  }))
+  return groups.map((group, index) => {
+    const offset = groups.slice(0, index).reduce((total, previous) => total + previous.skills.length, 0)
+
+    return { ...group, offset }
+  })
 }
 
 export function groupSkills(skills) {

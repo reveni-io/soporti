@@ -8,6 +8,7 @@ export function useBotSkillCommands(token, { botId, isAnswering, onLogout }) {
   useEffect(() => {
     const hasFinished = wasAnswering.current && !isAnswering
     wasAnswering.current = isAnswering
+
     if (hasFinished) reload()
   }, [isAnswering, reload])
 
