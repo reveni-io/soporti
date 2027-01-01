@@ -265,6 +265,32 @@ describe('describePassRows', () => {
 
     expect(describePassRows(review, NOW)[0].target).toEqual({ text: '3 files', folders: [] })
   })
+
+  it('names no folder when a file of the part sits at the root of the repository', () => {
+    const review = {
+      ...REVIEW,
+      passes: [pass({ lens: 'correctness', part: 1, parts: 2, paths: ['README.md', 'src/a.js', 'src/b.js'] })],
+    }
+
+    expect(describePassRows(review, NOW)[0].target).toEqual({ text: '3 files', folders: [] })
+  })
+
+  it('says the only file when the pull request changes one', () => {
+    const review = { ...REVIEW, changedFiles: 1, passes: [pass({ status: 'completed', durationMs: 1000 })] }
+
+    expect(describePassRows(review, NOW)[0].target).toEqual({ text: 'The only file', folders: [] })
+  })
+
+  it('tells the standards files that failed and that they wait while none of them runs', () => {
+    const standards = status => pass({ lens: 'standards', paths: [`${status}.js`], status, durationMs: 1000 })
+    const waiting = { ...REVIEW, passes: [standards('waiting'), standards('waiting')] }
+    const paused = { ...REVIEW, passes: [standards('completed'), standards('waiting')] }
+    const failed = { ...REVIEW, passes: [standards('completed'), standards('failed')] }
+
+    expect(describePassRows(waiting, NOW)[0].status).toEqual({ text: 'Waiting', isMuted: true })
+    expect(describePassRows(paused, NOW)[0].status).toEqual({ text: 'Waiting, 1 of 2 files done', isMuted: true })
+    expect(describePassRows(failed, NOW)[0].status).toEqual({ text: 'Done, 2 files, 1 failed' })
+  })
 })
 
 describe('describePassesDone', () => {

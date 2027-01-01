@@ -126,16 +126,21 @@ function commonFolder(paths) {
 }
 
 function namedFolders(paths) {
+  if (paths.some(path => !path.includes('/'))) return []
+
   const folder = commonFolder(paths)
+
   if (folder) return [folder]
 
-  const tops = [...new Set(paths.filter(path => path.includes('/')).map(path => path.split('/')[0]))]
+  const tops = [...new Set(paths.map(path => path.split('/')[0]))]
 
   return tops.length <= MAX_NAMED_FOLDERS ? tops : []
 }
 
 function describeAllFiles(changedFiles) {
-  return changedFiles == null ? 'All the files' : `All ${changedFiles} files`
+  if (changedFiles == null) return 'All the files'
+
+  return changedFiles === 1 ? 'The only file' : `All ${changedFiles} files`
 }
 
 function describeTarget(pass, changedFiles) {
@@ -170,15 +175,21 @@ function isSettled(pass) {
   return pass.status === PASS_COMPLETED || pass.status === PASS_FAILED
 }
 
+function describeGroupDone(total, failed) {
+  return failed ? { text: `Done, ${total} files, ${failed} failed` } : { text: `Done, ${total} files` }
+}
+
 function describeGroupStatus(passes, { review }) {
   const settled = passes.filter(isSettled).length
+  const failed = passes.filter(pass => pass.status === PASS_FAILED).length
   const files = `${settled} of ${passes.length} files`
   const isRunning = passes.some(pass => pass.status === PASS_RUNNING)
 
-  if (settled === passes.length) return { text: `Done, ${passes.length} files` }
-  if (isUnfinished(review)) return { text: `Running, ${files}`, isLive: isRunning }
+  if (settled === passes.length) return describeGroupDone(passes.length, failed)
+  if (!isUnfinished(review)) return { text: `Stopped at ${files}`, isMuted: true }
+  if (isRunning) return { text: `Running, ${files}`, isLive: true }
 
-  return { text: `Stopped at ${files}`, isMuted: true }
+  return { text: settled ? `Waiting, ${files} done` : 'Waiting', isMuted: true }
 }
 
 function sumFound(passes) {

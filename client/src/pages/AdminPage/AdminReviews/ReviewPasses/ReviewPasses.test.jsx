@@ -105,7 +105,7 @@ describe('ReviewPasses', () => {
     ])
     expect(cellsOf(screen.getByRole('row', { name: /Standards/ }))).toEqual([
       'Each file on its own',
-      'Running, 1 of 2 files',
+      'Waiting, 1 of 2 files done',
       '4 found',
     ])
   })
