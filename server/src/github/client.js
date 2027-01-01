@@ -63,6 +63,36 @@ const RESOLVE_REVIEW_THREAD_MUTATION = `mutation ($threadId: ID!) {
   }
 }`
 
+const SEARCH_PAGE_SIZE = 100
+const SEARCH_RESULTS_LIMIT = 1000
+
+const REVIEWED_PULL_REQUESTS_QUERY = `query ($query: String!, $cursor: String) {
+  search(query: $query, type: ISSUE, first: ${SEARCH_PAGE_SIZE}, after: $cursor) {
+    issueCount
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+    nodes {
+      ... on PullRequest {
+        number
+        title
+        state
+        createdAt
+        updatedAt
+        mergedAt
+        closedAt
+        additions
+        deletions
+        changedFiles
+        headRefName
+        headRefOid
+        repository { nameWithOwner }
+      }
+    }
+  }
+}`
+
 const PATH_HISTORY_LIMIT = 20
 const PULL_REQUEST_REVIEWS_LIMIT = 30
 const COLLABORATION_LIMIT = 50
@@ -631,6 +661,51 @@ export async function countReviewsSince(owner, logins, since) {
   const data = await octokit.graphql(`query (${definitions}) {\n${fields.join('\n')}\n}`, variables)
 
   return new Map(logins.map((login, index) => [login, data[`r${index}`]?.issueCount ?? 0]))
+}
+
+function summarizeFoundPullRequest(node) {
+  return {
+    repoFullName: node.repository.nameWithOwner,
+    pullRequest: {
+      number: node.number,
+      title: node.title,
+      state: node.state === GRAPHQL_OPEN_STATE ? PR_STATE_OPEN : PR_STATE_CLOSED,
+      created_at: node.createdAt,
+      updated_at: node.updatedAt,
+      merged_at: node.mergedAt ?? null,
+      closed_at: node.closedAt ?? null,
+      additions: node.additions,
+      deletions: node.deletions,
+      changed_files: node.changedFiles,
+      head: { ref: node.headRefName, sha: node.headRefOid },
+    },
+  }
+}
+
+export async function searchReviewedPullRequests(login, { from, to }) {
+  const octokit = await getOctokit()
+  const updated = to ? `${from.toISOString()}..${to.toISOString()}` : `>=${from.toISOString()}`
+  const query = `is:pr reviewed-by:${login} updated:${updated} sort:updated-asc`
+  const found = []
+  let cursor = null
+
+  do {
+    const { search } = await octokit.graphql(REVIEWED_PULL_REQUESTS_QUERY, { query, cursor })
+
+    if (search.issueCount > SEARCH_RESULTS_LIMIT) return { total: search.issueCount, pullRequests: null }
+
+    found.push(...search.nodes.filter(node => node?.repository).map(summarizeFoundPullRequest))
+    cursor = search.pageInfo.hasNextPage ? search.pageInfo.endCursor : null
+  } while (cursor)
+
+  return { total: found.length, pullRequests: found }
+}
+
+export async function getRateLimits() {
+  const octokit = await getOctokit()
+  const { data } = await octokit.rateLimit.get()
+
+  return [data.resources.core, data.resources.graphql].map(({ remaining, reset }) => ({ remaining, reset }))
 }
 
 export async function canPushToRepository(repoFullName, login) {
