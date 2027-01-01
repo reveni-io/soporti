@@ -47,7 +47,7 @@ function thread(authors, overrides = {}) {
 
 function setup({ reviews = [], threads = [], comments = [], comparison = { status: 'ahead', files: [] } } = {}) {
   mockListPullRequestReviews.mockResolvedValue(reviews)
-  mockListReviewThreads.mockResolvedValue(threads)
+  mockListReviewThreads.mockResolvedValue({ threads })
   mockListIssueComments.mockResolvedValue(comments)
   mockCompareCommits.mockResolvedValue(comparison)
 }

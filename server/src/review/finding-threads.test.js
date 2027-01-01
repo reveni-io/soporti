@@ -45,7 +45,7 @@ describe('linkFindingThreads', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockListCommentsOfReview.mockResolvedValue([])
-    mockListReviewThreads.mockResolvedValue([])
+    mockListReviewThreads.mockResolvedValue({ threads: [] })
   })
 
   it('links two findings on the same line each to the comment it posted and the thread that comment opened', async () => {
@@ -55,11 +55,13 @@ describe('linkFindingThreads', () => {
       githubComment(4224005530, rounding),
       githubComment(4224005529, discount),
     ])
-    mockListReviewThreads.mockResolvedValue([
-      thread('PRRT_reply', '4224001000', '4224005529'),
-      thread('PRRT_rounding', '4224005530'),
-      thread('PRRT_discount', '4224005529'),
-    ])
+    mockListReviewThreads.mockResolvedValue({
+      threads: [
+        thread('PRRT_reply', '4224001000', '4224005529'),
+        thread('PRRT_rounding', '4224005530'),
+        thread('PRRT_discount', '4224005529'),
+      ],
+    })
 
     const links = await linkFindingThreads({ ...TARGET, inline: [discount, rounding] }, { logger: logger() })
 
@@ -75,7 +77,7 @@ describe('linkFindingThreads', () => {
     const first = finding()
     const second = finding()
     mockListCommentsOfReview.mockResolvedValue([githubComment(1, first), githubComment(2, second)])
-    mockListReviewThreads.mockResolvedValue([thread('PRRT_one', '1'), thread('PRRT_two', '2')])
+    mockListReviewThreads.mockResolvedValue({ threads: [thread('PRRT_one', '1'), thread('PRRT_two', '2')] })
 
     const links = await linkFindingThreads({ ...TARGET, inline: [first, second] }, { logger: logger() })
 
@@ -87,7 +89,7 @@ describe('linkFindingThreads', () => {
     const posted = finding()
     const stored = `${renderInlineComment(posted).replaceAll('\n', '  \r\n')}\n`
     mockListCommentsOfReview.mockResolvedValue([githubComment(7, posted, stored)])
-    mockListReviewThreads.mockResolvedValue([thread('PRRT_seven', '7')])
+    mockListReviewThreads.mockResolvedValue({ threads: [thread('PRRT_seven', '7')] })
 
     const links = await linkFindingThreads({ ...TARGET, inline: [posted] }, { logger: logger() })
 
@@ -109,7 +111,7 @@ describe('linkFindingThreads', () => {
   it('keeps the comment without a thread when the thread is not among the ones GitHub listed', async () => {
     const posted = finding()
     mockListCommentsOfReview.mockResolvedValue([githubComment(4224005529, posted)])
-    mockListReviewThreads.mockResolvedValue([thread('PRRT_unknown', null)])
+    mockListReviewThreads.mockResolvedValue({ threads: [thread('PRRT_unknown', null)] })
 
     const links = await linkFindingThreads({ ...TARGET, inline: [posted] }, { logger: logger() })
 

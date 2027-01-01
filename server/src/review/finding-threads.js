@@ -8,7 +8,7 @@ export async function linkFindingThreads({ repoFullName, prNumber, reviewId, inl
   if (inline.length === 0) return new Map()
 
   try {
-    const [comments, threads] = await Promise.all([
+    const [comments, { threads }] = await Promise.all([
       listCommentsOfReview(repoFullName, prNumber, reviewId),
       listReviewThreads(repoFullName, prNumber),
     ])
