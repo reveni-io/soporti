@@ -117,6 +117,11 @@ describe('Router', () => {
     expect(screen.getByTestId('chat-page')).toBeInTheDocument()
   })
 
+  it('renders the chat page for one skill of a bot', () => {
+    renderAt('/bots/7/skills/disputes-summary')
+    expect(screen.getByTestId('chat-page')).toBeInTheDocument()
+  })
+
   it('renders the chat page for the routines of a bot', () => {
     renderAt('/bots/7/routines')
     expect(screen.getByTestId('chat-page')).toBeInTheDocument()

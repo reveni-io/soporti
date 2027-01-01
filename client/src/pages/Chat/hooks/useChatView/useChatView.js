@@ -1,4 +1,5 @@
 import { generatePath, useLocation, useMatch, useNavigate } from 'react-router-dom'
+import { BOT_SKILLS_ORIGIN, SKILL_NAME_RE } from '../../../../constants.js'
 import { ROUTES } from '../../../../router/constants.js'
 
 const ID_RE = /^\d{1,9}$/
@@ -9,12 +10,19 @@ function parseId(match, param) {
   return Number(match.params[param])
 }
 
+function parseSkillName(match) {
+  if (!match || !SKILL_NAME_RE.test(match.params.skillName)) return null
+
+  return match.params.skillName
+}
+
 export function useChatView() {
   const navigate = useNavigate()
   const location = useLocation()
   const botMatch = useMatch(ROUTES.BOT)
   const memoryMatch = useMatch(ROUTES.BOT_MEMORY)
   const skillsMatch = useMatch(ROUTES.BOT_SKILLS)
+  const skillMatch = useMatch(ROUTES.BOT_SKILL)
   const routinesMatch = useMatch(ROUTES.BOT_ROUTINES)
   const routineMatch = useMatch(ROUTES.BOT_ROUTINE)
   const botsMatch = useMatch(ROUTES.BOTS)
@@ -24,14 +32,14 @@ export function useChatView() {
 
   const isBotView = Boolean(botMatch)
   const isMemoryView = Boolean(memoryMatch)
-  const isSkillsView = Boolean(skillsMatch)
+  const isSkillsView = Boolean(skillsMatch || skillMatch)
   const isBotsView = Boolean(botsMatch)
   const isNewSchedule = Boolean(newScheduleMatch)
   const isSchedulesView = Boolean(schedulesMatch || scheduleMatch)
   const isRoutinesView = Boolean(routinesMatch || routineMatch)
   const isBotPageView = isBotView || isMemoryView || isSkillsView
   const isChatView = !isBotPageView && !isBotsView && !isSchedulesView && !isRoutinesView
-  const botId = parseId(botMatch ?? memoryMatch ?? skillsMatch ?? routineMatch ?? routinesMatch, 'botId')
+  const botId = parseId(botMatch ?? memoryMatch ?? skillsMatch ?? skillMatch ?? routineMatch ?? routinesMatch, 'botId')
 
   function showChat() {
     if (!isChatView) navigate(ROUTES.CHAT)
@@ -49,8 +57,17 @@ export function useChatView() {
     navigate(generatePath(ROUTES.BOT_MEMORY, { botId: String(id) }))
   }
 
-  function showBotSkills(id) {
-    navigate(generatePath(ROUTES.BOT_SKILLS, { botId: String(id) }))
+  function showBotSkills(id, options) {
+    navigate(generatePath(ROUTES.BOT_SKILLS, { botId: String(id) }), options)
+  }
+
+  function closeBotSkill(id) {
+    if (location.state?.from === BOT_SKILLS_ORIGIN) {
+      navigate(-1)
+      return
+    }
+
+    showBotSkills(id, { replace: true })
   }
 
   function showRoutines(id, options) {
@@ -85,6 +102,7 @@ export function useChatView() {
     chatBotId: isBotPageView ? botId : null,
     openBotId: parseId(botMatch, 'botId'),
     routineId: parseId(routineMatch, 'routineId'),
+    skillName: parseSkillName(skillMatch),
     scheduleId: isNewSchedule ? null : parseId(scheduleMatch, 'scheduleId'),
     isJustCreated: Boolean(location.state?.isJustCreated),
     showChat,
@@ -92,6 +110,7 @@ export function useChatView() {
     showBot,
     showBotMemory,
     showBotSkills,
+    closeBotSkill,
     showRoutines,
     showSchedules,
     showSchedule,

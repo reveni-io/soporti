@@ -1,20 +1,24 @@
-import { generatePath } from 'react-router-dom'
+import { generatePath, Link } from 'react-router-dom'
 import DeleteControl from '../../../common/DeleteControl/DeleteControl.jsx'
+import { BOT_SKILLS_ORIGIN } from '../../../constants.js'
 import { ROUTES } from '../../../router/constants.js'
 import BotPage from '../BotPage/BotPage.jsx'
 import { useBotSkills } from '../hooks/useBotSkills/useBotSkills.js'
 import { formatRunTime } from '../describe-schedule.js'
 import './BotSkills.css'
 
+const OPENED_FROM_LIST = { from: BOT_SKILLS_ORIGIN }
+
 export default function BotSkills({ bot, token, onLogout }) {
   const { skills, loading, error, isBusy, actionError, remove } = useBotSkills(token, bot.id, onLogout)
+  const botId = String(bot.id)
 
   return (
-    <BotPage title="Skills" backTo={generatePath(ROUTES.BOT, { botId: String(bot.id) })} backLabel={bot.name}>
+    <BotPage title="Skills" backTo={generatePath(ROUTES.BOT, { botId })} backLabel={bot.name}>
       <p className="bot-skills__text">
         A skill is how {bot.name} does a task the way you want it: the steps, the sources and the format of the answer.
-        It saves one on its own and loads it whenever a request fits, in its chat and in its routines. Delete one that
-        no longer applies, or ask it in the chat to change one.
+        It saves one on its own and loads it whenever a request fits, in its chat and in its routines. Open one to read
+        its instructions and correct it, or delete one that no longer applies.
       </p>
 
       {actionError && (
@@ -23,12 +27,20 @@ export default function BotSkills({ bot, token, onLogout }) {
         </p>
       )}
 
-      <SkillList botName={bot.name} skills={skills} loading={loading} error={error} isBusy={isBusy} onDelete={remove} />
+      <SkillList
+        botId={botId}
+        botName={bot.name}
+        skills={skills}
+        loading={loading}
+        error={error}
+        isBusy={isBusy}
+        onDelete={remove}
+      />
     </BotPage>
   )
 }
 
-function SkillList({ botName, skills, loading, error, isBusy, onDelete }) {
+function SkillList({ botId, botName, skills, loading, error, isBusy, onDelete }) {
   if (loading) return <p className="bot-skills__text">Loading…</p>
   if (error) {
     return (
@@ -51,7 +63,13 @@ function SkillList({ botName, skills, loading, error, isBusy, onDelete }) {
       {skills.map(skill => (
         <li key={skill.id} className="card bot-skills__item">
           <div className="bot-skills__info">
-            <span className="bot-skills__name">{skill.name}</span>
+            <Link
+              className="bot-skills__name"
+              to={generatePath(ROUTES.BOT_SKILL, { botId, skillName: skill.name })}
+              state={OPENED_FROM_LIST}
+            >
+              {skill.name}
+            </Link>
             <p className="bot-skills__when">{skill.whenToUse}</p>
             <span className="bot-skills__changed">Changed {formatRunTime(skill.updatedAt)}</span>
           </div>

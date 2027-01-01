@@ -100,6 +100,21 @@ describe('BotSkills', () => {
     expect(within(rows[1]).getByText('urgent-tickets')).toBeInTheDocument()
   })
 
+  it('opens a skill from its name', async () => {
+    mockSkills(respond({ skills: [DISPUTES, URGENT] }))
+
+    render(
+      <MemoryRouter>
+        <BotSkills bot={BOT} token="tok" />
+      </MemoryRouter>
+    )
+
+    expect(await screen.findByRole('link', { name: 'disputes-summary' })).toHaveAttribute(
+      'href',
+      '/bots/3/skills/disputes-summary'
+    )
+  })
+
   it('asks before deleting a skill and removes it', async () => {
     mockSkills(respond({ skills: [DISPUTES] }), respond({ skills: [] }))
     const user = userEvent.setup()
