@@ -6,12 +6,13 @@ import { forgetUnsavedDraft, keepUnsavedDraft } from '../../unsaved-drafts.js'
 const SAVED = { isSaving: false, error: null }
 const SAVING = { isSaving: true, error: null }
 
-function keepRefused({ savedRef, refusedRef }, draft) {
+function keepRefused({ savedRef, refusedRef }, { flowId, draft }) {
   return err => {
     if (!isConflict(err)) throw err
 
     savedRef.current = null
     refusedRef.current = { draft, error: err }
+    forgetUnsavedDraft(flowId)
 
     throw err
   }
@@ -36,7 +37,9 @@ async function writeUntilSaved(token, flowId, refs) {
 
       if (sent === refusedRef.current?.draft) throw refusedRef.current.error
 
-      const response = await updateFlow(token, flowId, JSON.parse(sent)).catch(keepRefused(refs, sent))
+      const response = await updateFlow(token, flowId, JSON.parse(sent)).catch(
+        keepRefused(refs, { flowId, draft: sent })
+      )
 
       savedRef.current = sent
       refusedRef.current = null

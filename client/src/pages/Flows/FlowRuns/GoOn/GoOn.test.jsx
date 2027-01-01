@@ -7,9 +7,11 @@ import { FLOW_RUN_DONE, FLOW_RUN_RUNNING } from '../../../../constants.js'
 
 const GO_ON_URL_RE = /\/api\/flows\/3\/runs\/9\/go-on$/
 const NEXT_GO_ON_URL_RE = /\/api\/flows\/3\/runs\/10\/go-on$/
+
 const GO_ON_LABEL = 'Go on from this block'
 const NOT_FAILED_ERROR = 'Only a run that failed at a block can go on from it.'
 const FAILED_GROUP_NAME = 'It failed here'
+
 const TOKEN = 'tok'
 
 function respond(body, status = 200) {

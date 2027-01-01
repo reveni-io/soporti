@@ -17,7 +17,7 @@ import {
   FLOW_ZENDESK_NOTE_BLOCK,
   FLOW_ZENDESK_TICKETS_BLOCK,
 } from '../constants.js'
-import { runFlowGraph } from './engine.js'
+import { readFlowSteps, runFlowGraph } from './engine.js'
 import { findGoOnStart } from './go-on.js'
 
 const LOOP_CHECKS = 5
@@ -719,10 +719,10 @@ describe('runFlowGraph', () => {
       { from: 'd', port: FLOW_YES_PORT, to: 'e', max: null },
       { from: 'd', port: FLOW_NO_PORT, to: 'b', max: 2 },
     ]
-    let sentBack = false
+    let hasSentBack = false
     const execute = vi.fn(async (block, outputs) => {
-      if (block.id === 'e' && !sentBack) {
-        sentBack = true
+      if (block.id === 'e' && !hasSentBack) {
+        hasSentBack = true
         return { values: { text: 'Hi' }, goTo: 'b', updates: { [FLOW_NOTES_KEY]: { draft: 'Shorter.' } } }
       }
       if (block.id === 'b') return { values: { note: outputs[FLOW_NOTES_KEY]?.draft ?? '' }, port: FLOW_OUT_PORT }
@@ -784,5 +784,61 @@ describe('runFlowGraph', () => {
       took: 0,
     })
     expect(result.steps.at(-1).took).toBe(STEP_MS)
+  })
+})
+
+describe('readFlowSteps', () => {
+  it('reads back the steps a run has saved so far, and none for a run that never ran', async () => {
+    const checkpointer = new MemorySaver()
+    const graph = {
+      blocks: [
+        { id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, title: 'New tickets', ref: 'ticket' },
+        { id: 'b', type: FLOW_AGENT_BLOCK, title: 'Write the reply', ref: 'draft' },
+        { id: 'c', type: FLOW_AGENT_BLOCK, title: 'Try to break it', ref: 'review' },
+      ],
+      lines: [
+        { from: 'a', port: FLOW_OUT_PORT, to: 'b', max: null },
+        { from: 'b', port: FLOW_OUT_PORT, to: 'c', max: null },
+      ],
+    }
+    const execute = vi.fn(async block => {
+      if (block.id === 'c') return { values: { said: interrupt({ blockId: 'c' }) }, port: FLOW_OUT_PORT }
+
+      return { values: { reply: 'Hi' }, port: FLOW_OUT_PORT }
+    })
+
+    const paused = await runFlowGraph(graph, { execute, checkpointer, threadId: 'saved' })
+
+    expect(paused.steps.map(step => step.blockId)).toEqual(['a', 'b'])
+    expect(await readFlowSteps(graph, { checkpointer, threadId: 'saved' })).toEqual(paused.steps)
+    expect(await readFlowSteps(graph, { checkpointer, threadId: 'never-ran' })).toBeUndefined()
+  })
+
+  it('reads back a failed run with the blocks its failure left to run, as the run itself reports them', async () => {
+    const checkpointer = new MemorySaver()
+    const graph = {
+      blocks: [
+        { id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, title: 'New tickets', ref: 'ticket' },
+        { id: 'b', type: FLOW_AGENT_BLOCK, title: 'Write the reply', ref: 'draft' },
+        { id: 'c', type: FLOW_AGENT_BLOCK, title: 'Try to break it', ref: 'review' },
+        { id: 'e', type: FLOW_ZENDESK_NOTE_BLOCK, title: 'Leave the reply', ref: 'note' },
+      ],
+      lines: [
+        { from: 'a', port: FLOW_OUT_PORT, to: 'b', max: null },
+        { from: 'a', port: FLOW_OUT_PORT, to: 'c', max: null },
+        { from: 'c', port: FLOW_OUT_PORT, to: 'e', max: null },
+      ],
+    }
+    const execute = vi.fn(async block => {
+      if (block.id === 'b') throw new Error(SHOPIFY_DOWN)
+
+      return { values: {}, port: FLOW_OUT_PORT }
+    })
+
+    const failed = await runFlowGraph(graph, { execute, checkpointer, threadId: 'failed' })
+    const steps = await readFlowSteps(graph, { checkpointer, threadId: 'failed' })
+
+    expect(steps.find(step => step.error).pending).toEqual(['e'])
+    expect(steps).toEqual(failed.steps)
   })
 })

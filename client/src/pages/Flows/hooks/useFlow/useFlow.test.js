@@ -4,6 +4,7 @@ import { useFlow } from './useFlow.js'
 
 const FIRST_FLOW_URL_RE = /\/api\/flows\/3$/
 const SECOND_FLOW_URL_RE = /\/api\/flows\/4$/
+
 const GET_OPTIONS = { method: 'GET', headers: { Authorization: 'Bearer tok' } }
 
 describe('useFlow', () => {

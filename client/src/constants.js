@@ -176,6 +176,7 @@ export const FLOW_DEFAULT_TRIES = 2
 export const FLOW_SAVE_DELAY_MS = 700
 
 export const FLOW_CHANGE_KEY_PREFIX = 'change:'
+
 export const FLOW_KEEPALIVE_MAX_BYTES = 65_536
 
 export const FLOW_NAME_PATTERN = '[a-z][a-z0-9_]{0,29}'
@@ -205,6 +206,7 @@ export const FLOW_TIME_NONE = 'none'
 
 export const FLOW_NAME_MAX_LENGTH = 80
 export const FLOW_BLOCK_TITLE_MAX_LENGTH = 80
+
 export const FLOW_MAX_OUTPUTS = 3
 
 export const FLOW_SHARED_TEMPLATE_USES = 'Shared in Soporti'

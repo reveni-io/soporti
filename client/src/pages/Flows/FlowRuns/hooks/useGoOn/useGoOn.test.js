@@ -3,6 +3,7 @@ import { act, renderHook } from '@testing-library/react'
 import { useGoOn } from './useGoOn.js'
 import { failedRunFixture, failedRunGraphFixture } from '../../__fixtures__/failed-run.js'
 import {
+  CONFLICT_STATUS,
   FLOW_OUT_PORT,
   FLOW_RUN_DONE,
   FLOW_RUN_FAILED,
@@ -103,7 +104,7 @@ describe('useGoOn', () => {
 
     global.fetch = vi
       .fn()
-      .mockResolvedValueOnce(respond({ error }, 409))
+      .mockResolvedValueOnce(respond({ error }, CONFLICT_STATUS))
       .mockResolvedValueOnce(respond({ error: 'Down.' }, 500))
 
     const onStale = vi.fn()

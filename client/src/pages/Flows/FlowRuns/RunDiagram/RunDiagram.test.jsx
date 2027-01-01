@@ -13,7 +13,7 @@ import {
 
 vi.mock('@xyflow/react', () => {
   return {
-    ReactFlow: ({ nodes, edges, nodeTypes, onNodeClick }) => {
+    ReactFlow: function ReactFlow({ nodes, edges, nodeTypes, onNodeClick }) {
       return (
         <div>
           {edges.map(edge => {

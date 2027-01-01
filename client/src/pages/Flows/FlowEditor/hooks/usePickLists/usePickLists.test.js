@@ -7,7 +7,9 @@ const VIEWS_URL_RE = /\/api\/user\/zendesk\/views$/
 const BOTS_URL_RE = /\/api\/bots$/
 const GUARDS_URL_RE = /\/api\/user\/guards$/
 const TEAMS_URL_RE = /\/api\/user\/shortcut\/teams$/
+
 const AUTH_GET = { method: 'GET', headers: { Authorization: 'Bearer tok' } }
+
 const ZENDESK_NOT_CONNECTED = 'Zendesk is not connected.'
 
 function respond(body, status = 200) {

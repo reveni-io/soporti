@@ -71,9 +71,9 @@ describe('useSourceChoices', () => {
     const integrations = [{ id: 'notion', name: 'Notion', selectable: true }]
     const onChange = vi.fn()
 
-    const { result } = renderHook(() =>
-      useSourceChoices({ integrations, value: [`${FLOW_INTEGRATION_PREFIX}jira`], onChange })
-    )
+    const { result } = renderHook(() => {
+      return useSourceChoices({ integrations, value: [`${FLOW_INTEGRATION_PREFIX}jira`], onChange })
+    })
 
     expect(result.current.isPicked(NOTION)).toBe(false)
 
@@ -88,9 +88,9 @@ describe('useSourceChoices', () => {
     const onChange = vi.fn()
     const repo = 'acme/shop'
 
-    const { result } = renderHook(() =>
-      useSourceChoices({ integrations, value: [repo, `${FLOW_INTEGRATION_PREFIX}jira`], onChange })
-    )
+    const { result } = renderHook(() => {
+      return useSourceChoices({ integrations, value: [repo, `${FLOW_INTEGRATION_PREFIX}jira`], onChange })
+    })
 
     result.current.handleToggle(NOTION)
 

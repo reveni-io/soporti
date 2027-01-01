@@ -277,6 +277,13 @@ function recursionLimitOf(graph) {
   return graph.blocks.length * (tries + 1) + RECURSION_MARGIN
 }
 
+export async function readFlowSteps(graph, { checkpointer, threadId }) {
+  const app = buildFlowGraph(graph, { execute: null, checkpointer })
+  const { values } = await app.getState({ configurable: { thread_id: threadId } })
+
+  return withStop(withPending(values, graph), values.ending)
+}
+
 export async function runFlowGraph(graph, { execute, checkpointer, threadId, answers, start }) {
   const app = buildFlowGraph(graph, { execute, checkpointer })
   const config = { configurable: { thread_id: threadId }, recursionLimit: recursionLimitOf(graph) }

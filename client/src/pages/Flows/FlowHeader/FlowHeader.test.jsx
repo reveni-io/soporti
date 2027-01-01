@@ -7,8 +7,8 @@ import FlowHeader from './FlowHeader.jsx'
 
 const FLOW_ID_PARAM = ':flowId'
 
-function respond(body, status = 200) {
-  return { ok: status < 400, status, json: async () => body }
+function respond(body) {
+  return { ok: true, status: 200, json: async () => body }
 }
 
 describe('FlowHeader', () => {

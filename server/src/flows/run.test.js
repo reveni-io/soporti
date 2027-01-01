@@ -35,7 +35,7 @@ vi.mock('../db/flow-asks.js', () => ({
 }))
 vi.mock('../db/flows.js', () => ({ findFlowToRun: vi.fn() }))
 vi.mock('./checkpointer.js', () => ({ getFlowCheckpointer: vi.fn(), threadOf: runId => `flow-run-${runId}` }))
-vi.mock('./engine.js', () => ({ runFlowGraph: vi.fn() }))
+vi.mock('./engine.js', () => ({ readFlowSteps: vi.fn(), runFlowGraph: vi.fn() }))
 vi.mock('./executors.js', () => ({ createExecutor: vi.fn() }))
 vi.mock('./notify.js', () => ({ notifyFlowAsk: vi.fn(), notifyFlowEnded: vi.fn() }))
 
@@ -52,7 +52,7 @@ const { closeFlowAsks, createFlowAsks, listUntoldFlowAsks, markFlowAnswersUsed, 
   await import('../db/flow-asks.js')
 const { findFlowToRun } = await import('../db/flows.js')
 const { getFlowCheckpointer } = await import('./checkpointer.js')
-const { runFlowGraph } = await import('./engine.js')
+const { readFlowSteps, runFlowGraph } = await import('./engine.js')
 const { createExecutor } = await import('./executors.js')
 const { notifyFlowAsk, notifyFlowEnded } = await import('./notify.js')
 const { continueFlowRun, forgetFlowRuns, resumeInterruptedFlowRuns, startFlowRun } = await import('./run.js')
@@ -192,6 +192,50 @@ describe('flow runs', () => {
     expect(CHECKPOINTER.deleteThread).toHaveBeenCalledTimes(1)
     expect(CHECKPOINTER.deleteThread).toHaveBeenCalledWith('flow-run-11')
     expect(notifyFlowEnded).not.toHaveBeenCalled()
+  })
+
+  it('keeps the steps a run saved before it broke outside its blocks', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const graph = { blocks: [{ id: 'a', ref: 'ticket' }], lines: [] }
+    const steps = [{ blockId: 'a', port: FLOW_OUT_PORT, values: { id: '48213' } }]
+
+    runFlowGraph.mockRejectedValue(new Error('Recursion limit reached'))
+    readFlowSteps.mockResolvedValueOnce(steps)
+
+    const { finished } = await startFlowRun(
+      { id: 3, name: 'Urgent tickets', graph },
+      { userId: 7, trigger: { id: '48213' } }
+    )
+
+    await finished
+
+    expect(readFlowSteps).toHaveBeenCalledTimes(1)
+    expect(readFlowSteps).toHaveBeenCalledWith(graph, { checkpointer: CHECKPOINTER, threadId: 'flow-run-11' })
+    expect(finishFlowRun).toHaveBeenCalledTimes(1)
+    expect(finishFlowRun).toHaveBeenCalledWith(11, { status: FLOW_RUN_FAILED, steps, error: FLOW_RUN_BROKE })
+
+    consoleError.mockRestore()
+  })
+
+  it('records the failure without steps, and logs why, when the steps it saved cannot be read', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const graph = { blocks: [{ id: 'a', ref: 'ticket' }], lines: [] }
+
+    runFlowGraph.mockRejectedValue(new Error('Connection lost'))
+    readFlowSteps.mockRejectedValueOnce(new Error('DB down'))
+
+    const { finished } = await startFlowRun(
+      { id: 3, name: 'Urgent tickets', graph },
+      { userId: 7, trigger: { id: '48213' } }
+    )
+
+    await finished
+
+    expect(finishFlowRun).toHaveBeenCalledTimes(1)
+    expect(finishFlowRun).toHaveBeenCalledWith(11, { status: FLOW_RUN_FAILED, error: FLOW_RUN_BROKE })
+    expect(consoleError).toHaveBeenCalledWith('[flows] Failed to read the steps of run 11:', new Error('DB down'))
+
+    consoleError.mockRestore()
   })
 
   it('records a failure in plain words when the flow cannot run, and logs the error and when its state cannot be cleared', async () => {

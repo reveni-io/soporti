@@ -71,7 +71,8 @@ export async function isFlowRunLive(id) {
 
 function lastRunOfEachFlow(db) {
   const endedStep = sql`(select step ->> 'blockId' from jsonb_array_elements(${flowRuns.steps}) with ordinality as ran(step, n) where step ->> 'stopped' = 'true' or step ->> 'error' is not null order by n desc limit 1)`
-  const endedBlockId = sql`coalesce(${endedStep}, ${flowRuns.steps} -> -1 ->> 'blockId')`
+  const lastBlockId = sql`coalesce(${endedStep}, ${flowRuns.steps} -> -1 ->> 'blockId')`
+  const endedBlockId = sql`case when ${flowRuns.status} = ${FLOW_RUN_FAILED} then ${endedStep} else ${lastBlockId} end`
   const ranBlocks = sql`coalesce(${flowRuns.graph}, ${flows.graph}) -> 'blocks'`
   const blockTitle = sql`(select block ->> 'title' from jsonb_array_elements(${ranBlocks}) as block where block ->> 'id' = ${endedBlockId})`
 

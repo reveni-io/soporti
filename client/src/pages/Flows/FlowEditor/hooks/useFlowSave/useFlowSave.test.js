@@ -6,7 +6,7 @@ import {
   FLOW_KEEPALIVE_MAX_BYTES,
   FLOW_SAVE_DELAY_MS,
 } from '../../../../../constants.js'
-import { findUnsavedDraft } from '../../unsaved-drafts.js'
+import { findUnsavedDraft, keepUnsavedDraft } from '../../unsaved-drafts.js'
 import { useFlowSave } from './useFlowSave.js'
 
 const FLOW_URL_RE = /\/api\/flows\/3$/
@@ -247,6 +247,7 @@ describe('useFlowSave', () => {
 
     expect(result.current).toMatchObject({ isSaving: false, error: SAVED_ELSEWHERE })
     expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(global.fetch.mock.calls[0][1]).toMatchObject({ method: 'PUT', body: JSON.stringify(refused) })
 
     rerender({ draft: next })
     rerender({ draft: refused })
@@ -321,6 +322,28 @@ describe('useFlowSave', () => {
     await act(() => vi.advanceTimersByTimeAsync(FLOW_SAVE_DELAY_MS))
 
     expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(global.fetch.mock.calls[0][1]).toMatchObject({
+      method: 'PUT',
+      body: JSON.stringify({ name: 'Triage tickets', graph: { blocks: [], lines: [] } }),
+    })
+    expect(findUnsavedDraft(3)).toBeNull()
+  })
+
+  it('forgets a change kept from a failed save when the server refuses it, so the flow opens as it is stored', async () => {
+    const kept = { name: 'Triage tickets', graph: { blocks: [], lines: [] } }
+
+    keepUnsavedDraft(3, kept)
+    global.fetch = vi.fn().mockResolvedValue(respond({ error: SAVED_ELSEWHERE }, CONFLICT_STATUS))
+
+    const { result } = renderHook(() => {
+      return useFlowSave({ token: TOKEN, flowId: 3, draft: kept, isUnsaved: true, onSaved: vi.fn() })
+    })
+
+    await act(() => vi.advanceTimersByTimeAsync(FLOW_SAVE_DELAY_MS))
+
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(global.fetch.mock.calls[0][1]).toMatchObject({ method: 'PUT', body: JSON.stringify(kept) })
+    expect(result.current).toMatchObject({ isSaving: false, error: SAVED_ELSEWHERE })
     expect(findUnsavedDraft(3)).toBeNull()
   })
 

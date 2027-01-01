@@ -1,7 +1,14 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { sql } from 'drizzle-orm'
 import { PgDialect } from 'drizzle-orm/pg-core'
-import { FLOW_APPROVAL_BLOCK, FLOW_NO_PORT, FLOW_RUN_WAITING, FLOW_WAIT_BLOCK, FLOW_YES_PORT } from '../constants.js'
+import {
+  FLOW_APPROVAL_BLOCK,
+  FLOW_NO_PORT,
+  FLOW_RUN_WAITING,
+  FLOW_WAIT_BLOCK,
+  FLOW_YES_PORT,
+  MS_PER_SECOND,
+} from '../constants.js'
 
 let queue = []
 let calls = []
@@ -72,7 +79,6 @@ const ASK_TITLE = 'You say yes'
 const ASK_TEXT = 'Send it?'
 
 const ONE_MINUTE_MS = 60_000
-const ONE_SECOND_MS = 1000
 const NOW = '2026-12-21T09:00:00Z'
 
 const ANSWERABLE_WHERE_RE =
@@ -288,7 +294,7 @@ describe('findAnswerRefusal', () => {
     const past = new Date(Date.now() - ONE_MINUTE_MS)
 
     const answeredBefore = new Date(past.getTime() - ONE_MINUTE_MS)
-    const answeredAfter = new Date(past.getTime() + ONE_SECOND_MS)
+    const answeredAfter = new Date(past.getTime() + MS_PER_SECOND)
 
     expect(findAnswerRefusal({ expiresAt: past, answeredAt: answeredBefore })).toBeNull()
     expect(findAnswerRefusal({ expiresAt: past, answeredAt: answeredAfter })).toBe(TIME_RAN_OUT)

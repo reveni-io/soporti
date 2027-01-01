@@ -12,6 +12,10 @@ import { dataFor } from '../block-fields.js'
 
 const REFERENCE_RE = new RegExp(`(?<![\\w.])${FLOW_REFERENCE_PATTERN}`, 'g')
 
+function referencesIn(text) {
+  return [...text.matchAll(REFERENCE_RE)].map(([reference]) => reference)
+}
+
 function textsIn(value) {
   if (typeof value === 'string') return [value]
   if (!value || typeof value !== 'object') return []
@@ -39,9 +43,7 @@ describe('FLOW_TEMPLATES', () => {
 
       return graph.blocks.flatMap(block => {
         const available = dataFor(block, graph)
-        const used = textsIn(block.values).flatMap(text =>
-          [...text.matchAll(REFERENCE_RE)].map(([reference]) => reference)
-        )
+        const used = textsIn(block.values).flatMap(referencesIn)
 
         return used.map(reference => ({ reference, isAvailable: available.includes(reference) }))
       })

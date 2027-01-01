@@ -27,7 +27,7 @@ import {
 } from '../db/flow-runs.js'
 import { findFlowToRun } from '../db/flows.js'
 import { getFlowCheckpointer, threadOf } from './checkpointer.js'
-import { runFlowGraph } from './engine.js'
+import { readFlowSteps, runFlowGraph } from './engine.js'
 import { createExecutor } from './executors.js'
 import { summarizeGuardChecks } from './guard-checks.js'
 import { notifyFlowAsk, notifyFlowEnded } from './notify.js'
@@ -146,6 +146,17 @@ async function runGraph(flow, run, { answers, start }) {
   return runFlowGraph(flow.graph, { execute, checkpointer, threadId, answers, start })
 }
 
+async function readStepsSoFar(flow, run) {
+  try {
+    const checkpointer = await getFlowCheckpointer()
+
+    return await readFlowSteps(flow.graph, { checkpointer, threadId: threadOf(run.id) })
+  } catch (err) {
+    console.error(`[flows] Failed to read the steps of run ${run.id}:`, err)
+    return undefined
+  }
+}
+
 async function advanceRun(flow, run, { answers, start } = {}) {
   let steps
 
@@ -157,7 +168,7 @@ async function advanceRun(flow, run, { answers, start } = {}) {
     steps = outcome.steps
     await settleRun(flow, run, { answers, ...outcome })
   } catch (err) {
-    await failRun(flow, run, { err, steps })
+    await failRun(flow, run, { err, steps: steps ?? (await readStepsSoFar(flow, run)) })
   } finally {
     activeRuns.delete(run.id)
   }

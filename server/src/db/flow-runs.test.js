@@ -304,9 +304,10 @@ describe('listLastFlowRuns', () => {
       params: [false],
     })
     expect(lastRun.steps.limit).toBe(1)
-    expect(render(lastRun.columns.blockTitle.sql).sql).toBe(
-      `(select block ->> 'title' from jsonb_array_elements(coalesce("flow_runs"."graph", "flows"."graph") -> 'blocks') as block where block ->> 'id' = coalesce((select step ->> 'blockId' from jsonb_array_elements("flow_runs"."steps") with ordinality as ran(step, n) where step ->> 'stopped' = 'true' or step ->> 'error' is not null order by n desc limit 1), "flow_runs"."steps" -> -1 ->> 'blockId'))`
-    )
+    expect(render(lastRun.columns.blockTitle.sql)).toMatchObject({
+      sql: `(select block ->> 'title' from jsonb_array_elements(coalesce("flow_runs"."graph", "flows"."graph") -> 'blocks') as block where block ->> 'id' = case when "flow_runs"."status" = $1 then (select step ->> 'blockId' from jsonb_array_elements("flow_runs"."steps") with ordinality as ran(step, n) where step ->> 'stopped' = 'true' or step ->> 'error' is not null order by n desc limit 1) else coalesce((select step ->> 'blockId' from jsonb_array_elements("flow_runs"."steps") with ordinality as ran(step, n) where step ->> 'stopped' = 'true' or step ->> 'error' is not null order by n desc limit 1), "flow_runs"."steps" -> -1 ->> 'blockId') end)`,
+      params: [FLOW_RUN_FAILED],
+    })
     expect(Object.keys(lastRun.columns)).not.toContain('steps')
     expect(render(openAsk.steps.where)).toMatchObject({
       sql: '("flow_asks"."run_id" = "last_run"."id" and "flow_asks"."user_id" = $1 and "flow_asks"."kind" <> $2 and "flow_asks"."answered_at" is null)',
