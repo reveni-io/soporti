@@ -57,11 +57,14 @@ export function useReviewList({ token, onLogout }) {
     [filters]
   )
 
+  function needsPolling(screen) {
+    return isActive(screen.activity) || hasLiveRow(screen.list) || !isSameFilters(screen.filters, filters)
+  }
+
   const { data, loading, error, reload } = usePolledResource(fetchScreen, {
     token,
     intervalMs: POLL_INTERVAL_MS,
-    shouldPoll: screen =>
-      isActive(screen.activity) || hasLiveRow(screen.list) || !isSameFilters(screen.filters, filters),
+    shouldPoll: needsPolling,
     onLogout,
   })
 
