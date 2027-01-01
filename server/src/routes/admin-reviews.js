@@ -36,6 +36,7 @@ function parsePage(value = '1') {
 function parseListQuery({ tab, page, q, repo }) {
   const parsed = { tab: parseTab(tab), page: parsePage(page), query: parseText(q, 'q'), repo: parseText(repo, 'repo') }
   const failed = Object.values(parsed).find(result => result.error)
+
   if (failed) return { error: failed.error }
 
   return { value: Object.fromEntries(Object.entries(parsed).map(([name, result]) => [name, result.value])) }
@@ -63,6 +64,7 @@ router.get('/activity', async (_req, res) => {
 
 router.get('/', async (req, res) => {
   const { error, value: filters } = parseListQuery(req.query)
+
   if (error) return res.status(400).json({ error })
 
   try {
@@ -80,6 +82,7 @@ router.get('/:id', async (req, res) => {
 
   try {
     const review = await findReview(Number(req.params.id))
+
     if (!review) return res.status(404).json({ error: 'Review not found.' })
 
     res.json({ now: serverNow(), review })

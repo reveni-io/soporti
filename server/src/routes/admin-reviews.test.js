@@ -14,6 +14,10 @@ vi.mock('../config.js', () => ({ default: { review: { concurrency: 1 } } }))
 const { default: adminReviewsRouter } = await import('./admin-reviews.js')
 
 const app = express()
+app.use((req, _res, next) => {
+  req.user = { id: 1, email: 'ada@example.com', role: 'admin' }
+  next()
+})
 app.use('/api/admin/reviews', adminReviewsRouter)
 
 const NOW = new Date('2026-12-31T10:10:00Z')
@@ -133,6 +137,7 @@ describe('GET /api/admin/reviews/:id', () => {
 
     expect(res.status).toBe(200)
     expect(res.body).toEqual({ now: NOW.toISOString(), review })
+    expect(findReview).toHaveBeenCalledTimes(1)
     expect(findReview).toHaveBeenCalledWith(40)
   })
 
@@ -147,6 +152,7 @@ describe('GET /api/admin/reviews/:id', () => {
     expect(invalid.status).toBe(400)
     expect(invalid.body).toEqual({ error: 'Invalid review ID.' })
     expect(findReview).toHaveBeenCalledTimes(1)
+    expect(findReview).toHaveBeenCalledWith(99)
   })
 
   it('answers 500 with a generic message when the review cannot be read', async () => {

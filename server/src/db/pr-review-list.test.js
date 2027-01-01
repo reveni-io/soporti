@@ -16,6 +16,7 @@ function makeChain(op, fields) {
       return chain
     }
   }
+
   const chain = {
     from: record('from'),
     leftJoin: () => chain,
@@ -179,6 +180,17 @@ describe('listReviewActivity', () => {
     expect(waiting[1]).toMatchObject({ title: 'Rotate [redacted]', requestedBy: null, restarts: 0 })
   })
 
+  it('names nobody as who asked for a review that a push started, since whoever pushed is usually the author', async () => {
+    const pushedByAuthor = { ...RUNNING_REVIEW, kind: 'synchronize', requestedBy: AUTHOR }
+    respondWith([pushedByAuthor, { ...PUSH, reviewId: 41, requestedBy: AUTHOR }])
+
+    const { running, waiting } = await listReviewActivity()
+
+    expect(running[0].requestedBy).toBeNull()
+    expect(waiting[0].requestedBy).toBeNull()
+    expect(JSON.stringify({ running, waiting })).not.toContain(AUTHOR)
+  })
+
   it('never selects nor returns the author of the pull request', async () => {
     respondWith([RUNNING_REVIEW, MENTION])
 
@@ -300,6 +312,24 @@ describe('listReviewedPullRequests', () => {
     })
   })
 
+  it('offers every repository once, in alphabetical order, whatever the filters', async () => {
+    respondWith({ repos: ['acme/api', 'acme/shop'] })
+
+    const result = await listReviewedPullRequests({
+      tab: 'open',
+      query: 'cart',
+      repo: 'acme/shop',
+      page: 1,
+      pageSize: 20,
+    })
+
+    const repos = calls.find(call => call.op === 'selectDistinct')
+
+    expect(result.repos).toEqual(['acme/api', 'acme/shop'])
+    expect(repos.steps.where).toBeUndefined()
+    expect(repos.steps.orderBy.map(part => render(part).sql)).toEqual(['"reviewed_pull_requests"."repo_full_name" asc'])
+  })
+
   it('returns the count of every tab and the total of the chosen one, with the same filters as the rows', async () => {
     respondWith({})
 
@@ -402,6 +432,15 @@ describe('findReview', () => {
 
   it('returns null when there is no review with that id', async () => {
     expect(await findReview(99)).toBeNull()
+  })
+
+  it('names nobody as who asked for a review that a push started', async () => {
+    respond = () => [{ ...ROW, kind: 'synchronize', requestedBy: AUTHOR }]
+
+    const review = await findReview(40)
+
+    expect(review.requestedBy).toBeNull()
+    expect(JSON.stringify(review)).not.toContain(AUTHOR)
   })
 
   it('returns the review with its steps and passes, and the head of the pull request as its commit while it runs', async () => {

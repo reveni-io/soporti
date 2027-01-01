@@ -7,6 +7,7 @@ import {
   PR_STATE_OPEN,
   REVIEW_JOB_RUNNING,
   REVIEW_KIND_MENTION,
+  REVIEW_KIND_SYNCHRONIZE,
   REVIEW_PASS_COMPLETED,
   REVIEW_PASS_FAILED,
   REVIEW_STATUS_CANCELLED,
@@ -111,9 +112,14 @@ function countDonePasses(passes) {
   return passes.filter(pass => DONE_PASS_STATUSES.has(pass.status)).length
 }
 
-function describeJob(row) {
-  const askedBy = row.kind === REVIEW_KIND_MENTION ? row.commentAuthor : row.requestedBy
+function whoAsked(row) {
+  if (row.kind === REVIEW_KIND_MENTION) return row.commentAuthor ?? null
+  if (row.kind === REVIEW_KIND_SYNCHRONIZE) return null
 
+  return row.requestedBy ?? null
+}
+
+function describeJob(row) {
   return {
     jobId: row.jobId,
     kind: row.kind,
@@ -121,7 +127,7 @@ function describeJob(row) {
     repoFullName: row.repoFullName,
     prNumber: row.prNumber,
     title: row.title ?? redactSecrets(row.jobTitle ?? ''),
-    requestedBy: askedBy ?? null,
+    requestedBy: whoAsked(row),
     requestedAt: row.requestedAt,
     restarts: row.restarts ?? 0,
   }
@@ -325,6 +331,7 @@ function describeReview(row) {
 
   return {
     ...fields,
+    requestedBy: whoAsked(row),
     commit: headSha ?? (isUnfinished ? prHeadSha : null),
     steps: steps.map(describeStep),
     passes: passes.map(describePass),
