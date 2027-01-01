@@ -95,6 +95,7 @@ describe('GET /api/admin/reviews', () => {
 
     expect(res.status).toBe(200)
     expect(res.body.page).toBe(3)
+    expect(listReviewedPullRequests).toHaveBeenCalledTimes(1)
     expect(listReviewedPullRequests).toHaveBeenCalledWith({
       tab: 'closed',
       page: 3,

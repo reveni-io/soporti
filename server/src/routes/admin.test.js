@@ -354,6 +354,7 @@ vi.mock('./admin-hubspot.js', async () => {
   hubspotRouter.post('/test', hubspotRouteReached)
   return { default: hubspotRouter }
 })
+
 const reviewsRouteReached = vi.fn((_req, res) => res.json({ reached: true }))
 vi.mock('./admin-reviews.js', async () => {
   const { Router } = await import('express')
@@ -363,6 +364,7 @@ vi.mock('./admin-reviews.js', async () => {
   reviewsRouter.get('/:id', reviewsRouteReached)
   return { default: reviewsRouter }
 })
+
 const setupStatusRouteReached = vi.fn((_req, res) => res.json({ reached: true }))
 vi.mock('./admin-setup-status.js', async () => {
   const { Router } = await import('express')

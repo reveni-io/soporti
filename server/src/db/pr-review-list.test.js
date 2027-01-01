@@ -450,6 +450,7 @@ describe('findReview', () => {
 
     const [select] = calls
 
+    expect(calls).toHaveLength(1)
     expect(render(select.steps.where).params).toEqual([40])
     expect(review).toMatchObject({ id: 40, title: 'Keep the cart scroll', commit: 'b71e04d', changedFiles: 9 })
     expect(review.steps).toEqual([{ name: 'code', startedAt: '2026-12-31T10:03:00.000Z', durationMs: 4000 }])
@@ -471,9 +472,11 @@ describe('findReview', () => {
 
   it('uses the reviewed commit once finished, and no commit for one that failed before knowing it', async () => {
     respond = () => [{ ...ROW, status: 'done', headSha: 'a1b2c3d' }]
+
     const done = await findReview(40)
 
     respond = () => [{ ...ROW, status: 'failed' }]
+
     const failed = await findReview(40)
 
     expect(done.commit).toBe('a1b2c3d')
