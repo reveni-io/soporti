@@ -356,6 +356,41 @@ describe('usePolledResource', () => {
     expect(result.current.data).toEqual(ready)
   })
 
+  it('ignores a reload that lands after the resource it fetched was replaced by another', async () => {
+    const ready = { videos: [{ id: 'a', status: 'ready' }] }
+    const running = { videos: [{ id: 'a', status: 'running' }] }
+    const other = { videos: [{ id: 'b', status: 'ready' }] }
+    let resolveReload
+
+    global.fetch = vi
+      .fn()
+      .mockResolvedValueOnce(respond(ready))
+      .mockReturnValueOnce(new Promise(resolve => (resolveReload = resolve)))
+      .mockResolvedValue(respond(other))
+
+    const { result, rerender } = renderHook(
+      ({ fetchResource }) =>
+        usePolledResource(fetchResource, { token: 'tok', intervalMs: INTERVAL_MS, shouldPoll: () => false }),
+      { initialProps: { fetchResource: listVideos } }
+    )
+    await advance(0)
+    const pending = result.current.reload()
+    rerender({ fetchResource: currentToken => listVideos(currentToken) })
+    await advance(0)
+    resolveReload(respond(running))
+    await act(async () => {
+      await pending
+    })
+
+    expect(global.fetch).toHaveBeenCalledTimes(3)
+    expect(global.fetch.mock.calls.map(([url, options]) => [url, options.headers.Authorization])).toEqual([
+      [expect.stringMatching(VIDEOS_URL_RE), 'Bearer tok'],
+      [expect.stringMatching(VIDEOS_URL_RE), 'Bearer tok'],
+      [expect.stringMatching(VIDEOS_URL_RE), 'Bearer tok'],
+    ])
+    expect(result.current.data).toEqual(other)
+  })
+
   it('does not fetch without a token', async () => {
     global.fetch = vi.fn()
 

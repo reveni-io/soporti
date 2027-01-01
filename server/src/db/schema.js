@@ -82,6 +82,25 @@ export const botMemories = pgTable(
   table => [index('bot_memories_bot_idx').on(table.botId)]
 )
 
+export const botSkills = pgTable(
+  'bot_skills',
+  {
+    id: serial('id').primaryKey(),
+    botId: integer('bot_id')
+      .notNull()
+      .references(() => bots.id, { onDelete: 'cascade' }),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    whenToUse: text('when_to_use').notNull(),
+    instructions: text('instructions').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  table => [uniqueIndex('bot_skills_bot_name_idx').on(table.botId, table.name)]
+)
+
 export const schedules = pgTable(
   'schedules',
   {
@@ -957,4 +976,16 @@ export const impersonations = pgTable('impersonations', {
   adminId: integer('admin_id').references(() => users.id, { onDelete: 'set null' }),
   userId: integer('user_id').references(() => users.id, { onDelete: 'set null' }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+})
+
+export const reviewJobs = pgTable('review_jobs', {
+  id: serial('id').primaryKey(),
+  dedupeKey: text('dedupe_key').notNull().unique(),
+  supersedeKey: text('supersede_key'),
+  job: jsonb('job').notNull(),
+  status: text('status').notNull(),
+  attempts: integer('attempts').notNull().default(0),
+  notBefore: timestamp('not_before', { withTimezone: true }).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  startedAt: timestamp('started_at', { withTimezone: true }),
 })

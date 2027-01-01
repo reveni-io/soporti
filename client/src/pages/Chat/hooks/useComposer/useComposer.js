@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { SKILL_COMMAND_RE } from '../../../../constants.js'
 import { useBotMentions } from '../useBotMentions/useBotMentions.js'
+import { groupSkills, launchableSkills, launchedSkill } from '../../skill-groups.js'
 
 const MAX_TEXTAREA_HEIGHT = 200
 
 export function useComposer({
   skills,
+  botSkills = [],
   bots = [],
   ownBotId = null,
   isLoading,
@@ -59,10 +61,11 @@ export function useComposer({
     syncHighlightScroll()
   }, [input])
 
-  const command = skills.length > 0 ? input.match(SKILL_COMMAND_RE) : null
-  const invokedSkill = command ? (skills.find(skill => skill.name === command[1]) ?? null) : null
+  const launchable = launchableSkills(skills, botSkills)
+  const command = launchable.length > 0 ? input.match(SKILL_COMMAND_RE) : null
+  const invokedSkill = command ? (launchable.find(skill => skill.name === command[1]) ?? null) : null
   const menuOpen = Boolean(command) && command[2] === undefined && !menuDismissed
-  const matchingSkills = menuOpen ? skills.filter(skill => skill.name.startsWith(command[1])) : []
+  const matchingSkills = menuOpen ? launchable.filter(skill => skill.name.startsWith(command[1])) : []
 
   const commandPrefix = invokedSkill ? `/${invokedSkill.name}` : ''
   const messageText = invokedSkill ? input.slice(commandPrefix.length).trim() : input.trim()
@@ -94,7 +97,7 @@ export function useComposer({
     if (!messageText || isLoading || !hasSourcesSelected || isUploading) return
 
     onSend(messageText, {
-      skills: invokedSkill ? [{ id: invokedSkill.id, name: invokedSkill.name }] : [],
+      skills: invokedSkill ? [launchedSkill(invokedSkill)] : [],
       mentions: mentions.mentionsIn(messageText),
     })
     setInput('')
@@ -138,7 +141,7 @@ export function useComposer({
     commandPrefix,
     canSend,
     menuOpen,
-    matchingSkills,
+    skillGroups: groupSkills(matchingSkills),
     menuIndex,
     mentionMenu: {
       isOpen: mentions.isOpen,

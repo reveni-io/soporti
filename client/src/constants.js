@@ -19,6 +19,11 @@ const SKILL_NAME_CHARS = '[a-z0-9-]'
 export const SKILL_NAME_MAX_LENGTH = 50
 export const SKILL_NAME_RE = new RegExp(`^${SKILL_NAME_CHARS}{1,${SKILL_NAME_MAX_LENGTH}}$`)
 export const SKILL_COMMAND_RE = new RegExp(`^/(${SKILL_NAME_CHARS}*)(\\s[\\s\\S]*)?$`)
+export const BOT_SKILL_PART = 'bot_skill'
+export const BOT_SKILL_USED = 'used'
+export const BOT_SKILL_SAVED = 'saved'
+export const BOT_SKILL_UPDATED = 'updated'
+export const BOT_SKILL_FORGOTTEN = 'forgotten'
 
 export const MAX_ATTACHMENTS = 3
 export const MAX_ATTACHMENT_MB = 10
@@ -233,6 +238,8 @@ export const PROFILE_OPTIONS = [
 ]
 
 export const BOT_NAME_MAX_LENGTH = 50
+export const BOT_SKILL_WHEN_TO_USE_MAX_LENGTH = 300
+export const BOT_SKILLS_ORIGIN = 'bot-skills'
 export const BOT_DESCRIPTION_MAX_LENGTH = 150_000
 
 export const BOT_AVATAR_SHAPES = [
@@ -331,6 +338,8 @@ export const HUBSPOT_LEVEL_LABELS = { off: 'Off', read: 'Read', write: 'Write', 
 export const VIDEO_STAGES = { DRAFTING: 'drafting', STORYBOARD: 'storyboard', PRODUCTION: 'production' }
 export const ACTIVE_VIDEO_STATUSES = ['drafting', 'queued', 'running']
 export const GENERATING_VIDEO_STATUSES = ['queued', 'running']
+export const VIDEO_READY_STATUS = 'ready'
+export const VIDEO_BRIEF_FOCUS = { REPOS: 'repos' }
 export const VIDEO_FORMAT_NAMES = { '16:9': 'Wide', '1:1': 'Square', '9:16': 'Tall' }
 export const VIDEO_MAX_ATTACHMENTS = 5
 export const VIDEO_MAX_MESSAGE_INSTANTS = 5
@@ -342,10 +351,12 @@ export const MS_PER_HOUR = 60 * MS_PER_MINUTE
 export const MS_PER_DAY = 24 * MS_PER_HOUR
 export const VIDEO_MIN_DURATION_SECONDS = 5
 export const VIDEO_MAX_DURATION_SECONDS = 90
+export const VIDEO_MAX_REPOS = 5
 export const VIDEO_STEPS = { BRIEF: 'brief', STORYBOARD: 'storyboard', VIDEO: 'video' }
 export const STORYBOARD_SAVE_STATUS = { IDLE: 'idle', SAVING: 'saving', SAVED: 'saved', FAILED: 'failed' }
 export const VIDEO_SCENE_TEXT_MAX_LENGTH = 500
 export const VIDEO_NARRATION_MAX_LENGTH = 1000
+export const VIDEO_START_KINDS = { SENTENCE: 'sentence', PULL_REQUEST: 'pull-request', STORY: 'story' }
 
 export const ANALYTICS_STATUS = { GENERATING: 'generating', READY: 'ready', FAILED: 'failed' }
 export const ANALYTICS_PROMPT_MAX_LENGTH = 2000

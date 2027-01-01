@@ -3,8 +3,8 @@ import { getAuthenticatedLogin } from '../github/client.js'
 import { getWebhookSecret } from '../github/settings.js'
 import { createGithubWebhookRouter } from './webhook.js'
 import { ReviewQueue } from './queue.js'
-import { runReview } from './reviewer.js'
-import { runMention } from './mention.js'
+import { postReviewFailure, runReview } from './reviewer.js'
+import { postMentionFailure, runMention } from './mention.js'
 
 export function setupReviewWebhook(app, { logger = console } = {}) {
   const state = { reviewerLogin: config.review.reviewerLogin, resolving: false }
@@ -33,9 +33,11 @@ export function setupReviewWebhook(app, { logger = console } = {}) {
   const queue = new ReviewQueue({
     processor: (job, { signal }) =>
       job.kind === 'mention'
-        ? runMention(job, { logger, reviewerLogin: getReviewerLogin() })
+        ? runMention(job, { logger, reviewerLogin: getReviewerLogin(), signal })
         : runReview(job, { logger, reviewerLogin: getReviewerLogin(), signal }),
+    onAbandoned: job => (job.kind === 'mention' ? postMentionFailure(job, logger) : postReviewFailure(job, { logger })),
     concurrency: config.review.concurrency,
+    logger,
   })
 
   app.use(

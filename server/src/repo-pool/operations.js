@@ -139,7 +139,7 @@ export function readBinaryFile(repoFullName, path, { maxBytes }) {
   return withClone(repoFullName, localPath => readBinaryFileAt(localPath, path, { maxBytes }))
 }
 
-async function readBinaryFileAt(localPath, path, { maxBytes }) {
+export async function readBinaryFileAt(localPath, path, { maxBytes }) {
   const safePath = sanitizePath(path)
   if (!safePath) throw new Error('A file path is required.')
 
@@ -167,7 +167,7 @@ async function isFileAt(localPath, path) {
   }
 }
 
-async function filterExistingFilesAt(localPath, paths) {
+export async function filterExistingFilesAt(localPath, paths) {
   const checks = await Promise.all(paths.map(path => isFileAt(localPath, path)))
 
   return paths.filter((_path, index) => checks[index])
@@ -194,7 +194,7 @@ async function hashEntryAt(localPath, path) {
   }
 }
 
-async function hashFilesAt(localPath, paths) {
+export async function hashFilesAt(localPath, paths) {
   const entries = await Promise.all(paths.map(path => hashEntryAt(localPath, path)))
 
   return new Map(entries.flat())
@@ -291,14 +291,26 @@ export async function gitDiffAt(localPath, path, { baseSha }) {
   }
 }
 
-async function ensureCommit(localPath, sha) {
+async function hasCommit(localPath, sha) {
   try {
     await execFileAsync('git', ['-C', localPath, 'cat-file', '-e', `${sha}^{commit}`], { timeout: 30_000 })
-    return
-  } catch {}
+    return true
+  } catch {
+    return false
+  }
+}
+
+async function fetchMissingCommit(localPath, sha) {
+  if (await hasCommit(localPath, sha)) return
+
+  await execFileAsync('git', ['-C', localPath, 'fetch', '--depth', '1', 'origin', sha], { timeout: 120_000 })
+}
+
+async function ensureCommit(localPath, sha) {
+  if (await hasCommit(localPath, sha)) return
 
   try {
-    await execFileAsync('git', ['-C', localPath, 'fetch', '--depth', '1', 'origin', sha], { timeout: 120_000 })
+    await pool.fetchInTurn(localPath, () => fetchMissingCommit(localPath, sha))
   } catch (err) {
     throw new Error(`Could not fetch the base commit ${sha}.`, { cause: err })
   }

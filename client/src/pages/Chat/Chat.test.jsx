@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, useLocation } from 'react-router-dom'
+import { MemoryRouter, useLocation, useNavigationType } from 'react-router-dom'
 import Chat from './Chat.jsx'
 
 function shareCalls() {
@@ -79,6 +79,7 @@ vi.mock('./ChatPanel/ChatPanel.jsx', () => ({
     bot,
     onOpenRoutines,
     onOpenMemory,
+    onOpenSkills,
     onEditBot,
     onBackToBots,
     isShared,
@@ -103,6 +104,7 @@ vi.mock('./ChatPanel/ChatPanel.jsx', () => ({
       <span data-testid="chat-bot">{bot?.name}</span>
       <button onClick={onOpenRoutines}>Open Routines</button>
       <button onClick={onOpenMemory}>Open Memory</button>
+      <button onClick={onOpenSkills}>Open Skills</button>
       <button onClick={onEditBot}>Edit Bot</button>
       <button onClick={onBackToBots}>Back To Bots</button>
       <span data-testid="msg-count">{messages.length}</span>
@@ -951,12 +953,24 @@ describe('Chat', () => {
         if (path === '/api/bots') return Promise.resolve(respond({ bots }))
         if (path.endsWith('/routines')) return Promise.resolve(respond({ routines: [] }))
         if (path.endsWith('/memories')) return Promise.resolve(respond({ memories: [] }))
+        if (path.endsWith('/skills')) return Promise.resolve(respond({ skills: [] }))
+        if (path.includes('/skills/')) {
+          return Promise.resolve(
+            respond({
+              skill: { id: 2, name: 'disputes-summary', whenToUse: 'Weekly.', instructions: 'Answer with a table.' },
+            })
+          )
+        }
         return Promise.resolve(respond({ ok: true }))
       })
     }
 
     function LocationProbe() {
       return <span data-testid="location">{useLocation().pathname}</span>
+    }
+
+    function NavigationTypeProbe() {
+      return <span data-testid="navigation-type">{useNavigationType()}</span>
     }
 
     it('lists the bots and asks to pick one at /bots', async () => {
@@ -1327,6 +1341,112 @@ describe('Chat', () => {
       )
 
       expect(await screen.findByText('Bot not found.')).toBeInTheDocument()
+    })
+
+    it('opens the skills page of the bot without the chat under it, and goes back to its chat', async () => {
+      serveBots([TRIAGER])
+      useAuth.mockReturnValue(SIGNED_IN)
+      useChat.mockReturnValue(chatState())
+      const user = userEvent.setup()
+
+      render(
+        <MemoryRouter initialEntries={['/bots/3']}>
+          <Chat />
+          <LocationProbe />
+        </MemoryRouter>
+      )
+      expect(await screen.findByTestId('chat-bot')).toHaveTextContent('Ticket triager')
+      await user.click(screen.getByText('Open Skills'))
+
+      expect(screen.getByTestId('location')).toHaveTextContent('/bots/3/skills')
+      expect(screen.getByRole('heading', { name: 'Skills' })).toBeInTheDocument()
+      expect(await screen.findByText(/^No skills yet\./)).toBeInTheDocument()
+      expect(screen.queryByTestId('chat')).not.toBeInTheDocument()
+      expect(screen.getByRole('link', { name: /ticket triager/i, current: 'page' })).toBeInTheDocument()
+      expect(useChat.mock.lastCall[3]).toBe(3)
+
+      await user.click(screen.getByRole('link', { name: 'Back to Ticket triager' }))
+
+      expect(screen.getByTestId('location')).toHaveTextContent('/bots/3')
+      expect(screen.getByTestId('chat')).toBeInTheDocument()
+    })
+
+    it('opens a skill of the bot straight from its address and goes back to the skills on cancel', async () => {
+      serveBots([TRIAGER])
+      useAuth.mockReturnValue(SIGNED_IN)
+      useChat.mockReturnValue(chatState())
+      const user = userEvent.setup()
+
+      render(
+        <MemoryRouter initialEntries={['/bots/3/skills', '/bots/3/skills/disputes-summary']} initialIndex={1}>
+          <Chat />
+          <LocationProbe />
+        </MemoryRouter>
+      )
+
+      expect(await screen.findByRole('textbox', { name: 'Instructions' })).toHaveValue('Answer with a table.')
+      expect(screen.getByRole('heading', { level: 1, name: 'disputes-summary' })).toBeInTheDocument()
+      expect(screen.queryByTestId('chat')).not.toBeInTheDocument()
+
+      await user.click(screen.getByRole('button', { name: 'Cancel' }))
+
+      expect(screen.getByTestId('location')).toHaveTextContent('/bots/3/skills')
+      expect(await screen.findByRole('heading', { level: 1, name: 'Skills' })).toBeInTheDocument()
+    })
+
+    it('goes back to the skills after saving one opened from them, and shows them as they are now', async () => {
+      const skill = { id: 2, name: 'disputes-summary', whenToUse: 'Weekly.', instructions: 'Answer with a table.' }
+      let skills = [skill]
+      global.fetch = vi.fn().mockImplementation((url, options) => {
+        const path = String(url)
+        if (path === '/api/bots') return Promise.resolve(respond({ bots: [TRIAGER] }))
+        if (path === '/api/bots/3/skills') return Promise.resolve(respond({ skills }))
+        if (options.method === 'PUT') {
+          skills = [{ ...skill, ...JSON.parse(options.body) }]
+          return Promise.resolve(respond({ skill: skills[0] }))
+        }
+        if (path === '/api/bots/3/skills/disputes-summary') return Promise.resolve(respond({ skill }))
+        return Promise.resolve(respond({ ok: true }))
+      })
+      useAuth.mockReturnValue(SIGNED_IN)
+      useChat.mockReturnValue(chatState())
+      const user = userEvent.setup()
+
+      render(
+        <MemoryRouter initialEntries={['/bots/3/skills']}>
+          <Chat />
+          <LocationProbe />
+          <NavigationTypeProbe />
+        </MemoryRouter>
+      )
+      await user.click(await screen.findByRole('link', { name: 'disputes-summary' }))
+      const name = await screen.findByRole('textbox', { name: 'Name' })
+      await user.clear(name)
+      await user.type(name, 'disputes-report')
+      await user.click(screen.getByRole('button', { name: 'Save changes' }))
+
+      expect(await screen.findByRole('link', { name: 'disputes-report' })).toBeInTheDocument()
+      expect(screen.getByTestId('location')).toHaveTextContent('/bots/3/skills')
+      expect(screen.getByTestId('navigation-type')).toHaveTextContent('POP')
+      expect(screen.queryByRole('link', { name: 'disputes-summary' })).not.toBeInTheDocument()
+      const listCalls = global.fetch.mock.calls.filter(([url]) => url === '/api/bots/3/skills')
+      expect(listCalls).toHaveLength(2)
+    })
+
+    it('says the bot is not found on the skills page of a bot that does not exist', async () => {
+      serveBots([TRIAGER])
+      useAuth.mockReturnValue(SIGNED_IN)
+      useChat.mockReturnValue(chatState())
+
+      render(
+        <MemoryRouter initialEntries={['/bots/99/skills']}>
+          <Chat />
+        </MemoryRouter>
+      )
+
+      expect(await screen.findByText('Bot not found.')).toBeInTheDocument()
+      expect(screen.queryByRole('heading', { name: 'Skills' })).not.toBeInTheDocument()
+      expect(global.fetch.mock.calls.some(([url]) => String(url).endsWith('/skills'))).toBe(false)
     })
 
     it('edits the bot from its chat', async () => {

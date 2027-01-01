@@ -19,7 +19,10 @@ import {
   clearBotMemories,
   deleteBotMemory,
   deleteBotRoutine,
+  deleteBotSkill,
   getBotMemories,
+  getBotSkill,
+  getBotSkills,
   deleteConversation,
   deleteSchedule,
   deleteSkill,
@@ -46,6 +49,7 @@ import {
   getSubagents,
   getVideo,
   getVideoFile,
+  getVideoStoryTools,
   getVersionSubtitles,
   getVideoFrame,
   getVideoPreview,
@@ -72,6 +76,7 @@ import {
   setBotRoutinePaused,
   runBotRoutine,
   updateBotRoutine,
+  updateBotSkill,
   getScheduleSharing,
   setScheduleSharing,
   getScheduleRun,
@@ -842,6 +847,41 @@ describe('endpoints', () => {
     expect(options.method).toBe('DELETE')
   })
 
+  it('reads the skills of a bot', async () => {
+    await getBotSkills('tok', 4)
+
+    const [url, options] = lastCall()
+    expect(url).toBe('/api/bots/4/skills')
+    expect(options.headers.Authorization).toBe('Bearer tok')
+  })
+
+  it('reads one skill of a bot by its name', async () => {
+    await getBotSkill('tok', 4, 'disputes-summary')
+
+    const [url, options] = lastCall()
+    expect(url).toBe('/api/bots/4/skills/disputes-summary')
+    expect(options.headers.Authorization).toBe('Bearer tok')
+  })
+
+  it('saves a skill of a bot under its current name', async () => {
+    const skill = { name: 'disputes-report', whenToUse: 'Weekly.', instructions: 'Answer with a table.' }
+
+    await updateBotSkill('tok', 4, 'disputes-summary', skill)
+
+    const [url, options] = lastCall()
+    expect(url).toBe('/api/bots/4/skills/disputes-summary')
+    expect(options.method).toBe('PUT')
+    expect(JSON.parse(options.body)).toEqual(skill)
+  })
+
+  it('deletes a skill of a bot by its name', async () => {
+    await deleteBotSkill('tok', 4, 'disputes-summary')
+
+    const [url, options] = lastCall()
+    expect(url).toBe('/api/bots/4/skills/disputes-summary')
+    expect(options.method).toBe('DELETE')
+  })
+
   it('forgets every memory of a bot', async () => {
     await clearBotMemories('tok', 4)
 
@@ -936,6 +976,27 @@ describe('videos', () => {
     await getVideo('tok', VIDEO_ID)
 
     expect(lastCall()[0]).toBe(`/api/videos/${VIDEO_ID}`)
+  })
+
+  it('lists the task tools a video can start from', async () => {
+    const storyTools = ['Shortcut']
+
+    global.fetch = vi.fn().mockResolvedValue(ok({ storyTools }))
+
+    const data = await getVideoStoryTools('tok')
+    const [url, options] = lastCall()
+
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(url).toBe('/api/videos/story-tools')
+    expect(options.method).toBe('GET')
+    expect(options.headers).toEqual({ Authorization: 'Bearer tok' })
+    expect(data).toEqual({ storyTools })
+  })
+
+  it('says the task tools could not be loaded when the list fails without a reason', async () => {
+    global.fetch = vi.fn().mockResolvedValue(fail(500))
+
+    await expect(getVideoStoryTools('tok')).rejects.toThrow('Failed to load the task tools')
   })
 
   it('sends a message to the video conversation', async () => {

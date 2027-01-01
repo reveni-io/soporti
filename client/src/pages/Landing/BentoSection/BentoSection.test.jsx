@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
 import BentoSection from './BentoSection.jsx'
 
+const VIDEO_SOURCES_RE = /say what to show, or paste a pull request or a story/i
+
 describe('BentoSection', () => {
   it('presents what an answer can turn into', () => {
     const { container } = render(<BentoSection />)
@@ -56,12 +58,49 @@ describe('BentoSection', () => {
     ).toBeInTheDocument()
   })
 
+  it('says a video can start from a sentence, a pull request or a story', () => {
+    render(<BentoSection />)
+
+    expect(screen.getByText(VIDEO_SOURCES_RE)).toBeInTheDocument()
+  })
+
   it('says a bot can hand work to another one', () => {
     render(<BentoSection />)
 
     const card = screen.getByRole('heading', { level: 3, name: 'Describe a job once' }).closest('article')
     expect(card).toHaveTextContent(/mention another bot with @ to hand it the work or run one of its routines/i)
     expect(card.querySelector('.lp-bots-tile')).toHaveTextContent('Sent #4821 to @Payments')
+  })
+
+  it('says a bot saves how you want a task done as a skill of its own and follows it', () => {
+    render(<BentoSection />)
+
+    const card = screen.getByRole('heading', { level: 3, name: 'Describe a job once' }).closest('article')
+    expect(card).toHaveTextContent(/correct it once and it saves how you want it done as a skill of its own/i)
+    expect(card.querySelector('.lp-bots-tile')).toHaveTextContent('Used skill urgent-tickets')
+  })
+
+  it('says the skills a bot saved can be read and corrected on its skills page', () => {
+    render(<BentoSection />)
+
+    const card = screen.getByRole('heading', { level: 3, name: 'Describe a job once' }).closest('article')
+    expect(card).toHaveTextContent(/a skill of its own, which you can read and correct on its skills page/i)
+  })
+
+  it('says a routine that names a skill of the bot with /, picked from a list, follows it on every run', () => {
+    render(<BentoSection />)
+
+    const card = screen.getByRole('heading', { level: 3, name: 'Describe a job once' }).closest('article')
+    expect(card).toHaveTextContent(
+      /a routine that names that skill with \/, picked from a list as you type, follows it/i
+    )
+  })
+
+  it('says the skills a bot saved come first when you type / in its chat', () => {
+    render(<BentoSection />)
+
+    const card = screen.getByRole('heading', { level: 3, name: 'Your playbooks as /commands' }).closest('article')
+    expect(card).toHaveTextContent(/in a bot’s chat it lists the skills that bot saved first/i)
   })
 
   it('says a video can be watched at once and takes the changes written meanwhile into the next version', () => {
@@ -89,6 +128,26 @@ describe('BentoSection', () => {
 
     expect(card).toHaveTextContent(/pause it on any second to comment on that instant/i)
     expect(card).toHaveTextContent(/attach a logo, a screenshot or a document to any message in its conversation/i)
+  })
+
+  it('says the brief of a video can be fixed later and what saving it redoes', () => {
+    render(<BentoSection />)
+
+    const card = screen.getByRole('heading', { level: 3, name: 'Product videos from one sentence' }).closest('article')
+
+    expect(card).toHaveTextContent(
+      /fix its brief later, repos included, and it tells you first whether the storyboard is redone or only the next version changes/i
+    )
+  })
+
+  it('says one button of the storyboard attaches a missing logo or adds the repo of a missing library', () => {
+    render(<BentoSection />)
+
+    const card = screen.getByRole('heading', { level: 3, name: 'Product videos from one sentence' }).closest('article')
+
+    expect(card).toHaveTextContent(
+      /when the storyboard misses a logo or a library, one button attaches the file or adds its repo/i
+    )
   })
 
   it('gives pull requests a full row of their own, from the request to the draft and its CI', () => {

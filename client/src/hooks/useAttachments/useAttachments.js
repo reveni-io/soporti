@@ -9,6 +9,7 @@ import {
 } from '../../constants.js'
 
 const SUPPORTED_FILES = 'a PDF, Word, Excel or CSV file, or an image'
+const NO_ATTACHMENTS = []
 
 function mimeTypeOf(file) {
   const extension = file.name.slice(file.name.lastIndexOf('.')).toLowerCase()
@@ -30,8 +31,8 @@ function findProblem(files, attachedCount) {
   return null
 }
 
-export function useAttachments(token, onLogout) {
-  const [attachments, setAttachments] = useState([])
+export function useAttachments(token, onLogout, initialAttachments = NO_ATTACHMENTS) {
+  const [attachments, setAttachments] = useState(initialAttachments)
   const { saving: isUploading, error, save, clearError } = useSaveField(onLogout)
 
   async function addFiles(fileList) {
@@ -59,5 +60,13 @@ export function useAttachments(token, onLogout) {
     setAttachments([])
   }
 
-  return { attachments, isUploading, error, addFiles, removeAttachment, clearAttachments }
+  return {
+    attachments,
+    isUploading,
+    canAddMore: !isUploading && attachments.length < VIDEO_MAX_ATTACHMENTS,
+    error,
+    addFiles,
+    removeAttachment,
+    clearAttachments,
+  }
 }

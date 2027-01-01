@@ -1,0 +1,65 @@
+.bot-skills__text {
+  font-family: var(--font-body);
+  font-size: var(--fs-md);
+  line-height: 1.25rem;
+  color: var(--text-secondary);
+}
+
+.bot-skills__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp2);
+  list-style: none;
+}
+
+.bot-skills__item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sp4);
+  padding: var(--sp4) var(--sp5);
+}
+
+.bot-skills__info {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp1);
+  min-width: 0;
+}
+
+.bot-skills__name {
+  align-self: flex-start;
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  font-size: var(--fs-base);
+  color: var(--text-primary);
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: var(--sp1);
+}
+
+.bot-skills__name:hover {
+  text-decoration-color: currentColor;
+}
+
+.bot-skills__when {
+  overflow-wrap: anywhere;
+  font-family: var(--font-body);
+  font-size: var(--fs-base);
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.bot-skills__changed {
+  font-family: var(--font-body);
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
+@media (max-width: 768px) {
+  .bot-skills__item {
+    flex-direction: column;
+    gap: var(--sp3);
+  }
+}

@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 vi.mock('./pool.js', () => ({
   pool: {
     acquire: vi.fn(),
+    fetchInTurn: vi.fn((worktreePath, fetch) => fetch()),
   },
 }))
 
@@ -926,15 +927,44 @@ describe('gitDiffAt', () => {
     expect(pool.acquire).not.toHaveBeenCalled()
   })
 
-  it('fetches the base commit first when the shallow checkout does not have it', async () => {
+  it('fetches the base commit first, in the turn of its clone, when the shallow checkout does not have it', async () => {
     stubGit({ hasBase: false })
 
     await gitDiffAt('/tmp/wt-pr-7', 'yarn.lock', { baseSha: BASE_SHA })
 
+    expect(pool.fetchInTurn).toHaveBeenCalledTimes(1)
+    expect(pool.fetchInTurn).toHaveBeenCalledWith('/tmp/wt-pr-7', expect.any(Function))
     expect(gitCalls()).toEqual([
+      `git -C /tmp/wt-pr-7 cat-file -e ${BASE_SHA}^{commit}`,
       `git -C /tmp/wt-pr-7 cat-file -e ${BASE_SHA}^{commit}`,
       `git -C /tmp/wt-pr-7 fetch --depth 1 origin ${BASE_SHA}`,
       `git -C /tmp/wt-pr-7 diff ${BASE_SHA} HEAD -- yarn.lock`,
+    ])
+  })
+
+  it('fetches a missing base commit once when several diffs of one worktree wait for the same turn', async () => {
+    let hasFetched = false
+    let turn = Promise.resolve()
+    execFile.mockImplementation((cmd, args, opts, cb) => {
+      const subcommand = args[2]
+      if (subcommand === 'cat-file') return cb(hasFetched ? null : new Error('missing'), { stdout: '', stderr: '' })
+      if (subcommand === 'fetch') hasFetched = true
+      return cb(null, { stdout: subcommand === 'diff' ? `diff of ${args.at(-1)}` : '', stderr: '' })
+    })
+    pool.fetchInTurn.mockImplementation((worktreePath, fetch) => {
+      const current = turn.then(fetch)
+      turn = current.catch(() => {})
+      return current
+    })
+
+    const diffs = await Promise.all([
+      gitDiffAt('/tmp/wt-pr-7', 'a.js', { baseSha: BASE_SHA }),
+      gitDiffAt('/tmp/wt-pr-7', 'b.js', { baseSha: BASE_SHA }),
+    ])
+
+    expect(diffs).toEqual(['diff of a.js', 'diff of b.js'])
+    expect(gitCalls().filter(call => call.includes(' fetch '))).toEqual([
+      `git -C /tmp/wt-pr-7 fetch --depth 1 origin ${BASE_SHA}`,
     ])
   })
 

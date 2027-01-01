@@ -11,6 +11,7 @@ export default function AttachmentField({
   token,
   onAddFiles,
   onRemove,
+  inputRef = null,
   children,
 }) {
   const isLocked = disabled || isUploading || attachments.length >= VIDEO_MAX_ATTACHMENTS
@@ -42,6 +43,7 @@ export default function AttachmentField({
           <Icon name="paperclip" />
           {isUploading ? 'Uploading…' : 'Attach files'}
           <input
+            ref={inputRef}
             type="file"
             className="attachment-field__input"
             accept={ATTACHMENT_ACCEPT}

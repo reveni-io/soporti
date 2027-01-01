@@ -10,7 +10,7 @@ import {
 } from '../../../../constants.js'
 import { ROUTES } from '../../../../router/constants.js'
 import BotMentionMenu from '../../BotMentionMenu/BotMentionMenu.jsx'
-import { useBotMentions } from '../../hooks/useBotMentions/useBotMentions.js'
+import { useInstructionMenus } from '../../hooks/useInstructionMenus/useInstructionMenus.js'
 import { useRoutineEditor } from '../../hooks/useRoutineEditor/useRoutineEditor.js'
 import { ACTION_DELETE } from '../../hooks/useScheduleActions/useScheduleActions.js'
 import CadencePicker from '../../SchedulesView/CadencePicker/CadencePicker.jsx'
@@ -21,6 +21,7 @@ import EditorTopbar from '../../SchedulesView/ScheduleEditor/EditorTopbar/Editor
 import QuestionField from '../../SchedulesView/QuestionField/QuestionField.jsx'
 import { formatMoment } from '../../SchedulesView/run-times.js'
 import { describeInputTask } from '../../SchedulesView/schedule-input.js'
+import SkillMenu from '../../SkillMenu/SkillMenu.jsx'
 import './RoutineEditor.css'
 
 const CARD_ICON_SIZE = 16
@@ -37,13 +38,14 @@ export default function RoutineEditor({ token, onLogout, bot, bots = [], routine
   const editor = useRoutineEditor({ token, botId: bot.id, routine, drafts, onLogout, onChanged, onDeleted })
   const { draft, update } = editor
   const instructionRef = useRef(null)
-  const mentions = useBotMentions({
+  const menus = useInstructionMenus({
+    token,
+    onLogout,
+    bot,
     bots,
-    ownBotId: bot.id,
-    value: draft.instruction,
-    onChange: instruction => update({ instruction }),
-    textareaRef: instructionRef,
+    field: { value: draft.instruction, onChange: instruction => update({ instruction }), textareaRef: instructionRef },
   })
+  const { mentions, skillCommands } = menus
   const botPath = generatePath(ROUTES.BOT, { botId: String(bot.id) })
   const routinesPath = generatePath(ROUTES.BOT_ROUTINES, { botId: String(bot.id) })
   const hasFailed = routine.lastStatus === SCHEDULE_STATUS_ERROR && !routine.running
@@ -51,7 +53,7 @@ export default function RoutineEditor({ token, onLogout, bot, bots = [], routine
 
   function handleInstructionChange(instruction) {
     update({ instruction })
-    mentions.track(instruction)
+    menus.track(instruction)
   }
 
   return (
@@ -122,15 +124,22 @@ export default function RoutineEditor({ token, onLogout, bot, bots = [], routine
               value={draft.instruction}
               onChange={handleInstructionChange}
               textareaRef={instructionRef}
-              onKeyDown={mentions.onKeyDown}
-              onSelect={mentions.onSelectionChange}
-              onBlur={mentions.dismiss}
+              onKeyDown={menus.onKeyDown}
+              onSelect={menus.onSelectionChange}
+              onBlur={menus.dismiss}
             >
-              {mentions.isOpen && (
+              {menus.isMentionMenuOpen && (
                 <BotMentionMenu
                   bots={mentions.candidates}
                   activeIndex={mentions.activeIndex}
                   onSelect={mentions.select}
+                />
+              )}
+              {menus.isSkillMenuOpen && (
+                <SkillMenu
+                  groups={skillCommands.groups}
+                  activeIndex={skillCommands.activeIndex}
+                  onSelect={skillCommands.select}
                 />
               )}
             </QuestionField>

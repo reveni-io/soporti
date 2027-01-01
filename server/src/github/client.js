@@ -198,10 +198,11 @@ export async function getFileText(repoFullName, filePath, ref) {
   return data
 }
 
-export async function getPullRequest(repoFullName, prNumber) {
+export async function getPullRequest(repoFullName, prNumber, { signal } = {}) {
   const octokit = await getOctokit()
   const { owner, repo } = parseRepo(repoFullName)
-  const { data } = await octokit.pulls.get({ owner, repo, pull_number: prNumber })
+  const { data } = await octokit.pulls.get({ owner, repo, pull_number: prNumber, request: { signal } })
+
   return data
 }
 

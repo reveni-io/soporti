@@ -1,107 +1,158 @@
-export class ReviewQueue {
-  #items = []
-  #waiting = new Map()
-  #keys = new Set()
-  #running = new Map()
-  #active = 0
+import {
+  claimNextReviewJob,
+  deleteReviewJob,
+  findReviewJobIds,
+  requeueInterruptedReviewJobs,
+  saveReviewJob,
+} from '../db/review-jobs.js'
 
-  constructor({ processor, concurrency = 1, onError = defaultOnError }) {
+const MAX_ATTEMPTS = 3
+const POLL_INTERVAL_MS = 5_000
+
+export class ReviewQueue {
+  #running = new Map()
+  #timer = null
+  #stopped = true
+  #recovered = false
+  #draining = false
+  #isRerunRequested = false
+
+  constructor({ processor, onAbandoned, concurrency = 1, logger = console }) {
     if (typeof processor !== 'function') {
       throw new Error('ReviewQueue requires a processor function.')
     }
+
     this.processor = processor
+    this.onAbandoned = onAbandoned
     this.concurrency = Number.isFinite(concurrency) && concurrency >= 1 ? Math.floor(concurrency) : 1
-    this.onError = onError
+    this.logger = logger
   }
 
-  enqueue(job) {
+  async enqueue(job) {
     if (!job || typeof job.dedupeKey !== 'string' || !job.dedupeKey) {
       return { accepted: false, reason: 'invalid-job' }
     }
-    if (this.#keys.has(job.dedupeKey) && !this.#waiting.has(job.dedupeKey)) {
-      return { accepted: false, reason: 'in-flight' }
+
+    const result = await saveReviewJob(job)
+
+    if (!result.accepted) return result
+
+    this.#abort(result.replacedIds)
+    this.wake()
+
+    return { accepted: true, superseded: result.superseded }
+  }
+
+  start() {
+    this.#stopped = false
+    this.#timer = setInterval(() => this.#poll(), POLL_INTERVAL_MS)
+    this.#timer.unref()
+    this.wake()
+  }
+
+  stop() {
+    this.#stopped = true
+    clearInterval(this.#timer)
+    this.#timer = null
+    this.#abort([...this.#running.keys()])
+  }
+
+  wake() {
+    if (this.#stopped) return
+
+    this.#drain().catch(err => this.logger.error('[review] Failed to process the review queue:', err))
+  }
+
+  #abort(ids) {
+    for (const id of ids) this.#running.get(id)?.controller.abort()
+  }
+
+  #poll() {
+    this.#abortReplacedElsewhere()
+      .catch(err => this.logger.error('[review] Failed to check the running review jobs:', err))
+      .finally(() => this.wake())
+  }
+
+  async #abortReplacedElsewhere() {
+    const ids = [...this.#running.keys()]
+
+    if (ids.length === 0) return
+
+    const stored = await findReviewJobIds(ids)
+
+    this.#abort(ids.filter(id => !stored.has(id)))
+  }
+
+  async #drain() {
+    if (this.#draining) {
+      this.#isRerunRequested = true
+
+      return
     }
 
-    const replacedWaiting = this.#cancelWaiting(job.dedupeKey)
-    const superseded = (Boolean(job.supersedeKey) && this.#supersede(job.supersedeKey)) || replacedWaiting
-
-    this.#keys.add(job.dedupeKey)
-    this.#schedule(job)
-
-    return { accepted: true, superseded }
-  }
-
-  pendingCount() {
-    return this.#items.length + this.#waiting.size + this.#active
-  }
-
-  #schedule(job) {
-    if (!(job.delayMs > 0)) return this.#release(job)
-
-    const timer = setTimeout(() => {
-      this.#waiting.delete(job.dedupeKey)
-      this.#release(job)
-    }, job.delayMs)
-    this.#waiting.set(job.dedupeKey, { job, timer })
-  }
-
-  #release(job) {
-    this.#items.push(job)
-    this.#pump()
-  }
-
-  #cancelWaiting(dedupeKey) {
-    const waiting = this.#waiting.get(dedupeKey)
-    if (!waiting) return false
-
-    clearTimeout(waiting.timer)
-    this.#waiting.delete(dedupeKey)
-    this.#keys.delete(dedupeKey)
-    return true
-  }
-
-  #supersede(supersedeKey) {
-    const running = this.#running.get(supersedeKey)
-    running?.abort()
-
-    const waiting = [...this.#waiting.values()].find(entry => entry.job.supersedeKey === supersedeKey)
-    const replacedWaiting = Boolean(waiting) && this.#cancelWaiting(waiting.job.dedupeKey)
-
-    const queuedIndex = this.#items.findIndex(item => item.supersedeKey === supersedeKey)
-    if (queuedIndex === -1) return Boolean(running) || replacedWaiting
-
-    const [queued] = this.#items.splice(queuedIndex, 1)
-    this.#keys.delete(queued.dedupeKey)
-    return true
-  }
-
-  #pump() {
-    while (this.#active < this.concurrency) {
-      const index = this.#items.findIndex(item => !this.#running.has(item.supersedeKey))
-      if (index === -1) return
-
-      const [job] = this.#items.splice(index, 1)
-      const controller = new AbortController()
-      this.#active++
-      if (job.supersedeKey) this.#running.set(job.supersedeKey, controller)
-
-      Promise.resolve()
-        .then(() => this.processor(job, { signal: controller.signal }))
-        .catch(err => {
-          try {
-            this.onError(err, job)
-          } catch {}
-        })
-        .finally(() => {
-          this.#keys.delete(job.dedupeKey)
-          this.#running.delete(job.supersedeKey)
-          this.#active--
-          this.#pump()
-        })
+    this.#draining = true
+    try {
+      do {
+        this.#isRerunRequested = false
+        await this.#claimWhileFree()
+      } while (this.#isRerunRequested)
+    } finally {
+      this.#draining = false
     }
   }
-}
 
-function defaultOnError(err, job) {
-  console.error(`[review] Job failed (${job?.dedupeKey ?? 'unknown'}):`, err)
+  async #recover() {
+    const { abandoned, requeued } = await requeueInterruptedReviewJobs(MAX_ATTEMPTS)
+
+    this.#recovered = true
+
+    if (requeued > 0) this.logger.log(`[review] Resuming ${requeued} review job(s) a restart interrupted`)
+
+    for (const job of abandoned) {
+      this.logger.error(`[review] Gave up on ${job.dedupeKey}: ${MAX_ATTEMPTS} restarts interrupted it`)
+      await this.onAbandoned(job)
+    }
+  }
+
+  async #claimWhileFree() {
+    if (!this.#recovered) await this.#recover()
+
+    while (!this.#stopped && this.#running.size < this.concurrency) {
+      const claimed = await claimNextReviewJob(this.#busySupersedeKeys())
+
+      if (!claimed || this.#stopped) return
+
+      this.#launch(claimed)
+    }
+  }
+
+  #busySupersedeKeys() {
+    return [...this.#running.values()].map(({ job }) => job.supersedeKey).filter(Boolean)
+  }
+
+  #launch({ id, job }) {
+    const controller = new AbortController()
+
+    this.#running.set(id, { job, controller })
+
+    Promise.resolve()
+      .then(() => this.processor(job, { signal: controller.signal }))
+      .catch(err => this.logger.error(`[review] Job failed (${job.dedupeKey}):`, err))
+      .finally(() => this.#finish(id, job))
+  }
+
+  async #finish(id, job) {
+    if (!this.#stopped) await this.#forget(id, job)
+
+    this.#running.delete(id)
+    this.wake()
+  }
+
+  async #forget(id, job) {
+    try {
+      await deleteReviewJob(id)
+    } catch (err) {
+      this.logger.error(`[review] Failed to delete the finished review job ${job.dedupeKey}:`, err)
+    }
+  }
 }

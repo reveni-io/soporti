@@ -616,6 +616,31 @@ export function clearBotMemories(token, botId) {
   })
 }
 
+export function getBotSkills(token, botId) {
+  return request(`/api/bots/${botId}/skills`, { token, errorMessage: 'Failed to load the skills' })
+}
+
+export function getBotSkill(token, botId, name) {
+  return request(`/api/bots/${botId}/skills/${name}`, { token, errorMessage: 'Failed to load the skill' })
+}
+
+export function updateBotSkill(token, botId, name, skill) {
+  return request(`/api/bots/${botId}/skills/${name}`, {
+    method: 'PUT',
+    token,
+    body: skill,
+    errorMessage: 'Failed to save the skill',
+  })
+}
+
+export function deleteBotSkill(token, botId, name) {
+  return request(`/api/bots/${botId}/skills/${name}`, {
+    method: 'DELETE',
+    token,
+    errorMessage: 'Failed to delete the skill',
+  })
+}
+
 export function getAdminUsers(token) {
   return request('/api/admin/users', { token, errorMessage: 'Failed to load users' })
 }
@@ -1486,6 +1511,10 @@ export function createVideo(token, brief) {
   return request('/api/videos', { method: 'POST', token, body: { brief }, errorMessage: 'Failed to create the video' })
 }
 
+export function getVideoStoryTools(token) {
+  return request('/api/videos/story-tools', { token, errorMessage: 'Failed to load the task tools' })
+}
+
 export function suggestVideoBrief(token, idea, signal) {
   return request('/api/videos/brief-suggestion', {
     method: 'POST',
@@ -1498,6 +1527,15 @@ export function suggestVideoBrief(token, idea, signal) {
 
 export function getVideo(token, id) {
   return request(`/api/videos/${id}`, { token, errorMessage: 'Failed to load the video' })
+}
+
+export function editVideoBrief(token, id, brief) {
+  return request(`/api/videos/${id}/brief`, {
+    method: 'PUT',
+    token,
+    body: { brief },
+    errorMessage: 'Failed to save the brief',
+  })
 }
 
 export function sendVideoMessage(token, id, { text, attachments, instants }) {

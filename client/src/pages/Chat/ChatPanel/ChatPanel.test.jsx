@@ -38,10 +38,17 @@ const defaultProps = {
   token: 'test-token',
 }
 
+function skillReads() {
+  return global.fetch.mock.calls.filter(([url]) => String(url).includes('/skills')).map(([url]) => url)
+}
+
 describe('ChatPanel', () => {
-  function mockApi({ stats, attachment } = {}) {
+  function mockApi({ stats, attachment, botSkills = [] } = {}) {
     global.fetch = vi.fn(url => {
       const u = String(url)
+      if (u.includes('/skills')) {
+        return Promise.resolve({ ok: true, status: 200, json: async () => ({ skills: botSkills }) })
+      }
       if (u.includes('/api/stats')) {
         return Promise.resolve({ ok: true, status: 200, json: async () => ({ stats: stats ?? null }) })
       }
@@ -659,6 +666,68 @@ describe('ChatPanel', () => {
       await user.keyboard('{Enter}')
 
       expect(onSend).toHaveBeenCalledWith('just a question', { skills: [], mentions: [], attachments: [] })
+    })
+  })
+
+  describe('skill autocomplete in the chat of a bot', () => {
+    const BOT = { id: 3, name: 'Ticket triager', description: 'Reviews the new tickets.', avatarSeed: 'seed-3' }
+    const USER_SKILLS = [
+      { id: 1, name: 'bug-triage', description: 'Ask for repro steps' },
+      { id: 2, name: 'refund-reply', description: 'My own refund reply' },
+    ]
+    const BOT_SKILLS = [
+      { id: 8, name: 'refund-reply', whenToUse: 'Answer a refund request.', updatedAt: '2026-12-31T10:00:00Z' },
+    ]
+
+    it('lists the skills of the bot under their title before those of the user', async () => {
+      mockApi({ botSkills: BOT_SKILLS })
+      const user = userEvent.setup()
+      render(<ChatPanel {...defaultProps} bot={BOT} skills={USER_SKILLS} />)
+      await waitFor(() => expect(skillReads()).toEqual(['/api/bots/3/skills']))
+
+      await user.type(screen.getByPlaceholderText(/ask/i), '/')
+
+      const [botGroup, userGroup] = await screen.findAllByRole('group')
+      expect(botGroup).toHaveAccessibleName("This bot's skills")
+      expect(within(botGroup).getByRole('option')).toHaveTextContent('/refund-replyAnswer a refund request.')
+      expect(userGroup).toHaveAccessibleName('Your skills')
+      expect(
+        within(userGroup)
+          .getAllByRole('option')
+          .map(option => option.textContent)
+      ).toEqual(['/bug-triageAsk for repro steps'])
+    })
+
+    it('sends the skill of the bot picked from the menu', async () => {
+      mockApi({ botSkills: BOT_SKILLS })
+      const onSend = vi.fn()
+      const user = userEvent.setup()
+      render(<ChatPanel {...defaultProps} bot={BOT} skills={USER_SKILLS} onSend={onSend} />)
+      await waitFor(() => expect(skillReads()).toEqual(['/api/bots/3/skills']))
+
+      const textarea = screen.getByPlaceholderText(/ask/i)
+      await user.type(textarea, '/')
+      await screen.findAllByRole('group')
+      await user.keyboard('{Enter}')
+      await user.type(textarea, 'order 123{Enter}')
+
+      expect(onSend).toHaveBeenCalledTimes(1)
+      expect(onSend).toHaveBeenCalledWith('order 123', {
+        skills: [{ name: 'refund-reply', isBotSkill: true }],
+        mentions: [],
+        attachments: [],
+      })
+    })
+
+    it('never asks for the skills of a bot in the normal chat', async () => {
+      const user = userEvent.setup()
+      render(<ChatPanel {...defaultProps} skills={USER_SKILLS} />)
+
+      await user.type(screen.getByPlaceholderText(/ask/i), '/')
+
+      expect(screen.queryAllByRole('group')).toHaveLength(1)
+      expect(screen.getAllByRole('option')).toHaveLength(2)
+      expect(global.fetch.mock.calls.some(([url]) => String(url).includes('/skills'))).toBe(false)
     })
   })
 

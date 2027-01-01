@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import AttachmentField from '../../../../common/AttachmentField/AttachmentField.jsx'
 import InstantChips from '../InstantChips/InstantChips.jsx'
 import { useAttachments } from '../../../../hooks/useAttachments/useAttachments.js'
@@ -17,11 +17,18 @@ export default function VideoComposer({
   onRemoveInstant,
   onLogout,
   onSend,
+  attachInputRef = null,
+  onAttachableChange = null,
 }) {
   const [draft, setDraft] = useState('')
   const uploads = useAttachments(token, onLogout)
   const text = draft.trim()
   const isEmpty = !text && uploads.attachments.length === 0 && instants.length === 0
+  const canAttach = !disabled && !busy && uploads.canAddMore
+
+  useEffect(() => {
+    onAttachableChange?.(canAttach)
+  }, [canAttach, onAttachableChange])
 
   async function handleSubmit(event) {
     event.preventDefault()
@@ -54,6 +61,7 @@ export default function VideoComposer({
         token={token}
         onAddFiles={uploads.addFiles}
         onRemove={uploads.removeAttachment}
+        inputRef={attachInputRef}
       >
         <button
           type="submit"

@@ -1,6 +1,7 @@
-import { Link, useNavigate } from 'react-router-dom'
+import { useRef, useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../hooks/useAuth/useAuth.js'
-import { useVideo } from './hooks/useVideo/useVideo.js'
+import { useVideo } from '../../hooks/useVideo/useVideo.js'
 import { useVideoActions } from './hooks/useVideoActions/useVideoActions.js'
 import { useVersionSelection } from './hooks/useVersionSelection/useVersionSelection.js'
 import { useStoryboardEditor } from './hooks/useStoryboardEditor/useStoryboardEditor.js'
@@ -13,7 +14,7 @@ import VideoConversation from './VideoConversation/VideoConversation.jsx'
 import StudioPanel from './StudioPanel/StudioPanel.jsx'
 import ExportActions from './ExportActions/ExportActions.jsx'
 import ShareModal from '../../common/ShareModal/ShareModal.jsx'
-import { VIDEO_STAGES, VIDEO_STEPS } from '../../constants.js'
+import { VIDEO_BRIEF_FOCUS, VIDEO_STAGES, VIDEO_STEPS } from '../../constants.js'
 import { VERSION_STATUSES, isComposing } from './version-state.js'
 import './VideoStudio.css'
 
@@ -22,14 +23,17 @@ const PANEL_LABELS = { [VIDEO_STEPS.VIDEO]: 'Video', [VIDEO_STEPS.STORYBOARD]: '
 export default function VideoStudio({ id }) {
   const { token, logout } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
   const { video, loading, error, replaceVideo, reload } = useVideo(token, id, logout)
   const actions = useVideoActions({ token, id, onLogout: logout, onVideo: replaceVideo, onVariant: handleVariant })
   const selection = useVersionSelection(video?.versions)
   const editor = useStoryboardEditor({ token, video, onVideo: replaceVideo, onLogout: logout })
   const voice = useSceneVoice({ token, videoId: id, editor, reloadVideo: reload, onLogout: logout })
-  const { step, selectStep, resetStep } = useStudioStep(video)
+  const { step, selectStep, resetStep } = useStudioStep(video, location.state?.step)
   const busy = actions.busy || editor.isBusy
   const draft = useInstantDraft()
+  const attachInputRef = useRef(null)
+  const [canAttach, setCanAttach] = useState(true)
 
   function handleVariant(variant) {
     navigate(ROUTES.VIDEO.replace(':id', variant.id))
@@ -37,6 +41,25 @@ export default function VideoStudio({ id }) {
 
   function handleSend(message) {
     return editor.saveThen(() => draft.sendWith(message, actions.sendMessage))
+  }
+
+  function openBrief(focus = null) {
+    navigate(ROUTES.VIDEO_BRIEF.replace(':id', id), { state: { focus } })
+  }
+
+  function handleStep(next) {
+    if (next === VIDEO_STEPS.BRIEF) return editor.saveThen(openBrief)
+
+    selectStep(next)
+  }
+
+  function handleAddRepo() {
+    return editor.saveThen(() => openBrief(VIDEO_BRIEF_FOCUS.REPOS))
+  }
+
+  function handleAttachFiles() {
+    attachInputRef.current.scrollIntoView({ block: 'center' })
+    attachInputRef.current.click()
   }
 
   function handleRedraft() {
@@ -76,7 +99,7 @@ export default function VideoStudio({ id }) {
         durationSeconds={editor.durationSeconds}
         step={step}
         busy={busy}
-        onStep={selectStep}
+        onStep={handleStep}
         onDelete={handleDelete}
       >
         {isProduction && (
@@ -103,6 +126,8 @@ export default function VideoStudio({ id }) {
           busy={busy}
           onSend={handleSend}
           onRetry={handleRedraft}
+          attachInputRef={attachInputRef}
+          onAttachableChange={setCanAttach}
         />
 
         <section className="video-studio__panel" aria-label={PANEL_LABELS[step]}>
@@ -117,6 +142,9 @@ export default function VideoStudio({ id }) {
             editor={editor}
             voice={voice}
             onGenerate={handleGenerate}
+            onAddRepo={handleAddRepo}
+            onAttachFiles={handleAttachFiles}
+            canAttachFiles={canAttach}
             comments={draft}
           />
         </section>

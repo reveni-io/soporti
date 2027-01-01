@@ -32,6 +32,20 @@ describe('toRenderMessage', () => {
     expect(message).toEqual({ role: 'user', content: 'hi', skills: [{ id: 5, name: 'bug-triage' }] })
   })
 
+  it('exposes a skill of the bot without an id, so its label never opens a skill of the user', () => {
+    const message = toRenderMessage({
+      role: 'user',
+      parts: [
+        { type: 'skill', name: 'refund-reply' },
+        { type: 'text', content: 'order 123' },
+      ],
+    })
+
+    expect(message.skills).toHaveLength(1)
+    expect(message.skills[0].name).toBe('refund-reply')
+    expect(message.skills[0].id).toBeUndefined()
+  })
+
   it('exposes the bots the message mentions', () => {
     const message = toRenderMessage({
       role: 'user',

@@ -2,8 +2,9 @@ import { loadVideoAssets, readProjectFiles } from '../db/video-files.js'
 import { getVersionVoiceover, listReadSources, listVideoRequests } from '../db/video-versions.js'
 import { saveUiPieces } from '../db/video-ui-pieces.js'
 import { buildPrivateText, holdsPrivateText } from './private-text.js'
+import { hashOf, hashRepoFiles, pieceRepoFiles } from './repo-hashes.js'
 import { sourceKey } from './sources.js'
-import { keepSelfContained, listUiFiles, parseUiPieces } from './ui-pieces.js'
+import { keepSelfContained, listUiFiles, parseUiPieces, readsUnmergedCode } from './ui-pieces.js'
 import { CSS_ASSET_URL_RE } from '../constants.js'
 
 const JS_ASSET_RE = /R\.asset\(\s*(['"`])([^'"`]+)\1\s*\)/g
@@ -72,7 +73,11 @@ function looksEncoded(text) {
   return ENCODED_RUN_RE.test(text) || SPACED_RUN_RE.test(text)
 }
 
-function toKeptPiece(piece, { files, assets, read, privateText, folder }) {
+function isOnDefaultBranch(piece, defaultBranch) {
+  return pieceRepoFiles(piece).every(file => hashOf(file, defaultBranch) === file.sha)
+}
+
+function toCandidate(piece, { files, assets, read, privateText, folder }) {
   const content = files[piece.file]
   const sources = readFromRepo(piece, read)
   const pieceAssets = copiedFromRepo(content, assets)
@@ -94,17 +99,31 @@ function spokenLines(voiceover) {
   return (voiceover ?? []).map(line => line.text)
 }
 
-export function collectUiPieces({ video, files, assets, readSources, requests, voiceover = null }) {
+function collectCandidates({ video, files, assets, readSources, requests, voiceover = null }) {
   const { brief } = video
   const { pieces, declared } = parseUiPieces(files, brief.repos)
+  const found = { total: pieces.length, uiFiles: [...listUiFiles(files), ...declared], candidates: [] }
+
+  if (readsUnmergedCode(brief)) return found
+
   const privateText = buildPrivateText({ video, requests, spoken: spokenLines(voiceover), data: videoData(files) })
   const context = { files, assets, read: mapSteadyReads(readSources), privateText, folder: brief.path ?? '' }
 
-  if (!privateText.isDataReadable) return { total: pieces.length, kept: [] }
+  if (!privateText.isDataReadable) return found
 
-  const candidates = pieces.map(piece => toKeptPiece(piece, context)).filter(Boolean)
+  return { ...found, candidates: pieces.map(piece => toCandidate(piece, context)).filter(Boolean) }
+}
 
-  return { total: pieces.length, kept: keepSelfContained([...listUiFiles(files), ...declared], candidates) }
+function keepOnDefaultBranch({ uiFiles, candidates }, defaultBranch) {
+  const onDefaultBranch = candidates.filter(piece => isOnDefaultBranch(piece, defaultBranch))
+
+  return keepSelfContained(uiFiles, onDefaultBranch)
+}
+
+export function collectUiPieces({ defaultBranch, ...version }) {
+  const found = collectCandidates(version)
+
+  return { total: found.total, kept: keepOnDefaultBranch(found, defaultBranch) }
 }
 
 export async function keepUiPieces(job) {
@@ -115,7 +134,11 @@ export async function keepUiPieces(job) {
     listVideoRequests(job.videoId),
     getVersionVoiceover(job.id),
   ])
-  const { kept } = collectUiPieces({ video: job.video, files, assets, readSources, requests, voiceover })
+  const found = collectCandidates({ video: job.video, files, assets, readSources, requests, voiceover })
+
+  if (found.candidates.length === 0) return
+
+  const kept = keepOnDefaultBranch(found, await hashRepoFiles(found.candidates.flatMap(pieceRepoFiles)))
 
   if (kept.length === 0) return
 

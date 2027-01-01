@@ -1,7 +1,7 @@
 import { useCallback } from 'react'
-import { getVideo } from '../../../../services/services.js'
-import { usePolledResource } from '../../../../hooks/usePolledResource/usePolledResource.js'
-import { ACTIVE_VIDEO_STATUSES, GENERATING_VIDEO_STATUSES } from '../../../../constants.js'
+import { getVideo } from '../../services/services.js'
+import { usePolledResource } from '../usePolledResource/usePolledResource.js'
+import { ACTIVE_VIDEO_STATUSES, GENERATING_VIDEO_STATUSES } from '../../constants.js'
 
 const POLL_INTERVAL_MS = 2000
 

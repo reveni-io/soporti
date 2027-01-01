@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import AssistantMessage from './AssistantMessage.jsx'
 
@@ -187,6 +187,84 @@ describe('AssistantMessage', () => {
     )
 
     expect(screen.getByRole('button', { name: /done/i })).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('labels the answer once with each skill of the bot it used, saved, changed or forgot, outside the steps', () => {
+    render(
+      <AssistantMessage
+        message={{
+          parts: [
+            { type: 'tool_call', tool: 'load_skill', input: { skill: 'disputes-summary' }, done: true },
+            { type: 'bot_skill', name: 'disputes-summary', action: 'used' },
+            { type: 'tool_call', tool: 'save_skill', input: {}, done: true },
+            { type: 'bot_skill', name: 'disputes-summary', action: 'updated' },
+            { type: 'bot_skill', name: 'refund-reply', action: 'saved' },
+            { type: 'bot_skill', name: 'old-format', action: 'forgotten' },
+            { type: 'text', content: 'Four disputes this week.' },
+          ],
+        }}
+        isStreaming={false}
+      />
+    )
+
+    const skills = screen.getByRole('list', { name: 'Skills' })
+    expect(
+      within(skills)
+        .getAllByRole('listitem')
+        .map(item => item.textContent)
+    ).toEqual(['Changed skilldisputes-summary', 'Saved skillrefund-reply', 'Forgot skillold-format'])
+    expect(within(skills).queryByRole('button')).not.toBeInTheDocument()
+    expect(within(skills).queryByRole('link')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /2 steps/i })).toBeInTheDocument()
+  })
+
+  it('shows the skill label while the steps are still folded and leaves it out of the copied answer', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    useClipboard({ writeText })
+    render(
+      <AssistantMessage
+        message={{
+          parts: [
+            { type: 'tool_call', tool: 'load_skill', input: { skill: 'disputes-summary' }, done: true },
+            { type: 'bot_skill', name: 'disputes-summary', action: 'used' },
+            { type: 'text', content: 'Four disputes this week.' },
+          ],
+        }}
+        isStreaming={false}
+      />
+    )
+
+    expect(screen.getByRole('button', { name: /done/i })).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByRole('list', { name: 'Skills' })).toHaveTextContent('Used skilldisputes-summary')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Copy answer' }))
+
+    expect(writeText).toHaveBeenCalledTimes(1)
+    expect(writeText).toHaveBeenCalledWith('Four disputes this week.')
+  })
+
+  it('shows the skills of the bot under the label of a routine report', () => {
+    render(
+      <AssistantMessage
+        message={{
+          parts: [
+            { type: 'routine', routineId: 9, title: 'Queue review' },
+            { type: 'bot_skill', name: 'ticket-triage', action: 'used' },
+            { type: 'text', content: 'Three new tickets.' },
+          ],
+        }}
+        isStreaming={false}
+      />
+    )
+
+    expect(screen.getByText('Routine · Queue review')).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'Skills' })).toHaveTextContent('Used skillticket-triage')
+  })
+
+  it('shows no skill label on an answer that used none', () => {
+    render(<AssistantMessage message={{ parts: [{ type: 'text', content: 'Hello' }] }} isStreaming={false} />)
+
+    expect(screen.queryByRole('list', { name: 'Skills' })).not.toBeInTheDocument()
   })
 
   it('renders error parts', () => {

@@ -51,6 +51,8 @@ export default function VideoConversation({
   busy,
   onSend,
   onRetry,
+  attachInputRef = null,
+  onAttachableChange = null,
 }) {
   const messagesRef = useRef(null)
   const isDrafting = video.stage === VIDEO_STAGES.DRAFTING
@@ -96,6 +98,8 @@ export default function VideoConversation({
         onRemoveInstant={onRemoveInstant}
         onLogout={onLogout}
         onSend={onSend}
+        attachInputRef={attachInputRef}
+        onAttachableChange={onAttachableChange}
       />
     </section>
   )

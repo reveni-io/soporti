@@ -32,6 +32,61 @@ describe('buildUserTurn', () => {
     )
   })
 
+  it('carries the instructions of the launched skills after the message and its mentions', () => {
+    const result = buildUserTurn('order 123', {
+      commands: ['report'],
+      mentions: [{ id: 5, name: 'Legal' }],
+      skills: [{ name: 'report', instructions: 'Report on $ARGUMENTS.' }],
+    })
+
+    expect(
+      result.startsWith(
+        '/report order 123\n\n(Bots mentioned in this message: @Legal is bot 5.)\n\n---\n\n## Skill instructions for this request\n\n'
+      )
+    ).toBe(true)
+    expect(result.endsWith('### report\n\nReport on order 123.')).toBe(true)
+  })
+
+  it('carries the instructions of a skill of the bot as they are written, never filled with the message', () => {
+    const result = buildUserTurn('order 123', {
+      commands: ['refund-reply', 'report'],
+      botSkills: [{ name: 'refund-reply', instructions: 'Refund orders of more than $50 when $1 asks.' }],
+      skills: [{ name: 'report', instructions: 'Report on $ARGUMENTS.' }],
+    })
+
+    expect(
+      result.startsWith('/refund-reply /report order 123\n\n---\n\n## Skill instructions for this request\n\n')
+    ).toBe(true)
+    expect(result).toContain('The user launched "/refund-reply", "/report" with this message.')
+    expect(
+      result.endsWith(
+        '### refund-reply\n\nRefund orders of more than $50 when $1 asks.\n\n### report\n\nReport on order 123.'
+      )
+    ).toBe(true)
+  })
+
+  it('keeps the skill instructions inside the question, after the attached documents', () => {
+    const result = buildUserTurn('summarize it', {
+      attachments: [SPEC],
+      commands: ['report'],
+      skills: [{ name: 'report', instructions: 'Report on $ARGUMENTS.' }],
+    })
+
+    const questionIdx = result.indexOf("## The user's question")
+    const commandIdx = result.indexOf('/report summarize it')
+    expect(questionIdx).toBeGreaterThan(result.indexOf('## Attached documents'))
+    expect(commandIdx).toBeGreaterThan(questionIdx)
+    expect(result.indexOf('## Skill instructions for this request')).toBeGreaterThan(commandIdx)
+    expect(result.endsWith('### report\n\nReport on summarize it.')).toBe(true)
+  })
+
+  it('leaves the message as it is when no launched skill has instructions', () => {
+    expect(buildUserTurn('thanks', { skills: [] })).toBe('thanks')
+    expect(buildUserTurn('order 123', { commands: ['report'], skills: [{ name: 'report', instructions: '  ' }] })).toBe(
+      '/report order 123'
+    )
+  })
+
   it('prepends each invoked command to the question', () => {
     const result = buildUserTurn('the last commit of returns-frontend', { commands: ['code-review', 'read-hu'] })
 

@@ -21,6 +21,7 @@ import { buildVideoTools, describeToolStep, runVideoCheck } from './tools.js'
 import { VideoProjectError } from './project-error.js'
 import { seedUiPieces } from './seed-ui-pieces.js'
 import { describeSources, describeUnreadSources, mapReadSources, resolvePendingSources, sourceKey } from './sources.js'
+import { describeUnreadBranch, withBriefWorkspace } from './workspace.js'
 import { AGENT_CHANNEL_VIDEO, AGENT_RUN_TRACING, MS_PER_SECOND, TOOL_NOT_FOUND_BEHAVIOR } from '../constants.js'
 
 const AGENT_NAME = 'Video composer'
@@ -41,9 +42,9 @@ function describeCheckFailure(check) {
   return `The video did not pass its last check: ${first}${more}`
 }
 
-async function loadSources(job) {
+async function loadSources(job, workspaceFor) {
   const read = await listReadSources(job.id)
-  const { pending, missing } = await resolvePendingSources(job.video, read)
+  const { pending, missing } = await resolvePendingSources(job.video, read, workspaceFor)
 
   return { pending, missing, read }
 }
@@ -69,14 +70,14 @@ async function loadFrames(job, signal) {
   return drawInstantFrames(job, instants, { signal })
 }
 
-async function loadPromptContext(job, signal) {
+async function loadPromptContext(job, { signal, workspace }) {
   const { video } = job
   const { uiPieces, isSeeded } = await seedUiPiecesQuietly(job)
   const [attachments, files, base, sources, frames] = await Promise.all([
     loadAttachments(job),
     listProjectFiles(job.id),
     job.basedOn === null ? null : getBaseVersion(job.videoId, job.basedOn),
-    loadSources(job),
+    loadSources(job, workspace.workspaceFor),
     loadFrames(job, signal),
   ])
   const images = await loadAttachmentImages([...video.brief.attachments, ...attachments.current], video.userId)
@@ -94,7 +95,7 @@ function listFrameImages(frames) {
   })
 }
 
-function buildInput(job, { images, attachments, frames, hasFiles, base, sources, uiPieces }) {
+function buildInput(job, { images, attachments, frames, hasFiles, base, sources, uiPieces, isBranchRead }) {
   const prompt = buildCompositionPrompt({
     video: job.video,
     version: job,
@@ -106,6 +107,7 @@ function buildInput(job, { images, attachments, frames, hasFiles, base, sources,
     hasFiles,
     sources,
     uiPieces,
+    isBranchRead,
   })
 
   return buildAgentInput(prompt, [...images.map(image => image.image), ...listFrameImages(frames)])
@@ -192,10 +194,13 @@ function runComposer({ agent, finalAnswerModelSettings, effort, input, ctx, uiPi
   )
 }
 
-function withMissingSources(summary, missing) {
-  if (missing.length === 0) return summary
+function withNotes(summary, { missing, unreadBranch }) {
+  const notes = [summary]
 
-  return `${summary}\n\n${MISSING_SOURCES_NOTE} ${describeSources(missing)}.`
+  if (missing.length > 0) notes.push(`${MISSING_SOURCES_NOTE} ${describeSources(missing)}.`)
+  if (unreadBranch) notes.push(unreadBranch)
+
+  return notes.join('\n\n')
 }
 
 function describeTurnLimit(pendingSources) {
@@ -214,10 +219,8 @@ function toCompositionError(error, ctx) {
   return error
 }
 
-export async function composeVideo(job, { signal, reporter }) {
-  if (!(await isVideoConfigured())) throw new VideoProjectError(NOT_CONFIGURED_ERROR)
-
-  const context = await loadPromptContext(job, signal)
+async function composeWithWorkspace(job, { signal, reporter, workspace }) {
+  const context = await loadPromptContext(job, { signal, workspace })
   const { pending, missing, read } = context.sources
   const pendingSources = new Map(pending.map(source => [sourceKey(source), source]))
   const ctx = {
@@ -225,10 +228,11 @@ export async function composeVideo(job, { signal, reporter }) {
     reporter,
     signal,
     attachmentImageIds: listAttachmentImageIds(job, context.attachments),
+    workspaceFor: workspace.workspaceFor,
     state: { lastCheck: null, revision: 0, pendingSources, readSources: mapReadSources(read) },
   }
   const { agent, finalAnswerModelSettings, effort } = await buildComposer(ctx)
-  const input = buildInput(job, context)
+  const input = buildInput(job, { ...context, isBranchRead: !workspace.isBranchUnread })
 
   try {
     const { result } = await runComposer({
@@ -240,13 +244,20 @@ export async function composeVideo(job, { signal, reporter }) {
       uiPieces: context.uiPieces,
     })
     const summary = typeof result.finalOutput === 'string' ? result.finalOutput.trim() : ''
+    const unreadBranch = describeUnreadBranch(job.video.brief, workspace)
 
     return {
-      summary: withMissingSources(summary || DEFAULT_SUMMARY, missing),
+      summary: withNotes(summary || DEFAULT_SUMMARY, { missing, unreadBranch }),
       durationMs: Math.round(ctx.state.lastCheck.meta.duration * MS_PER_SECOND),
       voices: ctx.state.lastCheck.voices ?? [],
     }
   } catch (error) {
     throw toCompositionError(error, ctx)
   }
+}
+
+export async function composeVideo(job, { signal, reporter }) {
+  if (!(await isVideoConfigured())) throw new VideoProjectError(NOT_CONFIGURED_ERROR)
+
+  return withBriefWorkspace(job.video.brief, workspace => composeWithWorkspace(job, { signal, reporter, workspace }))
 }

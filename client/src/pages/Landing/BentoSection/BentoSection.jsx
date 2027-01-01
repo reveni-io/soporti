@@ -43,7 +43,7 @@ export default function BentoSection() {
           icon="bot"
           kicker="Bots"
           title="Describe a job once"
-          description="Give a bot a name and a purpose, tell it “every weekday at 17:00” and its report lands in its own chat. Mention another bot with @ to hand it the work or run one of its routines."
+          description="Give a bot a name and a purpose, tell it “every weekday at 17:00” and its report lands in its own chat. Correct it once and it saves how you want it done as a skill of its own, which you can read and correct on its Skills page, and a routine that names that skill with /, picked from a list as you type, follows it on every run. Mention another bot with @ to hand it the work or run one of its routines."
           index={1}
         >
           <BotsTile />
@@ -52,7 +52,7 @@ export default function BentoSection() {
           icon="zap"
           kicker="Skills"
           title="Your playbooks as /commands"
-          description="Save a triage checklist or a review rubric once, then run it with its name. Autocomplete included."
+          description="Save a triage checklist or a review rubric once, then run it with its name. Autocomplete included, and in a bot’s chat it lists the skills that bot saved first."
           index={2}
         >
           <SkillsPreview />
@@ -82,7 +82,7 @@ export default function BentoSection() {
           icon="video"
           kicker="Videos"
           title="Product videos from one sentence"
-          description="Say what to show and it fills in the brief, reads the repos, proposes a storyboard you can fix by hand, scene by scene, voiceover included. Once you approve it, it makes a video of 5 to 90 seconds, wide, square or tall, that you can watch at once, with music composed to match the scenes and, if you switch it on, a voiceover that reads a script for each scene. Changes you write while it is made go into the next version, even a new line for the voice, and the MP4 renders when you export it, with its subtitles as an .srt file when the video has a voiceover. Your videos page keeps what is still being made apart from what is ready to watch, with a search by title or repo. Pause it on any second to comment on that instant, and attach a logo, a screenshot or a document to any message in its conversation."
+          description="Say what to show, or paste a pull request or a story, and it fills in the brief, reads the code, proposes a storyboard you can fix by hand, scene by scene, voiceover included. Once you approve it, it makes a video of 5 to 90 seconds, wide, square or tall, that you can watch at once, with music composed to match the scenes and, if you switch it on, a voiceover that reads a script for each scene. Changes you write while it is made go into the next version, even a new line for the voice, and the MP4 renders when you export it, with its subtitles as an .srt file when the video has a voiceover. Your videos page keeps what is still being made apart from what is ready to watch, with a search by title or repo. Pause it on any second to comment on that instant, and attach a logo, a screenshot or a document to any message in its conversation. Fix its brief later, repos included, and it tells you first whether the storyboard is redone or only the next version changes. When the storyboard misses a logo or a library, one button attaches the file or adds its repo."
           isWide
           index={5}
         >

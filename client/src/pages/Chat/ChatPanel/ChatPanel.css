@@ -189,51 +189,6 @@
   color: var(--text-secondary);
 }
 
-.chat__skill-menu {
-  position: absolute;
-  bottom: calc(100% + var(--sp2));
-  left: 0;
-  right: 0;
-  max-height: 220px;
-  overflow-y: auto;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-modal);
-  z-index: 10;
-}
-
-.chat__skill-menu-empty {
-  padding: var(--sp2) var(--sp3);
-  font-family: var(--font-body);
-  font-size: var(--fs-sm);
-  color: var(--text-muted);
-}
-
-.chat__skill-menu-item {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: var(--sp2) var(--sp3);
-  cursor: pointer;
-}
-
-.chat__skill-menu-item--active {
-  background: var(--bg-subtle);
-}
-
-.chat__skill-menu-name {
-  font-family: var(--font-body);
-  font-size: var(--fs-sm);
-  color: var(--text-primary);
-}
-
-.chat__skill-menu-description {
-  font-family: var(--font-body);
-  font-size: var(--fs-xs);
-  color: var(--text-muted);
-}
-
 @media (max-width: 768px) {
   .chat__messages {
     padding: var(--sp4) var(--sp3) var(--sp2);

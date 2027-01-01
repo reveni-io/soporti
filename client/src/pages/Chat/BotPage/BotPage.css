@@ -1,0 +1,59 @@
+.bot-page {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  background-color: var(--bg-app);
+}
+
+.bot-page__topbar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp3);
+  min-height: var(--topbar-height);
+  padding: var(--sp2) var(--sp4) var(--sp2) var(--sp6);
+  border-bottom: 1px solid var(--border-default);
+  background-color: var(--bg-surface);
+}
+
+.bot-page__back {
+  font-size: var(--fs-md);
+  color: var(--text-secondary);
+}
+
+.bot-page__heading {
+  font-family: var(--font-heading);
+  font-weight: 600;
+  font-size: var(--fs-lg);
+  color: var(--text-primary);
+}
+
+.bot-page__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.bot-page__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp4);
+  max-width: var(--schedule-editor-width);
+  margin: 0 auto;
+  padding: var(--sp8) var(--sp6) var(--sp16);
+}
+
+@media (max-width: 768px) {
+  .bot-page__topbar {
+    min-height: calc(var(--topbar-height) + var(--safe-top));
+    padding: calc(var(--sp2) + var(--safe-top)) var(--sp3) var(--sp2) var(--sp2);
+  }
+
+  .bot-page__body {
+    padding: var(--sp5) var(--sp4) var(--sp16);
+  }
+}

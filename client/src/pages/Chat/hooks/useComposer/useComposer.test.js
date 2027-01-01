@@ -8,12 +8,18 @@ const SKILLS = [
   { id: 3, name: 'review-pr' },
 ]
 
+const BOT_SKILLS = [
+  { id: 1, name: 'refund-reply', whenToUse: 'Answer a refund request.', updatedAt: '2026-12-31T10:00:00Z' },
+  { id: 7, name: 'trace-order', whenToUse: 'Find where an order is.', updatedAt: '2026-12-31T10:00:00Z' },
+]
+
 const LEGAL = { id: 4, name: 'Legal', avatarSeed: 'legal' }
 const PAYMENTS = { id: 5, name: 'Payments', avatarSeed: 'payments' }
 const BOTS = [LEGAL, PAYMENTS]
 
 function setup({
   skills = SKILLS,
+  botSkills = [],
   bots = [],
   ownBotId = null,
   isLoading = false,
@@ -22,7 +28,7 @@ function setup({
   initialInput = '',
 } = {}) {
   const view = renderHook(() =>
-    useComposer({ skills, bots, ownBotId, isLoading, hasSourcesSelected, onSend, initialInput })
+    useComposer({ skills, botSkills, bots, ownBotId, isLoading, hasSourcesSelected, onSend, initialInput })
   )
   const type = value => act(() => view.result.current.onChange({ target: { value } }))
   return { ...view, type, onSend }
@@ -124,7 +130,90 @@ describe('useComposer', () => {
     type('/tr')
 
     expect(result.current.menuOpen).toBe(true)
-    expect(result.current.matchingSkills.map(skill => skill.name)).toEqual(['triage-ticket', 'trace-order'])
+    expect(result.current.skillGroups).toEqual([
+      {
+        key: 'user',
+        title: null,
+        offset: 0,
+        skills: [
+          { id: 1, name: 'triage-ticket', description: 'Triage a ticket' },
+          { id: 2, name: 'trace-order' },
+        ],
+      },
+    ])
+  })
+
+  describe('in the chat of a bot', () => {
+    it('lists the skills of the bot first and then those of the user, each group under its title', () => {
+      const { result, type } = setup({ botSkills: BOT_SKILLS })
+
+      type('/')
+
+      expect(result.current.skillGroups.map(group => group.title)).toEqual(["This bot's skills", 'Your skills'])
+      expect(result.current.skillGroups[0].skills).toEqual([
+        { id: 1, name: 'refund-reply', description: 'Answer a refund request.', isBotSkill: true },
+        { id: 7, name: 'trace-order', description: 'Find where an order is.', isBotSkill: true },
+      ])
+      expect(result.current.skillGroups[1].skills.map(skill => skill.name)).toEqual(['triage-ticket', 'review-pr'])
+    })
+
+    it('leaves out a skill of the user with the name of a skill of the bot, which is the one sent', () => {
+      const { result, type, onSend } = setup({ botSkills: BOT_SKILLS })
+
+      type('/trace-order 1024')
+      act(() => result.current.onSubmit({ preventDefault: vi.fn() }))
+
+      expect(onSend).toHaveBeenCalledTimes(1)
+      expect(onSend).toHaveBeenCalledWith('1024', { skills: [{ name: 'trace-order', isBotSkill: true }], mentions: [] })
+    })
+
+    it('shows the matching skills without titles when they all come from one group', () => {
+      const { result, type } = setup({ botSkills: BOT_SKILLS })
+
+      type('/ref')
+
+      expect(result.current.skillGroups).toEqual([
+        {
+          key: 'bot',
+          title: null,
+          offset: 0,
+          skills: [{ id: 1, name: 'refund-reply', description: 'Answer a refund request.', isBotSkill: true }],
+        },
+      ])
+    })
+
+    it('opens the menu with only the skills of the bot when the user has none', () => {
+      const { result, type } = setup({ skills: [], botSkills: BOT_SKILLS })
+
+      type('/')
+
+      expect(result.current.menuOpen).toBe(true)
+      expect(result.current.skillGroups).toHaveLength(1)
+      expect(result.current.skillGroups[0].title).toBeNull()
+      expect(result.current.skillGroups[0].skills.map(skill => skill.name)).toEqual(['refund-reply', 'trace-order'])
+    })
+
+    it('moves from the skills of the bot to those of the user with the arrows and completes the highlighted one', () => {
+      const { result, type } = setup({ botSkills: BOT_SKILLS })
+      type('/')
+
+      act(() => result.current.onKeyDown(keyEvent('ArrowDown')))
+      act(() => result.current.onKeyDown(keyEvent('ArrowDown')))
+      expect(result.current.menuIndex).toBe(2)
+
+      act(() => result.current.onKeyDown(keyEvent('Enter')))
+      expect(result.current.input).toBe('/triage-ticket ')
+    })
+
+    it('sends a skill of the user launched in the chat of a bot with its id', () => {
+      const { result, type, onSend } = setup({ botSkills: BOT_SKILLS })
+
+      type('/review-pr #42')
+      act(() => result.current.onSubmit({ preventDefault: vi.fn() }))
+
+      expect(onSend).toHaveBeenCalledTimes(1)
+      expect(onSend).toHaveBeenCalledWith('#42', { skills: [{ id: 3, name: 'review-pr' }], mentions: [] })
+    })
   })
 
   it('closes the menu once the command is complete', () => {

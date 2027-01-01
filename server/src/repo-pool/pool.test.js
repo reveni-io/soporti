@@ -1,6 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { RepoPool } from './pool.js'
 
+const PR_7_REF_RE = /^refs\/reviews\/pr-7-[a-z0-9]+$/
+const PR_9_REF_RE = /^refs\/reviews\/pr-9-[a-z0-9]+$/
+const TIMEOUT_ERROR = Object.assign(new Error('Command failed: git fetch'), { killed: true, signal: 'SIGTERM' })
+
 vi.mock('node:child_process', () => ({
   execFile: vi.fn((cmd, args, opts, cb) => {
     if (cb) cb(null, { stdout: '', stderr: '' })
@@ -137,6 +141,22 @@ describe('RepoPool', () => {
       expect(after.some(args => args.includes('worktree') && args.includes('remove'))).toBe(true)
     })
 
+    it('deletes the ref it fetched the PR head into when the worktree is released, once', async () => {
+      const wt = await pool.acquireWorktree('owner/repo', 7)
+      const fetch = (await gitCalls()).find(args => args.includes('fetch'))
+      const localRef = fetch.at(-1).split(':')[1]
+
+      expect(localRef).toMatch(PR_7_REF_RE)
+
+      await wt.release()
+      await wt.release()
+
+      const deletes = (await gitCalls()).filter(args => args.includes('update-ref') && args.includes('-d'))
+
+      expect(deletes).toHaveLength(1)
+      expect(deletes[0]).toEqual(['-C', pool.entries.get('owner/repo').localPath, 'update-ref', '-d', localRef])
+    })
+
     it('release is idempotent and removes the worktree once', async () => {
       const wt = await pool.acquireWorktree('owner/repo', 7)
       await wt.release()
@@ -164,7 +184,17 @@ describe('RepoPool', () => {
       })
 
       await expect(pool.acquireWorktree('owner/repo', 9)).rejects.toThrow(/worktree/i)
+
+      const calls = await gitCalls()
+      const localRef = calls
+        .find(args => args.includes('fetch'))
+        .at(-1)
+        .split(':')[1]
+      const deletes = calls.filter(args => args.includes('update-ref') && args.includes('-d'))
+
       expect(pool.entries.get('owner/repo').refCount).toBe(0)
+      expect(localRef).toMatch(PR_9_REF_RE)
+      expect(deletes).toEqual([['-C', pool.entries.get('owner/repo').localPath, 'update-ref', '-d', localRef]])
     })
 
     it('rejects invalid PR numbers without touching the pool', async () => {
@@ -172,6 +202,141 @@ describe('RepoPool', () => {
       expect(pool.entries.has('owner/repo')).toBe(false)
     })
   })
+
+  describe('checkouts of one clone', () => {
+    let heldFetches
+
+    beforeEach(async () => {
+      const { execFile } = await import('node:child_process')
+
+      heldFetches = []
+      execFile.mockClear()
+      execFile.mockImplementation((cmd, args, opts, cb) => {
+        if (!args.includes('fetch')) return cb(null, { stdout: args.includes('rev-parse') ? 'main\n' : '', stderr: '' })
+
+        heldFetches.push({
+          sourceRef: args.at(-1).slice(1).split(':')[0],
+          finish: (err = null) => cb(err, { stdout: '', stderr: '' }),
+        })
+      })
+    })
+
+    afterEach(async () => {
+      const { execFile } = await import('node:child_process')
+      execFile.mockImplementation((cmd, args, opts, cb) => cb(null, { stdout: '', stderr: '' }))
+    })
+
+    async function checkoutSteps() {
+      const { execFile } = await import('node:child_process')
+      return execFile.mock.calls
+        .map(([, args]) => args)
+        .filter(args => args.includes('fetch') || args.includes('add'))
+        .map(args => (args.includes('fetch') ? 'fetch' : 'worktree add'))
+    }
+
+    async function settleQueuedWork() {
+      await new Promise(resolve => setImmediate(resolve))
+    }
+
+    it('checks out one PR or branch of a clone at a time, fetch and worktree together', async () => {
+      const review = pool.acquireWorktree('owner/repo', 7)
+      const change = pool.acquireBranchWorktree('owner/repo')
+
+      await vi.waitFor(() => expect(heldFetches).toHaveLength(1))
+      await settleQueuedWork()
+
+      expect(heldFetches).toHaveLength(1)
+
+      heldFetches[0].finish()
+      await vi.waitFor(() => expect(heldFetches).toHaveLength(2))
+      heldFetches[1].finish()
+      const worktrees = await Promise.all([review, change])
+
+      expect(await checkoutSteps()).toEqual(['fetch', 'worktree add', 'fetch', 'worktree add'])
+      expect(heldFetches.map(fetch => fetch.sourceRef)).toEqual(['refs/pull/7/head', 'refs/heads/main'])
+      await Promise.all(worktrees.map(worktree => worktree.release()))
+    })
+
+    it('lets checkouts of different repositories run at the same time', async () => {
+      const first = pool.acquireWorktree('owner/repo', 7)
+      const second = pool.acquireWorktree('owner/other', 9)
+
+      await vi.waitFor(() => expect(heldFetches).toHaveLength(2))
+      heldFetches.forEach(fetch => fetch.finish())
+      const worktrees = await Promise.all([first, second])
+
+      expect(worktrees.map(worktree => worktree.localPath)).toEqual([
+        expect.stringContaining('owner--repo--pr-7-'),
+        expect.stringContaining('owner--other--pr-9-'),
+      ])
+      await Promise.all(worktrees.map(worktree => worktree.release()))
+    })
+
+    it('goes on with the next checkout of the clone when one fails or times out', async () => {
+      const timedOut = pool.acquireWorktree('owner/repo', 7).catch(err => err)
+      const next = pool.acquireWorktree('owner/repo', 9)
+
+      await vi.waitFor(() => expect(heldFetches).toHaveLength(1))
+      heldFetches[0].finish(TIMEOUT_ERROR)
+      await vi.waitFor(() => expect(heldFetches).toHaveLength(2))
+      heldFetches[1].finish()
+      const worktree = await next
+
+      expect((await timedOut).message).toBe('Worktree failed for owner/repo#7: Command failed: git fetch')
+      expect(worktree.localPath).toContain('owner--repo--pr-9-')
+      expect(pool.entries.get('owner/repo').refCount).toBe(1)
+      await worktree.release()
+    })
+
+    it('runs a fetch from a checked out worktree in the turn of its clone, and right away once released', async () => {
+      const first = pool.acquireWorktree('owner/repo', 7)
+      await vi.waitFor(() => expect(heldFetches).toHaveLength(1))
+      heldFetches[0].finish()
+      const worktree = await first
+      const second = pool.acquireWorktree('owner/repo', 9)
+      await vi.waitFor(() => expect(heldFetches).toHaveLength(2))
+      const baseFetch = vi.fn(async () => 'base fetched')
+
+      const fetching = pool.fetchInTurn(worktree.localPath, baseFetch)
+      await settleQueuedWork()
+
+      expect(baseFetch).not.toHaveBeenCalled()
+
+      heldFetches[1].finish()
+      const other = await second
+
+      expect(await fetching).toBe('base fetched')
+
+      await worktree.release()
+      const third = pool.acquireWorktree('owner/repo', 11)
+      await vi.waitFor(() => expect(heldFetches).toHaveLength(3))
+
+      expect(await pool.fetchInTurn(worktree.localPath, async () => 'fetched at once')).toBe('fetched at once')
+
+      heldFetches[2].finish()
+      const worktrees = [other, await third]
+      await Promise.all(worktrees.map(held => held.release()))
+    })
+
+    it('keeps the clone in use while a checkout waits for its turn', async () => {
+      const first = pool.acquireWorktree('owner/repo', 7)
+      const waiting = pool.acquireWorktree('owner/repo', 9)
+
+      await vi.waitFor(() => expect(heldFetches).toHaveLength(1))
+      pool.entries.get('owner/repo').lastRelease = 1
+      pool._cleanup()
+
+      expect(pool.entries.get('owner/repo').refCount).toBe(2)
+      expect(() => pool._evictLRU()).toThrow('all entries are in use')
+
+      heldFetches[0].finish()
+      await vi.waitFor(() => expect(heldFetches).toHaveLength(2))
+      heldFetches[1].finish()
+      const worktrees = await Promise.all([first, waiting])
+      await Promise.all(worktrees.map(worktree => worktree.release()))
+    })
+  })
+
   describe('acquireBranchWorktree', () => {
     const CLONE_PATH = '/tmp/test-repos/owner--repo'
 

@@ -146,13 +146,14 @@ function toBusyBotIds(chats) {
 }
 
 function chatRequestBody(chat, text, { selectedSources, profile, skills, attachments, mentions, requestId, voice }) {
+  const botSkill = skills.find(skill => skill.isBotSkill)
   const body = {
     requestId,
     sessionId: chat.sessionId,
     message: text,
     selectedSources,
     profile,
-    skillIds: skills.map(skill => skill.id),
+    skillIds: skills.filter(skill => !skill.isBotSkill).map(skill => skill.id),
     mentionedBotIds: mentions.map(mention => mention.botId),
     attachments: attachments.map(({ previewUrl: _previewUrl, ...sent }) => sent),
     timezone: BROWSER_TIMEZONE,
@@ -160,6 +161,7 @@ function chatRequestBody(chat, text, { selectedSources, profile, skills, attachm
   if (voice) body.voice = true
 
   if (!chat.botId) return body
+  if (botSkill) body.botSkill = botSkill.name
 
   return { ...body, botId: chat.botId }
 }

@@ -3,9 +3,9 @@ import { z } from 'zod'
 import { STORYBOARD_NOTICE_FIELDS, completeReply, storyboardNotices } from './storyboard-notices.js'
 
 const MISSING_LINE =
-  'Not in the repositories or the attachments, so the video will show the name as text: Acme Pay. To show the real images, create a new video with them attached.'
+  'Not in the repositories or the attachments, so the video will show the name as text: Acme Pay. To show the real images, attach them to a message in this conversation.'
 const LIBRARY_LINE =
-  'Component libraries whose code is not in the repositories, so the video draws their components from how the screens use them: @acme/kit. To show them as they are, create a new video that also picks their repositories.'
+  'Component libraries whose code is not in the repositories, so the video draws their components from how the screens use them: @acme/kit. To show them as they are, add their repositories in the brief.'
 const NOTHING_MISSING = { missingImages: [], missingLibraries: [] }
 
 describe('STORYBOARD_NOTICE_FIELDS', () => {

@@ -55,7 +55,7 @@ vi.mock('../pages/VideoStudio/VideoStudio.jsx', () => ({
   default: ({ id }) => <div data-testid="video-studio">{id}</div>,
 }))
 vi.mock('../pages/VideoBrief/VideoBrief.jsx', () => ({
-  default: () => <div data-testid="video-brief" />,
+  default: ({ videoId }) => <div data-testid="video-brief">{videoId}</div>,
 }))
 vi.mock('../pages/Analytics/Analytics.jsx', () => ({
   default: ({ dashboardId }) => <div data-testid="analytics-page">{dashboardId}</div>,
@@ -120,6 +120,16 @@ describe('Router', () => {
 
   it('renders the chat page at /bots/:botId/memory', () => {
     renderAt('/bots/7/memory')
+    expect(screen.getByTestId('chat-page')).toBeInTheDocument()
+  })
+
+  it('renders the chat page at /bots/:botId/skills', () => {
+    renderAt('/bots/7/skills')
+    expect(screen.getByTestId('chat-page')).toBeInTheDocument()
+  })
+
+  it('renders the chat page for one skill of a bot', () => {
+    renderAt('/bots/7/skills/disputes-summary')
     expect(screen.getByTestId('chat-page')).toBeInTheDocument()
   })
 
@@ -225,6 +235,20 @@ describe('Router', () => {
     renderAt('/videos/42')
     expect(screen.getByTestId('landing-page')).toBeInTheDocument()
     expect(screen.queryByTestId('video-studio')).toBeNull()
+  })
+
+  it('renders the brief of a video behind the sign-in gate for a uuid', () => {
+    renderAt('/videos/3f2a1b4c-5d6e-4f70-8a91-b2c3d4e5f601/brief')
+
+    expect(screen.getByTestId('auth-gate')).toContainElement(screen.getByTestId('video-brief'))
+    expect(screen.getByTestId('video-brief')).toHaveTextContent('3f2a1b4c-5d6e-4f70-8a91-b2c3d4e5f601')
+  })
+
+  it('falls back to the landing page for the brief of a video id that is not a uuid', () => {
+    renderAt('/videos/42/brief')
+
+    expect(screen.getByTestId('landing-page')).toBeInTheDocument()
+    expect(screen.queryByTestId('video-brief')).toBeNull()
   })
 
   it('renders the analytics page behind the sign-in gate at /analytics, with no dashboard picked', () => {

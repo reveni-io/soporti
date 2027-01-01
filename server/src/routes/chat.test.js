@@ -35,6 +35,10 @@ vi.mock('../db/skills.js', () => ({
   getSkillsByIds: vi.fn(async () => []),
 }))
 
+vi.mock('../db/bot-skills.js', () => ({
+  getBotSkill: vi.fn(),
+}))
+
 vi.mock('../llm/model.js', () => ({
   isConfigured: vi.fn(async () => true),
 }))
@@ -62,10 +66,12 @@ vi.mock('../schedules/manual-run.js', () => ({ launchRoutine: vi.fn() }))
 
 vi.mock('../push/notify.js', async importOriginal => ({ ...(await importOriginal()), notifyUser: vi.fn() }))
 
-import { run } from '@openai/agents'
+import { run, withTrace } from '@openai/agents'
 import { createAgent } from '../agent/assistant.js'
 import { isConfigured } from '../llm/model.js'
+import { getCustomInstructions } from '../db/users.js'
 import { getSkillsByIds } from '../db/skills.js'
+import { getBotSkill } from '../db/bot-skills.js'
 import { recordAgentRun } from '../db/agent-runs.js'
 import { getAttachmentImages } from '../db/attachment-images.js'
 import { getBot, listBots } from '../db/bots.js'
@@ -100,6 +106,12 @@ function createStreamMock(events, { history, lastResponseId, usage } = {}) {
 const ROUTINE_LAUNCHES = { list: vi.fn(), launch: vi.fn() }
 const TEST_CONVERSATION_ID = '11111111-1111-4111-8111-111111111111'
 const TEST_IMAGE_ID = '22222222-2222-4222-8222-222222222222'
+const REPORT_SKILL = { id: 5, name: 'report', instructions: 'Report on $ARGUMENTS, starting with item $2.' }
+const REFUND_BOT_SKILL = { id: 3, name: 'refund-reply', instructions: 'Refund orders of more than $50 when $1 asks.' }
+const MISSING_NOTICE =
+  'This bot has no skill named "refund-reply" anymore: it may have been forgotten or renamed. Your message was sent without it.'
+const UNREADABLE_NOTICE =
+  'The skill "refund-reply" of this bot could not be read just now: your message was sent without it. Try sending it again.'
 
 function buildSession() {
   return { getItems: vi.fn(async () => []) }
@@ -269,6 +281,8 @@ describe('POST /api/chat', () => {
       userId: 1,
       conversationId: TEST_CONVERSATION_ID,
       onArtifactPublished: expect.any(Function),
+      turnToolNames: expect.any(Function),
+      onBotSkill: expect.any(Function),
       guardCases: {
         conversationId: expect.any(String),
         onChecked: expect.any(Function),
@@ -415,6 +429,8 @@ describe('POST /api/chat', () => {
       userId: 1,
       conversationId: TEST_CONVERSATION_ID,
       onArtifactPublished: expect.any(Function),
+      turnToolNames: expect.any(Function),
+      onBotSkill: expect.any(Function),
       guardCases: {
         conversationId: expect.any(String),
         onChecked: expect.any(Function),
@@ -452,6 +468,8 @@ describe('POST /api/chat', () => {
       userId: 1,
       conversationId: TEST_CONVERSATION_ID,
       onArtifactPublished: expect.any(Function),
+      turnToolNames: expect.any(Function),
+      onBotSkill: expect.any(Function),
       guardCases: {
         conversationId: expect.any(String),
         onChecked: expect.any(Function),
@@ -726,6 +744,8 @@ describe('POST /api/chat', () => {
       userId: 1,
       conversationId: TEST_CONVERSATION_ID,
       onArtifactPublished: expect.any(Function),
+      turnToolNames: expect.any(Function),
+      onBotSkill: expect.any(Function),
       guardCases: {
         conversationId: expect.any(String),
         onChecked: expect.any(Function),
@@ -825,6 +845,8 @@ describe('POST /api/chat', () => {
       userId: 1,
       conversationId: TEST_CONVERSATION_ID,
       onArtifactPublished: expect.any(Function),
+      turnToolNames: expect.any(Function),
+      onBotSkill: expect.any(Function),
       guardCases: {
         conversationId: expect.any(String),
         onChecked: expect.any(Function),
@@ -971,6 +993,101 @@ describe('POST /api/chat', () => {
     expect(parts).toEqual(expected)
     const [, { uiMessages }] = conversationStore.saveTurn.mock.calls.at(-1)
     expect(uiMessages.at(-1).parts).toEqual(expect.arrayContaining(expected))
+  })
+
+  it('tells the agent which tools ran so far in the turn, so a skill is never saved after reading outside content', async () => {
+    let turnToolNames
+    createAgent.mockImplementationOnce(async (_sources, _profile, options) => {
+      turnToolNames = options.turnToolNames
+      return { name: 'Soporti' }
+    })
+    run.mockResolvedValue(
+      createStreamMock([
+        {
+          type: 'run_item_stream_event',
+          item: {
+            type: 'tool_call_item',
+            rawItem: { name: 'search_gmail_messages', arguments: '{"query":"label:disputes"}', callId: 'call-1' },
+          },
+        },
+      ])
+    )
+
+    expect(turnToolNames).toBeUndefined()
+    await request(app).post('/').send({ message: 'always answer disputes like this' })
+
+    expect(turnToolNames()).toEqual(['search_gmail_messages'])
+  })
+
+  it('counts a tool call that came without a name among the tools of the turn, so it still stops a skill save', async () => {
+    let turnToolNames
+    createAgent.mockImplementationOnce(async (_sources, _profile, options) => {
+      turnToolNames = options.turnToolNames
+      return { name: 'Soporti' }
+    })
+    run.mockResolvedValue(
+      createStreamMock([
+        {
+          type: 'run_item_stream_event',
+          item: { type: 'tool_call_item', rawItem: { arguments: '{}', callId: 'call-1' } },
+        },
+      ])
+    )
+
+    await request(app).post('/').send({ message: 'always answer disputes like this' })
+
+    expect(turnToolNames()).toEqual(['unknown'])
+  })
+
+  it('streams each skill the bot used, saved, changed or forgot as a part, once, and keeps it in the conversation', async () => {
+    createAgent.mockImplementationOnce(async (_sources, _profile, { onBotSkill }) => {
+      onBotSkill({ name: 'disputes-summary', action: 'used' })
+      onBotSkill({ name: 'disputes-summary', action: 'used' })
+      onBotSkill({ name: 'refund-reply', action: 'saved' })
+      return { name: 'Soporti' }
+    })
+    run.mockResolvedValue(
+      createStreamMock([
+        {
+          type: 'run_item_stream_event',
+          item: {
+            type: 'tool_call_item',
+            rawItem: { name: 'load_skill', arguments: '{"skill":"disputes-summary"}', callId: 'call-1' },
+          },
+        },
+        {
+          type: 'run_item_stream_event',
+          item: { type: 'tool_call_output_item', rawItem: { callId: 'call-1' } },
+        },
+      ])
+    )
+
+    const res = await request(app).post('/').send({ message: 'the weekly disputes, please' })
+
+    const events = res.text
+      .split('\n\n')
+      .filter(line => line.startsWith('data: '))
+      .map(line => JSON.parse(line.replace('data: ', '')))
+    const expected = [
+      { type: 'bot_skill', name: 'disputes-summary', action: 'used' },
+      { type: 'bot_skill', name: 'refund-reply', action: 'saved' },
+    ]
+    expect(events.filter(event => event.type === 'part').map(event => event.part)).toEqual(expected)
+    expect(events.find(event => event.type === 'tool_start')).toMatchObject({
+      tool: 'load_skill',
+      input: { skill: 'disputes-summary' },
+    })
+    expect(conversationStore.saveTurn).toHaveBeenCalledTimes(1)
+    const [, { uiMessages }] = conversationStore.saveTurn.mock.calls[0]
+    expect(uiMessages.at(-1).parts).toEqual([
+      expect.objectContaining({
+        type: 'tool_call',
+        tool: 'load_skill',
+        input: { skill: 'disputes-summary' },
+        done: true,
+      }),
+      ...expected,
+    ])
   })
 
   it('streams no artifact event when the tool published nothing, so the chat shows no dead card', async () => {
@@ -1383,7 +1500,7 @@ describe('POST /api/chat', () => {
 
       const pending = request(app).post('/').send({ message: 'what did the routine find?', botId: 4 })
       const response = pending.then(res => res)
-      await vi.waitFor(() => expect(conversationStore.getInvokedSkillIds).toHaveBeenCalledTimes(1))
+      await vi.waitFor(() => expect(getCustomInstructions).toHaveBeenCalledTimes(1))
       await new Promise(resolve => setTimeout(resolve, 20))
 
       expect(run).not.toHaveBeenCalled()
@@ -1434,6 +1551,255 @@ describe('POST /api/chat', () => {
       expect(bindRoutineLaunches).toHaveBeenCalledTimes(1)
       expect(bindRoutineLaunches).toHaveBeenCalledWith(launchRoutine, { conversationStore, userId: 1, from: BOT })
       expect(createAgent.mock.calls[0][2].botRoutines).toBe(ROUTINE_LAUNCHES)
+    })
+
+    describe('launching a skill', () => {
+      it('carries the instructions in the message that launches the skill, filled with that message', async () => {
+        const session = buildSession()
+        conversationStore.resolveBot.mockResolvedValue(
+          buildResolvedWeb({ conversationId: BOT_CONVERSATION_ID, session, isNewConversation: false })
+        )
+        getSkillsByIds.mockResolvedValueOnce([REPORT_SKILL])
+
+        await request(app)
+          .post('/')
+          .send({ message: 'order 123', botId: 4, skillIds: [5] })
+
+        const [, input, options] = run.mock.calls[0]
+        expect(input.startsWith('/report order 123\n\n---\n\n## Skill instructions for this request\n\n')).toBe(true)
+        expect(input.endsWith('### report\n\nReport on order 123, starting with item 123.')).toBe(true)
+        expect(options.session).toBe(session)
+        expect(createAgent).toHaveBeenCalledTimes(1)
+        expect(createAgent.mock.calls[0][2]).toMatchObject({ skills: [], requestText: 'order 123' })
+      })
+
+      it('shows the user and the trace the message and the skill label, never the instructions', async () => {
+        getSkillsByIds.mockResolvedValueOnce([REPORT_SKILL])
+
+        await request(app)
+          .post('/')
+          .send({ message: 'order 123', botId: 4, skillIds: [5] })
+
+        expect(conversationStore.saveTurn).toHaveBeenCalledTimes(1)
+        expect(conversationStore.saveTurn).toHaveBeenCalledWith(
+          BOT_CONVERSATION_ID,
+          expect.objectContaining({
+            uiMessages: [
+              {
+                role: 'user',
+                parts: [
+                  { type: 'skill', skillId: 5, name: 'report' },
+                  { type: 'text', content: 'order 123' },
+                ],
+              },
+              { role: 'assistant', parts: [{ type: 'text', content: 'On it.' }] },
+            ],
+          })
+        )
+        expect(withTrace).toHaveBeenCalledWith('Agent workflow', expect.any(Function), {
+          metadata: { sessionId: BOT_CONVERSATION_ID, userId: '1', question: 'order 123' },
+        })
+      })
+
+      it('does not apply the skill of an earlier message to the next one', async () => {
+        getSkillsByIds.mockResolvedValueOnce([REPORT_SKILL])
+        await request(app)
+          .post('/')
+          .send({ message: 'order 123', botId: 4, skillIds: [5] })
+        conversationStore.getInvokedSkillIds.mockResolvedValue([5])
+
+        await request(app).post('/').send({ message: 'thanks', botId: 4 })
+
+        expect(conversationStore.getInvokedSkillIds).not.toHaveBeenCalled()
+        expect(getSkillsByIds).toHaveBeenCalledTimes(1)
+        expect(getSkillsByIds).toHaveBeenCalledWith([5], 1)
+        expect(run.mock.calls[1][1]).toBe('thanks')
+        expect(createAgent.mock.calls[1][2]).toMatchObject({ skills: [], requestText: 'thanks' })
+      })
+
+      it('applies a new skill however many distinct skills the chat used before', async () => {
+        conversationStore.getInvokedSkillIds.mockResolvedValue([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+        getSkillsByIds.mockResolvedValueOnce([{ id: 11, name: 'refund', instructions: 'Check the refund of $1.' }])
+
+        await request(app)
+          .post('/')
+          .send({ message: 'R-42 today', botId: 4, skillIds: [11] })
+
+        expect(getSkillsByIds).toHaveBeenCalledTimes(1)
+        expect(getSkillsByIds).toHaveBeenCalledWith([11], 1)
+        expect(run.mock.calls[0][1].endsWith('### refund\n\nCheck the refund of R-42.')).toBe(true)
+      })
+
+      it('applies every skill launched in the same message, up to ten', async () => {
+        getSkillsByIds.mockResolvedValueOnce([
+          REPORT_SKILL,
+          { id: 6, name: 'formal', instructions: 'Answer formally.' },
+        ])
+
+        await request(app)
+          .post('/')
+          .send({ message: 'order 123', botId: 4, skillIds: [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] })
+
+        const input = run.mock.calls[0][1]
+        expect(getSkillsByIds).toHaveBeenCalledWith([5, 6, 7, 8, 9, 10, 11, 12, 13, 14], 1)
+        expect(input.startsWith('/report /formal order 123')).toBe(true)
+        expect(input).toContain('The user launched "/report", "/formal" with this message.')
+        expect(input).toContain(
+          '### report\n\nReport on order 123, starting with item 123.\n\n### formal\n\nAnswer formally.'
+        )
+      })
+
+      it('sends the message with the instructions again when it retries without the chained response', async () => {
+        conversationStore.resolveBot.mockResolvedValue(
+          buildResolvedWeb({
+            conversationId: BOT_CONVERSATION_ID,
+            previousResponseId: 'resp_expired',
+            isNewConversation: false,
+          })
+        )
+        getSkillsByIds.mockResolvedValueOnce([REPORT_SKILL])
+        run.mockRejectedValueOnce(new Error('Previous response not found'))
+
+        await request(app)
+          .post('/')
+          .send({ message: 'order 123', botId: 4, skillIds: [5] })
+
+        expect(run).toHaveBeenCalledTimes(2)
+        expect(run.mock.calls[0][2].previousResponseId).toBe('resp_expired')
+        expect(run.mock.calls[1][2].previousResponseId).toBeUndefined()
+        expect(run.mock.calls[1][1]).toBe(run.mock.calls[0][1])
+        expect(run.mock.calls[1][1]).toContain('Report on order 123, starting with item 123.')
+      })
+    })
+
+    describe('launching a skill of the bot', () => {
+      it('reads the skill by name from the bot of the chat and carries it as written in the message', async () => {
+        getBotSkill.mockResolvedValue(REFUND_BOT_SKILL)
+
+        await request(app).post('/').send({ message: 'order 123', botId: 4, botSkill: 'refund-reply' })
+
+        const input = run.mock.calls[0][1]
+        expect(getBotSkill).toHaveBeenCalledTimes(1)
+        expect(getBotSkill).toHaveBeenCalledWith('refund-reply', { botId: 4, userId: 1 })
+        expect(input.startsWith('/refund-reply order 123\n\n---\n\n## Skill instructions for this request\n\n')).toBe(
+          true
+        )
+        expect(input).toContain('The user launched "/refund-reply" with this message.')
+        expect(input.endsWith('### refund-reply\n\nRefund orders of more than $50 when $1 asks.')).toBe(true)
+        expect(createAgent.mock.calls[0][2]).toMatchObject({ skills: [], requestText: 'order 123' })
+      })
+
+      it('labels the message with the skill name and no id, and keeps the instructions out of the chat', async () => {
+        getBotSkill.mockResolvedValue(REFUND_BOT_SKILL)
+
+        await request(app).post('/').send({ message: 'order 123', botId: 4, botSkill: 'refund-reply' })
+
+        expect(conversationStore.saveTurn).toHaveBeenCalledTimes(1)
+        const [, { uiMessages }] = conversationStore.saveTurn.mock.calls[0]
+        expect(uiMessages[0]).toEqual({
+          role: 'user',
+          parts: [
+            { type: 'skill', name: 'refund-reply' },
+            { type: 'text', content: 'order 123' },
+          ],
+        })
+      })
+
+      it('applies the skill of the bot over a skill of the user with the same name', async () => {
+        getBotSkill.mockResolvedValue(REFUND_BOT_SKILL)
+        getSkillsByIds.mockResolvedValueOnce([{ id: 7, name: 'refund-reply', instructions: 'The user version.' }])
+
+        await request(app)
+          .post('/')
+          .send({ message: 'order 123', botId: 4, botSkill: 'refund-reply', skillIds: [7] })
+
+        const input = run.mock.calls[0][1]
+        expect(input.startsWith('/refund-reply order 123\n\n')).toBe(true)
+        expect(input).toContain('The user launched "/refund-reply" with this message.')
+        expect(input).not.toContain('The user version.')
+        const [, { uiMessages }] = conversationStore.saveTurn.mock.calls[0]
+        expect(uiMessages[0].parts.filter(part => part.type === 'skill')).toEqual([
+          { type: 'skill', name: 'refund-reply' },
+        ])
+      })
+
+      it('carries a skill of the bot and a skill of the user launched in the same message', async () => {
+        getBotSkill.mockResolvedValue(REFUND_BOT_SKILL)
+        getSkillsByIds.mockResolvedValueOnce([REPORT_SKILL])
+
+        await request(app)
+          .post('/')
+          .send({ message: 'order 123', botId: 4, botSkill: 'refund-reply', skillIds: [5] })
+
+        const input = run.mock.calls[0][1]
+        expect(input.startsWith('/refund-reply /report order 123')).toBe(true)
+        expect(input).toContain(
+          '### refund-reply\n\nRefund orders of more than $50 when $1 asks.\n\n### report\n\nReport on order 123, starting with item 123.'
+        )
+      })
+
+      it('never applies a skill of another bot or another user', async () => {
+        getBotSkill.mockImplementation(async (name, { botId, userId }) => {
+          return botId === 5 && userId === 1 ? REFUND_BOT_SKILL : null
+        })
+
+        await request(app).post('/').send({ message: 'order 123', botId: 4, botSkill: 'refund-reply' })
+
+        expect(getBotSkill).toHaveBeenCalledWith('refund-reply', { botId: 4, userId: 1 })
+        expect(run.mock.calls[0][1]).toBe('order 123')
+      })
+
+      it('sends the message without the skill and tells the user when the bot no longer has it', async () => {
+        getBotSkill.mockResolvedValue(null)
+
+        const res = await request(app).post('/').send({ message: 'order 123', botId: 4, botSkill: 'refund-reply' })
+
+        const notice = { type: 'error', content: MISSING_NOTICE }
+        expect(run).toHaveBeenCalledTimes(1)
+        expect(run.mock.calls[0][1]).toBe('order 123')
+        expect(streamEvents(res).filter(event => event.type === 'part')).toEqual([{ type: 'part', part: notice }])
+        expect(recordAgentRun).toHaveBeenCalledWith(expect.objectContaining({ status: 'ok' }))
+        const [, { uiMessages }] = conversationStore.saveTurn.mock.calls[0]
+        expect(uiMessages).toEqual([
+          { role: 'user', parts: [{ type: 'text', content: 'order 123' }] },
+          { role: 'assistant', parts: [notice, { type: 'text', content: 'On it.' }] },
+        ])
+      })
+
+      it('sends the message without the skill and tells the user it could not be read, not that it is gone', async () => {
+        const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+        getBotSkill.mockRejectedValue(new Error('db down'))
+
+        const res = await request(app).post('/').send({ message: 'order 123', botId: 4, botSkill: 'refund-reply' })
+
+        const notices = streamEvents(res).filter(event => event.type === 'part' && event.part.type === 'error')
+        expect(run.mock.calls[0][1]).toBe('order 123')
+        expect(notices).toEqual([{ type: 'part', part: { type: 'error', content: UNREADABLE_NOTICE } }])
+        expect(consoleError).toHaveBeenCalledWith('Failed to load the bot skill:', expect.any(Error))
+        consoleError.mockRestore()
+      })
+
+      it.each([['refund-reply'], ['Refund'], [5]])(
+        'ignores the skill of a bot %s outside the chat of a bot',
+        async botSkill => {
+          const res = await request(app).post('/').send({ message: 'order 123', botSkill })
+
+          expect(res.status).toBe(200)
+          expect(getBotSkill).not.toHaveBeenCalled()
+          expect(run.mock.calls[0][1]).toBe('order 123')
+        }
+      )
+
+      it.each([['Refund'], ['refund/reply'], [5], ['x'.repeat(51)], ['']])(
+        'rejects the skill name %s',
+        async botSkill => {
+          const res = await request(app).post('/').send({ message: 'order 123', botId: 4, botSkill })
+
+          expect(res.status).toBe(400)
+          expect(res.body.error).toBe('Invalid bot skill name.')
+          expect(getBotSkill).not.toHaveBeenCalled()
+        }
+      )
     })
 
     it('never treats the bot of the chat as mentioned', async () => {

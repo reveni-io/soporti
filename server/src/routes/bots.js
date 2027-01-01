@@ -9,14 +9,17 @@ import {
   ROUTINE_LAUNCH_NOT_CONFIGURED,
   ROUTINE_LAUNCH_NOT_FOUND,
   ROUTINE_LAUNCH_RUNNING,
+  SKILL_NAME_RE,
 } from '../constants.js'
 import { countBots, createBot, deleteBot, getBot, listBots, markBotRead, updateBot } from '../db/bots.js'
 import { clearBotMemories, deleteBotMemory, listBotMemories } from '../db/bot-memories.js'
+import { deleteBotSkill, getBotSkill, listBotSkills, updateBotSkill } from '../db/bot-skills.js'
 import { deleteRoutine, getRoutine, listRoutines, setRoutinePaused } from '../db/routines.js'
 import { parseAvatarStyle } from '../bots/avatar-style.js'
 import { appendToBotChat, buildBotTurnItems } from '../bots/bot-chat.js'
 import { generateGreeting } from '../bots/greeting.js'
 import { parseRequiredText } from '../bots/input.js'
+import { parseBotSkill } from '../bots/skill-input.js'
 import { changeRoutine } from '../bots/routines.js'
 import { refuseWhileImpersonating } from '../middleware/auth.js'
 import { parseInputSettings } from '../schedules/input-settings.js'
@@ -30,6 +33,7 @@ const AVATAR_SEED_RE = /^[A-Za-z0-9-]{1,64}$/
 const BOT_NOT_FOUND = 'Bot not found.'
 const ROUTINE_NOT_FOUND = 'Routine not found.'
 const MEMORY_NOT_FOUND = 'Memory not found.'
+const SKILL_NOT_FOUND = 'Skill not found.'
 const LAUNCH_REFUSALS = {
   [ROUTINE_LAUNCH_NOT_FOUND]: { status: 404, error: ROUTINE_NOT_FOUND },
   [ROUTINE_LAUNCH_RUNNING]: { status: 409, error: 'This routine is already running.' },
@@ -87,6 +91,12 @@ function parseIdParam(error, key) {
   }
 }
 
+function parseSkillName(req, res, next, raw) {
+  if (!SKILL_NAME_RE.test(raw)) return res.status(400).json({ error: 'Invalid skill name.' })
+
+  next()
+}
+
 async function loadBot(req, res, next) {
   try {
     req.bot = await getBot(req.botId, req.user.id)
@@ -123,6 +133,7 @@ export default function botsRoute(conversationStore) {
   router.param('id', parseIdParam('Invalid bot ID.', 'botId'))
   router.param('routineId', parseIdParam('Invalid routine ID.', 'routineId'))
   router.param('memoryId', parseIdParam('Invalid memory ID.', 'memoryId'))
+  router.param('skillName', parseSkillName)
 
   router.get('/', async (req, res) => {
     try {
@@ -311,6 +322,55 @@ export default function botsRoute(conversationStore) {
     } catch (err) {
       console.error('Failed to clear the memory of a bot:', err)
       res.status(500).json({ error: 'Failed to clear the memory.' })
+    }
+  })
+
+  router.get('/:id/skills', loadBot, async (req, res) => {
+    try {
+      res.json({ skills: await listBotSkills(botScope(req)) })
+    } catch (err) {
+      console.error('Failed to list the skills of a bot:', err)
+      res.status(500).json({ error: 'Failed to load the skills of the bot.' })
+    }
+  })
+
+  router.get('/:id/skills/:skillName', async (req, res) => {
+    try {
+      const skill = await getBotSkill(req.params.skillName, botScope(req))
+      if (!skill) return res.status(404).json({ error: SKILL_NOT_FOUND })
+
+      res.json({ skill })
+    } catch (err) {
+      console.error('Failed to load a skill of a bot:', err)
+      res.status(500).json({ error: 'Failed to load the skill.' })
+    }
+  })
+
+  router.put('/:id/skills/:skillName', refuseWhileImpersonating, async (req, res) => {
+    const { error, value } = parseBotSkill(req.body)
+    if (error) return res.status(400).json({ error })
+
+    try {
+      const updated = await updateBotSkill(req.params.skillName, botScope(req), value)
+      if (!updated) return res.status(404).json({ error: SKILL_NOT_FOUND })
+      if (updated.exists) return res.status(409).json({ error: `This bot already has a skill named "${value.name}".` })
+
+      res.json({ skill: updated.skill })
+    } catch (err) {
+      console.error('Failed to edit a skill of a bot:', err)
+      res.status(500).json({ error: 'Failed to save the skill.' })
+    }
+  })
+
+  router.delete('/:id/skills/:skillName', refuseWhileImpersonating, async (req, res) => {
+    try {
+      const removed = await deleteBotSkill(req.params.skillName, botScope(req))
+      if (!removed) return res.status(404).json({ error: SKILL_NOT_FOUND })
+
+      res.json({ ok: true })
+    } catch (err) {
+      console.error('Failed to delete a skill of a bot:', err)
+      res.status(500).json({ error: 'Failed to delete the skill.' })
     }
   })
 

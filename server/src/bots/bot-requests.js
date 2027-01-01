@@ -43,7 +43,7 @@ function answerEntry(request, outcome) {
   if (!outcome) return { parts: [requestPart(request), { type: 'error', content: FAILURE_CONTENT }] }
 
   return {
-    parts: [requestPart(request), { type: 'text', content: outcome.text }],
+    parts: [requestPart(request), ...outcome.botSkills, { type: 'text', content: outcome.text }],
     items: buildBotTurnItems(buildRequestNote(request), outcome.answer.slice(0, ROUTINE_RESULT_MAX_LENGTH)),
   }
 }

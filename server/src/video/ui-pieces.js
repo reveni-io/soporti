@@ -1,6 +1,6 @@
 import { normalizeSourcePath, sourceKey } from './sources.js'
 import { toWords } from './private-text.js'
-import { UI_PIECES_MANIFEST, UI_TOKENS_FILE } from '../constants.js'
+import { UI_PIECES_MANIFEST, UI_TOKENS_FILE, VIDEO_SOURCE_PULL_REQUEST } from '../constants.js'
 
 const UI_PIECES_FOLDER = 'ui/'
 const MAX_DRAWS_LENGTH = 200
@@ -9,6 +9,10 @@ const BREAKS_RE = /[\s\p{Cc}]+/gu
 const FILE_NAME_GLUE_RE = /[-_]/g
 const FOLDER_RE = /^.*\//
 const EXTENSION_RE = /\.[^.]*$/
+
+export function readsUnmergedCode(brief) {
+  return brief.source?.kind === VIDEO_SOURCE_PULL_REQUEST
+}
 
 export function toOneLine(text) {
   return text.replace(BREAKS_RE, ' ').trim()
