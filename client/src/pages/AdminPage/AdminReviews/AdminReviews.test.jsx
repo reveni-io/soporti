@@ -172,16 +172,21 @@ describe('AdminReviews', () => {
     )
 
     await userEvent.click(await screen.findByRole('button', { name: 'Next' }))
+
     await vi.waitFor(() => expect(listCalls()).toHaveLength(2))
+
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search pull requests' }), '#1284')
 
     await vi.waitFor(() => expect(listCalls()).toHaveLength(3))
+
     expect(listCalls()[2][0]).toContain('/api/admin/reviews?tab=open&page=1&q=%231284')
   })
 
   it('asks again without the search as soon as it is cleared, without waiting for the typing to stop', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
+
     global.fetch = routeFetch()
+
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
 
     render(
@@ -189,7 +194,9 @@ describe('AdminReviews', () => {
         <AdminReviews token="tok" onLogout={vi.fn()} />
       </MemoryRouter>
     )
+
     const search = await screen.findByRole('searchbox', { name: 'Search pull requests' })
+
     await user.type(search, 'refund')
     await advance(SEARCH_DEBOUNCE_MS)
 
@@ -205,8 +212,9 @@ describe('AdminReviews', () => {
   it('says nothing matches when the repository picked has no pull request in the tab', async () => {
     const repos = ['acme/api', 'acme/shop']
     const empty = listBody({ pullRequests: [], counts: { open: 0, closed: 0, all: 0 }, total: 0, repos })
+
     global.fetch = vi.fn(async url => {
-      if (url.includes('/activity')) return respond(activityBody())
+      if (url.includes(ACTIVITY_PATH)) return respond(activityBody())
 
       return respond(url.includes('repo=') ? empty : listBody({ repos }))
     })
@@ -216,6 +224,7 @@ describe('AdminReviews', () => {
         <AdminReviews token="tok" onLogout={vi.fn()} />
       </MemoryRouter>
     )
+
     await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Repository' }), 'acme/api')
 
     expect(
@@ -237,6 +246,7 @@ describe('AdminReviews', () => {
     await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Repository' }), 'acme/api')
 
     await vi.waitFor(() => expect(listCalls()).toHaveLength(2))
+
     expect(listCalls()[1][0]).toContain('/api/admin/reviews?tab=open&page=1&repo=acme%2Fapi')
   })
 

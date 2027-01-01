@@ -93,17 +93,24 @@ describe('useReviewList', () => {
 
   it('searches once the typing stops, from the first page, and says the list is filtered', async () => {
     global.fetch = routeFetch(() => listBody())
+
     const { result } = renderHook(() => useReviewList({ token: 'tok', onLogout: vi.fn() }))
+
     await waitFor(() => expect(result.current.loading).toBe(false))
+
     act(() => result.current.setPage(2))
+
     await waitFor(() => expect(listUrls()).toHaveLength(2))
 
     act(() => result.current.setSearch('  refund '))
 
     expect(result.current.search).toBe('  refund ')
     expect(result.current.filters.query).toBe('')
+
     await waitFor(() => expect(listUrls()).toHaveLength(3))
-    expect(listUrls()[2]).toContain('tab=open&page=1&q=refund')
+
+    expect(listUrls()[2]).toContain(`${OPEN_FIRST_PAGE}&q=refund`)
+
     await waitFor(() => expect(result.current.isFiltered).toBe(true))
   })
 
