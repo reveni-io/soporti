@@ -25,12 +25,7 @@ export default function PullRequestHeader({ pullRequest, state, children }) {
         </p>
       </div>
       <div className="pull-request-header__actions">
-        <a
-          className="btn btn--secondary pull-request-header__action"
-          href={pullRequestUrl(pullRequest)}
-          target="_blank"
-          rel="noreferrer"
-        >
+        <a className="btn btn--secondary" href={pullRequestUrl(pullRequest)} target="_blank" rel="noreferrer">
           Open on GitHub
         </a>
         {children}

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
+import { describeFacts } from '../review-facts-text.js'
 import { formatClock } from '../review-time.js'
 import ReviewFacts from './ReviewFacts.jsx'
 
@@ -27,7 +28,7 @@ describe('ReviewFacts', () => {
       model: 'claude-haiku-5-5',
     }
 
-    render(<ReviewFacts review={review} now={NOW} />)
+    render(<ReviewFacts title="This review" facts={describeFacts(review, NOW)} />)
 
     const facts = factsOf()
 
@@ -52,23 +53,42 @@ describe('ReviewFacts', () => {
   it('says how long a finished review took and names nobody for a push', () => {
     render(
       <ReviewFacts
-        review={{
-          status: 'done',
-          kind: 'synchronize',
-          requestedBy: null,
-          requestedAt: ASKED_TODAY,
-          startedAt: new Date(2027, 0, 1, 11, 54).toISOString(),
-          finishedAt: new Date(2027, 0, 1, 12, 2).toISOString(),
-          commit: 'b71e04d9c2f1aa0e3b5c7d9e1f2a3b4c5d6e7f80',
-          model: 'claude-haiku-5-5',
-        }}
-        now={NOW}
+        title="This review"
+        facts={describeFacts(
+          {
+            status: 'done',
+            kind: 'synchronize',
+            requestedBy: null,
+            requestedAt: ASKED_TODAY,
+            startedAt: new Date(2027, 0, 1, 11, 54).toISOString(),
+            finishedAt: new Date(2027, 0, 1, 12, 2).toISOString(),
+            commit: 'b71e04d9c2f1aa0e3b5c7d9e1f2a3b4c5d6e7f80',
+            model: 'claude-haiku-5-5',
+            standards: ['AGENTS.md'],
+            stories: [],
+            inputTokens: 1000,
+            outputTokens: 200,
+            cachedInputTokens: 500,
+          },
+          NOW
+        )}
       />
     )
 
     const facts = factsOf()
 
-    expect(facts.map(([label]) => label)).toEqual(['How', 'Asked at', 'Waited', 'Took', 'Commit', 'Model'])
+    expect(facts.map(([label]) => label)).toEqual([
+      'How',
+      'Asked at',
+      'Waited',
+      'Took',
+      'Commit',
+      'Spec',
+      'Standards',
+      'Tokens read',
+      'Tokens written',
+      'Model',
+    ])
     expect(facts[0][1]).toBe('New commits')
     expect(facts[3][1]).toBe('8 min')
   })
@@ -76,17 +96,20 @@ describe('ReviewFacts', () => {
   it('counts the wait of a review that has not started and gives the day and year of a request from last year', () => {
     render(
       <ReviewFacts
-        review={{
-          status: 'queued',
-          kind: 'labeled',
-          requestedBy: 'priya-n',
-          requestedAt: ASKED_LAST_YEAR,
-          startedAt: null,
-          finishedAt: null,
-          commit: null,
-          model: null,
-        }}
-        now={NOW}
+        title="This review"
+        facts={describeFacts(
+          {
+            status: 'queued',
+            kind: 'labeled',
+            requestedBy: 'priya-n',
+            requestedAt: ASKED_LAST_YEAR,
+            startedAt: null,
+            finishedAt: null,
+            commit: null,
+            model: null,
+          },
+          NOW
+        )}
       />
     )
 
