@@ -72,7 +72,7 @@ describe('gmail input', () => {
       nextCursor: null,
     })
 
-    const found = await findCandidates(7, SETTINGS, { since: SINCE, everyMessage: true })
+    const found = await findCandidates(7, SETTINGS, { since: SINCE, isEveryMessage: true })
 
     expect(found.candidates).toEqual([
       { key: 'gmail:t1:m3', ref: 't1' },

@@ -39,8 +39,6 @@ export const SCHEDULE_ERROR_MAX_LENGTH = 500
 export const RUN_NOT_FOUND = 'Run not found.'
 export const INVALID_RUN_ID = 'Invalid run ID.'
 
-export const FLOW_SPENT_PORT = 'spent'
-
 export const FLOW_NOT_FOUND = 'Flow not found.'
 
 export const FLOW_MAX_BLOCKS = 30
@@ -113,6 +111,7 @@ export const FLOW_YES_PORT = 'yes'
 export const FLOW_NO_PORT = 'no'
 export const FLOW_PASS_PORT = 'pass'
 export const FLOW_WARN_PORT = 'warn'
+export const FLOW_SPENT_PORT = 'spent'
 
 export const FLOW_NOTES_KEY = '_notes'
 export const FLOW_TEMPLATES_KEY = 'flow_templates'

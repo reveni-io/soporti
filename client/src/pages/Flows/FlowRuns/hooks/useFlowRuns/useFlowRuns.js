@@ -1,21 +1,16 @@
 import { useCallback } from 'react'
-import {
-  FLOW_LIVE_RUN_STATUSES,
-  FLOW_RUN_RUNNING,
-  FLOW_RUNS_POLL_MS,
-  FLOW_WAITING_RUNS_POLL_MS,
-} from '../../../../../constants.js'
+import { FLOW_QUIET_RUNS_POLL_MS, FLOW_RUN_RUNNING, FLOW_RUNS_POLL_MS } from '../../../../../constants.js'
 import { listFlowRuns } from '../../../../../services/services.js'
 import { usePolledResource } from '../../../../../hooks/usePolledResource/usePolledResource.js'
 
-function hasLiveRun(data) {
-  return data.runs.some(run => FLOW_LIVE_RUN_STATUSES.has(run.status))
+function watchesForNewRuns() {
+  return true
 }
 
 function pollMsFor(data) {
   if (!data) return FLOW_RUNS_POLL_MS
 
-  return data.runs.some(run => run.status === FLOW_RUN_RUNNING) ? FLOW_RUNS_POLL_MS : FLOW_WAITING_RUNS_POLL_MS
+  return data.runs.some(run => run.status === FLOW_RUN_RUNNING) ? FLOW_RUNS_POLL_MS : FLOW_QUIET_RUNS_POLL_MS
 }
 
 export function useFlowRuns(token, flowId, onLogout) {
@@ -23,7 +18,7 @@ export function useFlowRuns(token, flowId, onLogout) {
   const { data, loading, error, reload } = usePolledResource(fetchRuns, {
     token,
     intervalMs: pollMsFor,
-    shouldPoll: hasLiveRun,
+    shouldPoll: watchesForNewRuns,
     onLogout,
   })
 

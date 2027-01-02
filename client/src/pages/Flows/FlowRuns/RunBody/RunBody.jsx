@@ -14,6 +14,8 @@ import {
 import './RunBody.css'
 
 const STEP_DETAIL_LABEL = 'What the block got and gave'
+const ERROR_LABEL = 'Error'
+const GAVE_LABEL = 'Gave'
 
 export default function RunBody({
   runs,
@@ -99,7 +101,7 @@ function StepDetail({ step, blocks, describeSources }) {
   if (!step) return <aside className="run-body__values run-body__values--empty" aria-label={STEP_DETAIL_LABEL} />
 
   const agent = findAgentOfStep(step, blocks)
-  const outcomeLabel = step.error ? 'Error' : 'Gave'
+  const outcomeLabel = step.error ? ERROR_LABEL : GAVE_LABEL
   const outcome = step.error ?? formatValues(step.values)
 
   return (

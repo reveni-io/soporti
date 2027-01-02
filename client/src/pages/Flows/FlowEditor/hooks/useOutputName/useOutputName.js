@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { FLOW_NAME_PATTERN } from '../../../../../constants.js'
 
 const OUTPUT_NAME_RE = /[^a-z0-9_]/g
+const OUTPUT_NAME_FILLER = '_'
 const VALID_OUTPUT_NAME_RE = new RegExp(`^${FLOW_NAME_PATTERN}$`)
 
 export function useOutputName({ name, isTaken, onRename }) {
@@ -22,7 +23,7 @@ export function useOutputName({ name, isTaken, onRename }) {
   }, [isFreedAgain, text, onRename])
 
   function handleChange(value) {
-    const next = value.toLowerCase().replace(OUTPUT_NAME_RE, '_')
+    const next = value.toLowerCase().replace(OUTPUT_NAME_RE, OUTPUT_NAME_FILLER)
 
     setText(next)
 

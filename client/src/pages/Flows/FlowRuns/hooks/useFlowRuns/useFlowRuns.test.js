@@ -5,7 +5,7 @@ import {
   FLOW_RUN_DONE,
   FLOW_RUN_RUNNING,
   FLOW_RUN_WAITING,
-  FLOW_WAITING_RUNS_POLL_MS,
+  FLOW_QUIET_RUNS_POLL_MS,
 } from '../../../../../constants.js'
 import { useFlowRuns } from './useFlowRuns.js'
 
@@ -62,7 +62,7 @@ describe('useFlowRuns', () => {
 
     expect(result.current.runs).toEqual([{ id: 1, status: FLOW_RUN_WAITING }])
 
-    await act(() => vi.advanceTimersByTimeAsync(FLOW_WAITING_RUNS_POLL_MS - 1))
+    await act(() => vi.advanceTimersByTimeAsync(FLOW_QUIET_RUNS_POLL_MS - 1))
 
     expect(global.fetch).toHaveBeenCalledTimes(1)
 
@@ -80,6 +80,44 @@ describe('useFlowRuns', () => {
         return [expect.stringMatching(RUNS_URL_RE), GET_OPTIONS]
       })
     )
+  })
+
+  it('keeps checking, less often, for runs that start by themselves while none is at work', async () => {
+    vi.useFakeTimers()
+
+    global.fetch = vi
+      .fn()
+      .mockResolvedValueOnce(respond({ runs: [{ id: 1, status: FLOW_RUN_DONE }] }))
+      .mockResolvedValue(
+        respond({
+          runs: [
+            { id: 2, status: FLOW_RUN_RUNNING },
+            { id: 1, status: FLOW_RUN_DONE },
+          ],
+        })
+      )
+
+    const { result } = renderHook(() => useFlowRuns('tok', 3, vi.fn()))
+
+    await act(() => vi.advanceTimersByTimeAsync(0))
+
+    expect(result.current.runs).toEqual([{ id: 1, status: FLOW_RUN_DONE }])
+
+    await act(() => vi.advanceTimersByTimeAsync(FLOW_QUIET_RUNS_POLL_MS - 1))
+
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+
+    await act(() => vi.advanceTimersByTimeAsync(1))
+
+    expect(result.current.runs).toEqual([
+      { id: 2, status: FLOW_RUN_RUNNING },
+      { id: 1, status: FLOW_RUN_DONE },
+    ])
+    expect(global.fetch).toHaveBeenCalledTimes(2)
+    expect(global.fetch.mock.calls).toEqual([
+      [expect.stringMatching(RUNS_URL_RE), GET_OPTIONS],
+      [expect.stringMatching(RUNS_URL_RE), GET_OPTIONS],
+    ])
   })
 
   it('tries again soon when the runs could not be loaded', async () => {

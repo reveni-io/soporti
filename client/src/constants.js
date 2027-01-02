@@ -218,7 +218,7 @@ export const FLOW_SUBJECT_FIELD = 'subject'
 export const FLOW_BODY_FIELD = 'body'
 
 export const FLOW_RUNS_POLL_MS = 3000
-export const FLOW_WAITING_RUNS_POLL_MS = 30000
+export const FLOW_QUIET_RUNS_POLL_MS = 30000
 export const FLOW_TEST_POLL_MS = 1500
 export const FLOW_CHECK_MINUTES = 5
 

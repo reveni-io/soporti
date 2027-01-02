@@ -1024,6 +1024,22 @@ describe('labelThreads', () => {
     expect(result.removed).toEqual(['Legal/Contracts'])
   })
 
+  it('refuses a system label to take off even when asked to skip the missing ones, and changes nothing', async () => {
+    routeLabels(LABELS)
+
+    await expect(
+      labelThreads(7, {
+        threadIds: ['t1'],
+        add: ['Customs'],
+        remove: ['Old label', 'inbox'],
+        isMissingRemovalSkipped: true,
+      })
+    ).rejects.toThrow(
+      '"inbox" is a Gmail system label, and only your own labels can be put or taken off here, so nothing was changed.'
+    )
+    expect(modifyCalls()).toEqual([])
+  })
+
   it('adds and removes the named labels on every thread, matching names without case', async () => {
     routeLabels(LABELS)
 

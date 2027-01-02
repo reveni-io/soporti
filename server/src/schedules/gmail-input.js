@@ -14,14 +14,14 @@ function toCandidate(threadId, messageId) {
   return { key: buildItemKey(SCHEDULE_INPUT_GMAIL, threadId, messageId), ref: threadId }
 }
 
-async function listNewestMessages(userId, query, { everyMessage }) {
+async function listNewestMessages(userId, query, { isEveryMessage }) {
   const newest = new Map()
   let cursor = null
 
   for (let page = 0; page < MAX_LIST_PAGES; page++) {
     const data = await listMessageRefs(userId, { query, cursor, isBulk: true })
     for (const ref of data.refs) {
-      const slot = everyMessage ? ref.id : ref.threadId
+      const slot = isEveryMessage ? ref.id : ref.threadId
 
       if (!newest.has(slot)) newest.set(slot, ref)
     }
@@ -33,8 +33,8 @@ async function listNewestMessages(userId, query, { everyMessage }) {
   return { newest, truncated: true }
 }
 
-export async function findCandidates(userId, settings, { since, everyMessage = false }) {
-  const { newest, truncated } = await listNewestMessages(userId, windowQuery(settings.query, since), { everyMessage })
+export async function findCandidates(userId, settings, { since, isEveryMessage = false }) {
+  const { newest, truncated } = await listNewestMessages(userId, windowQuery(settings.query, since), { isEveryMessage })
   const candidates = [...newest.values()].map(ref => toCandidate(ref.threadId, ref.id))
 
   return { candidates, notices: truncated ? [TRUNCATION_NOTICE] : [], isTruncated: truncated, uncheckedSince: null }

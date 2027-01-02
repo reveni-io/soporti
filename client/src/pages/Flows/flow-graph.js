@@ -35,6 +35,10 @@ const PORT_LABELS = {
 }
 
 const ONE_TIME = '1 time'
+const TIMES = 'times'
+const UP_TO = 'up to'
+const BACK_LINE_PREFIX = 'Back, '
+const SPENT_PORT_PREFIX = 'After '
 
 const LINE_CLASS = 'flows__line'
 const BACK_LINE_CLASS = 'flows__line flows__line--back'
@@ -44,15 +48,19 @@ function lineKey(line) {
 }
 
 export function countTimes(count) {
-  return count === 1 ? ONE_TIME : `${count} times`
+  return count === 1 ? ONE_TIME : `${count} ${TIMES}`
+}
+
+export function describeBackLimit(max) {
+  return `${UP_TO} ${countTimes(max)}`
 }
 
 function backLineLabel(max) {
-  return `Back, up to ${countTimes(max)}`
+  return `${BACK_LINE_PREFIX}${describeBackLimit(max)}`
 }
 
 function spentPortLabel(max) {
-  return `After ${max}`
+  return `${SPENT_PORT_PREFIX}${max}`
 }
 
 export function toNode(block) {

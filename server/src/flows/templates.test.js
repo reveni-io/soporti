@@ -20,6 +20,7 @@ const { getConfigValue, setConfigValue } = await import('../db/app-config.js')
 const { addFlowTemplate, listFlowTemplates, removeFlowTemplate } = await import('./templates.js')
 
 const TEMPLATE_ID_RE = /^[a-f0-9]{8}$/
+const SLOW_SAVE_MS = 5
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -67,7 +68,7 @@ describe('flow templates', () => {
 
     getConfigValue.mockImplementation(async () => stored)
     setConfigValue.mockImplementation(async (key, value) => {
-      await new Promise(resolve => setTimeout(resolve, 5))
+      await new Promise(resolve => setTimeout(resolve, SLOW_SAVE_MS))
       stored = value
     })
 

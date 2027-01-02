@@ -128,8 +128,8 @@ describe('findEmailItems', () => {
     expect(perEmail.items).toEqual([{ key: 'gmail:t1:m2', ref: 't1', messageId: 'm2' }])
     expect(findCandidates).toHaveBeenCalledTimes(2)
     expect(findCandidates.mock.calls).toEqual([
-      [7, { query: QUERY }, { since, everyMessage: false }],
-      [7, { query: QUERY }, { since, everyMessage: true }],
+      [7, { query: QUERY }, { since, isEveryMessage: false }],
+      [7, { query: QUERY }, { since, isEveryMessage: true }],
     ])
   })
 

@@ -48,8 +48,8 @@ function toItem(candidate, mode) {
 }
 
 export async function findEmailItems(userId, start, since, { watchedSince = since } = {}) {
-  const everyMessage = start.values.mode === FLOW_EACH_MESSAGE_MODE
-  const window = { since: windowStart(since, { watchedSince, lookBackMs: GMAIL_LOOK_BACK_MS }), everyMessage }
+  const isEveryMessage = start.values.mode === FLOW_EACH_MESSAGE_MODE
+  const window = { since: windowStart(since, { watchedSince, lookBackMs: GMAIL_LOOK_BACK_MS }), isEveryMessage }
   const { candidates, isTruncated } = await findCandidates(userId, { query: start.values.query }, window)
   const items = candidates.map(candidate => toItem(candidate, start.values.mode))
 

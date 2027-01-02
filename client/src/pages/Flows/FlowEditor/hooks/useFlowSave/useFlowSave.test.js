@@ -139,6 +139,11 @@ describe('useFlowSave', () => {
     await act(() => vi.advanceTimersByTimeAsync(0))
 
     expect(global.fetch).toHaveBeenCalledTimes(2)
+    expect(global.fetch.mock.calls[0][0]).toMatch(FLOW_URL_RE)
+    expect(global.fetch.mock.calls[0][1]).toMatchObject({
+      method: 'PUT',
+      body: JSON.stringify({ name: 'Second', graph: { blocks: [], lines: [] } }),
+    })
     expect(global.fetch.mock.calls[1][0]).toMatch(FLOW_URL_RE)
     expect(global.fetch.mock.calls[1][1]).toMatchObject({
       method: 'PUT',
