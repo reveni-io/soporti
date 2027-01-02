@@ -35,6 +35,7 @@ export default function FlowWorkbench({ flow, token, onLogout }) {
     token,
     flowId: flow.id,
     draft: { name, graph: drawing.graph },
+    savedAt: flow.savedAt,
     isUnsaved: start.isUnsaved,
     onSaved: actions.takeSaved,
     onLogout,

@@ -40,6 +40,7 @@ const API_ROOT = 'https://api.app.shortcut.com/api/v3'
 const STORY_LOOKUP_RE = /^\/(epics|iterations)/
 const SIGNALLED_STORY_ID = 5
 const SIGNALLED_STORY_PATH = `/stories/${SIGNALLED_STORY_ID}`
+
 const COMMENTED_STORY_ID = 4321
 const COMMENTS_PATH = `/stories/${COMMENTED_STORY_ID}/comments`
 

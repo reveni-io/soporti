@@ -51,6 +51,7 @@ vi.mock('./db/users.js', () => ({
 }))
 
 vi.mock('./flows/poller.js', () => ({ startFlowPoller: vi.fn().mockResolvedValue(undefined), stopFlowPoller: vi.fn() }))
+
 vi.mock('./video/storyboard.js', () => {
   return { recoverInterruptedDrafts: vi.fn().mockResolvedValue(0) }
 })

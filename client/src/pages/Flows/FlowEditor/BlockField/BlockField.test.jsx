@@ -9,12 +9,16 @@ import {
   FLOW_CONDITION_BLOCK,
   FLOW_FIRST_DAY,
   FLOW_QUESTION_BLOCK,
+  FLOW_REPEATS,
   FLOW_SCHEDULE_BLOCK,
   FLOW_SHORTCUT_COMMENT,
   FLOW_SHORTCUT_STORY_BLOCK,
   FLOW_SLACK_MESSAGE_BLOCK,
   FLOW_TEAM_FIELD,
+  FLOW_TIME_DAY,
+  FLOW_TIME_HOUR,
   FLOW_TIME_NONE,
+  FLOW_WAIT_TIMES,
   SCHEDULE_DAILY,
   SCHEDULE_MONTHLY,
   SCHEDULE_MONTH_DAY_MAX,
@@ -32,6 +36,10 @@ function fieldOf(type, key) {
 beforeEach(() => {
   vi.clearAllMocks()
 })
+
+function waitName(value) {
+  return FLOW_WAIT_TIMES.find(time => time.value === value).name
+}
 
 describe('BlockField', () => {
   it('writes text and inserts what earlier blocks give', async () => {
@@ -92,8 +100,12 @@ describe('BlockField', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'No limit' }))
 
-    expect(screen.getAllByRole('button').map(button => button.textContent)).toEqual(['1 day', '1 hour', 'No limit'])
-    expect(screen.getByRole('button', { name: '1 day' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getAllByRole('button').map(button => button.textContent)).toEqual([
+      waitName(FLOW_TIME_DAY),
+      waitName(FLOW_TIME_HOUR),
+      'No limit',
+    ])
+    expect(screen.getByRole('button', { name: waitName(FLOW_TIME_DAY) })).toHaveAttribute('aria-pressed', 'true')
     expect(onChange).toHaveBeenCalledTimes(1)
     expect(onChange).toHaveBeenCalledWith({ wait: FLOW_TIME_NONE })
     expect(screen.getByText('With no answer in time, it counts as a No.')).toBeInTheDocument()
@@ -150,15 +162,15 @@ describe('BlockField', () => {
       <BlockField field={field} values={{ repeats: SCHEDULE_MONTHLY, day: 28 }} data={[]} onChange={onChange} />
     )
 
-    await userEvent.click(screen.getByRole('button', { name: 'Every week' }))
+    await userEvent.click(screen.getByRole('button', { name: FLOW_REPEATS[SCHEDULE_WEEKLY] }))
 
     rerender(<BlockField field={field} values={{ repeats: SCHEDULE_WEEKLY, day: 0 }} data={[]} onChange={onChange} />)
 
-    await userEvent.click(screen.getByRole('button', { name: 'Every month' }))
+    await userEvent.click(screen.getByRole('button', { name: FLOW_REPEATS[SCHEDULE_MONTHLY] }))
 
     rerender(<BlockField field={field} values={{ repeats: SCHEDULE_DAILY, day: 3 }} data={[]} onChange={onChange} />)
 
-    await userEvent.click(screen.getByRole('button', { name: 'Every week' }))
+    await userEvent.click(screen.getByRole('button', { name: FLOW_REPEATS[SCHEDULE_WEEKLY] }))
 
     expect(onChange).toHaveBeenCalledTimes(3)
     expect(onChange).toHaveBeenNthCalledWith(1, { repeats: SCHEDULE_WEEKLY, day: FLOW_FIRST_DAY })
@@ -174,11 +186,11 @@ describe('BlockField', () => {
       <BlockField field={field} values={{ repeats: SCHEDULE_MONTHLY, day: 5 }} data={[]} onChange={onChange} />
     )
 
-    await userEvent.click(screen.getByRole('button', { name: 'Every week' }))
+    await userEvent.click(screen.getByRole('button', { name: FLOW_REPEATS[SCHEDULE_WEEKLY] }))
 
     rerender(<BlockField field={field} values={{ repeats: SCHEDULE_WEEKLY, day: 3 }} data={[]} onChange={onChange} />)
 
-    await userEvent.click(screen.getByRole('button', { name: 'Every month' }))
+    await userEvent.click(screen.getByRole('button', { name: FLOW_REPEATS[SCHEDULE_MONTHLY] }))
 
     expect(onChange).toHaveBeenCalledTimes(2)
     expect(onChange).toHaveBeenNthCalledWith(1, { repeats: SCHEDULE_WEEKLY, day: FLOW_FIRST_DAY })
@@ -191,7 +203,7 @@ describe('BlockField', () => {
 
     render(<BlockField field={field} values={{ repeats: SCHEDULE_WEEKLY, day: 0 }} data={[]} onChange={onChange} />)
 
-    await userEvent.click(screen.getByRole('button', { name: 'Every day' }))
+    await userEvent.click(screen.getByRole('button', { name: FLOW_REPEATS[SCHEDULE_DAILY] }))
 
     expect(onChange).toHaveBeenCalledTimes(1)
     expect(onChange).toHaveBeenCalledWith({ repeats: SCHEDULE_DAILY, day: 0 })

@@ -25,6 +25,10 @@ import {
   FLOW_SCHEDULE_BLOCK,
   FLOW_YES_PORT,
   FLOW_ZENDESK_TICKETS_BLOCK,
+  MS_PER_DAY,
+  MS_PER_HOUR,
+  MS_PER_MINUTE,
+  MS_PER_SECOND,
 } from '../../constants.js'
 
 describe('runTitle', () => {
@@ -117,20 +121,20 @@ describe('describeTime', () => {
   it('says how long a block took, roughly', () => {
     expect(describeTime({})).toBe('')
     expect(describeTime({ took: 400 })).toBe('Took under 1 s')
-    expect(describeTime({ took: 12_400 })).toBe('Took 12 s')
-    expect(describeTime({ took: 150_000 })).toBe('Took 3 min')
+    expect(describeTime({ took: 12.4 * MS_PER_SECOND })).toBe('Took 12 s')
+    expect(describeTime({ took: 2.5 * MS_PER_MINUTE })).toBe('Took 3 min')
   })
 
   it('moves up a unit when rounding reaches the next one', () => {
-    expect(describeTime({ took: 59_400 })).toBe('Took 59 s')
-    expect(describeTime({ took: 59_600 })).toBe('Took 1 min')
-    expect(describeTime({ took: 3_570_000 })).toBe('Took 1 h')
-    expect(describeTime({ waited: 84_960_000 })).toBe('Waited 1 d')
+    expect(describeTime({ took: 59.4 * MS_PER_SECOND })).toBe('Took 59 s')
+    expect(describeTime({ took: 59.6 * MS_PER_SECOND })).toBe('Took 1 min')
+    expect(describeTime({ took: 59.5 * MS_PER_MINUTE })).toBe('Took 1 h')
+    expect(describeTime({ waited: 23.6 * MS_PER_HOUR })).toBe('Waited 1 d')
   })
 
   it('says how long a block that asks waited, instead of how long it took', () => {
-    expect(describeTime({ took: 30, waited: 9_000_000 })).toBe('Waited 3 h')
-    expect(describeTime({ took: 30, waited: 172_800_000 })).toBe('Waited 2 d')
+    expect(describeTime({ took: 30, waited: 2.5 * MS_PER_HOUR })).toBe('Waited 3 h')
+    expect(describeTime({ took: 30, waited: 2 * MS_PER_DAY })).toBe('Waited 2 d')
   })
 })
 

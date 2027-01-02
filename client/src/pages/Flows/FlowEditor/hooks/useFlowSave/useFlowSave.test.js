@@ -6,7 +6,7 @@ import {
   FLOW_KEEPALIVE_MAX_BYTES,
   FLOW_SAVE_DELAY_MS,
 } from '../../../../../constants.js'
-import { findUnsavedDraft, keepUnsavedDraft } from '../../unsaved-drafts.js'
+import { keepUnsavedDraft, restoreUnsavedDraft } from '../../unsaved-drafts.js'
 import { useFlowSave } from './useFlowSave.js'
 
 const FLOW_URL_RE = /\/api\/flows\/3$/
@@ -15,6 +15,9 @@ const OVER_KEEPALIVE_LIMIT = FLOW_KEEPALIVE_MAX_BYTES + 1
 
 const TOKEN = 'tok'
 const AUTHORIZATION = `Bearer ${TOKEN}`
+
+const OPENED_AT = '2027-01-02T09:00:00.000Z'
+const SAVED_AT = '2027-01-02T09:01:00.000Z'
 
 const SAVED_ELSEWHERE =
   'This flow was saved from another tab or device at the same time. Reload the page to see that version, or make another change here to replace it.'
@@ -294,7 +297,9 @@ describe('useFlowSave', () => {
       { initialProps: { draft: before } }
     )
 
-    rerender({ draft: { name: 'Triage tickets', graph: { blocks: [], lines: [] } } })
+    const refused = { name: 'Triage tickets', graph: { blocks: [], lines: [] } }
+
+    rerender({ draft: refused })
 
     await act(() => vi.advanceTimersByTimeAsync(FLOW_SAVE_DELAY_MS))
 
@@ -305,6 +310,8 @@ describe('useFlowSave', () => {
     await act(() => vi.advanceTimersByTimeAsync(FLOW_SAVE_DELAY_MS))
 
     expect(global.fetch).toHaveBeenCalledTimes(2)
+    expect(global.fetch.mock.calls[0][0]).toMatch(FLOW_URL_RE)
+    expect(global.fetch.mock.calls[0][1]).toMatchObject({ method: 'PUT', body: JSON.stringify(refused) })
     expect(global.fetch.mock.calls[1][1].body).toBe(JSON.stringify(before))
     expect(result.current).toMatchObject({ isSaving: false, error: null })
   })
@@ -331,7 +338,7 @@ describe('useFlowSave', () => {
       method: 'PUT',
       body: JSON.stringify({ name: 'Triage tickets', graph: { blocks: [], lines: [] } }),
     })
-    expect(findUnsavedDraft(3)).toBeNull()
+    expect(restoreUnsavedDraft({ id: 3 })).toBeNull()
   })
 
   it('forgets a change kept from a failed save when the server refuses it, so the flow opens as it is stored', async () => {
@@ -350,7 +357,7 @@ describe('useFlowSave', () => {
     expect(global.fetch.mock.calls[0][0]).toMatch(FLOW_URL_RE)
     expect(global.fetch.mock.calls[0][1]).toMatchObject({ method: 'PUT', body: JSON.stringify(kept) })
     expect(result.current).toMatchObject({ isSaving: false, error: SAVED_ELSEWHERE })
-    expect(findUnsavedDraft(3)).toBeNull()
+    expect(restoreUnsavedDraft({ id: 3 })).toBeNull()
   })
 
   it('saves a change made while the save the server refused was on its way', async () => {
@@ -367,7 +374,9 @@ describe('useFlowSave', () => {
       initialProps: { draft: { name: 'Triage', graph: { blocks: [], lines: [] } } },
     })
 
-    rerender({ draft: { name: 'Triage tickets', graph: { blocks: [], lines: [] } } })
+    const refused = { name: 'Triage tickets', graph: { blocks: [], lines: [] } }
+
+    rerender({ draft: refused })
 
     await act(() => vi.advanceTimersByTimeAsync(FLOW_SAVE_DELAY_MS))
 
@@ -379,8 +388,11 @@ describe('useFlowSave', () => {
     })
 
     expect(global.fetch).toHaveBeenCalledTimes(2)
+    expect(global.fetch.mock.calls[0][0]).toMatch(FLOW_URL_RE)
+    expect(global.fetch.mock.calls[0][1]).toMatchObject({ method: 'PUT', body: JSON.stringify(refused) })
     expect(global.fetch.mock.calls[1][1].body).toBe(JSON.stringify(later))
     expect(onSaved).toHaveBeenCalledTimes(1)
+    expect(onSaved).toHaveBeenCalledWith({ id: 3, enabled: false }, { isTurnedOff: false })
     expect(result.current).toMatchObject({ isSaving: false, error: null })
   })
 
@@ -566,7 +578,7 @@ describe('useFlowSave', () => {
     closing.rerender({ draft: after })
     closing.unmount()
 
-    await vi.waitFor(() => expect(findUnsavedDraft(3)).toEqual(after))
+    await vi.waitFor(() => expect(restoreUnsavedDraft({ id: 3 })).toEqual(after))
 
     global.fetch = vi.fn().mockResolvedValue(respond({ flow: { id: 3 } }))
 
@@ -577,7 +589,36 @@ describe('useFlowSave', () => {
     expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(global.fetch.mock.calls[0][0]).toMatch(FLOW_URL_RE)
     expect(global.fetch.mock.calls[0][1]).toMatchObject({ method: 'PUT', body: JSON.stringify(after) })
-    expect(findUnsavedDraft(3)).toBeNull()
+    expect(restoreUnsavedDraft({ id: 3 })).toBeNull()
+  })
+
+  it('keeps the change with the version of the flow its last save left, so it is not restored over a later save', async () => {
+    const saved = { name: 'Triage', graph: { blocks: [], lines: [] } }
+    const after = { name: 'Triage tickets', graph: { blocks: [], lines: [] } }
+
+    global.fetch = vi
+      .fn()
+      .mockResolvedValueOnce(respond({ flow: { id: 3, savedAt: SAVED_AT } }))
+      .mockResolvedValue(respond({ error: 'The server is down.' }, 500))
+
+    const closing = renderHook(
+      ({ draft }) => useFlowSave({ token: TOKEN, flowId: 3, draft, savedAt: OPENED_AT, onSaved: vi.fn() }),
+      { initialProps: { draft: { name: 'Triage old', graph: { blocks: [], lines: [] } } } }
+    )
+
+    closing.rerender({ draft: saved })
+    await act(() => vi.advanceTimersByTimeAsync(FLOW_SAVE_DELAY_MS))
+    closing.rerender({ draft: after })
+    closing.unmount()
+
+    await vi.waitFor(() => expect(restoreUnsavedDraft({ id: 3, savedAt: SAVED_AT })).toEqual(after))
+
+    expect(global.fetch).toHaveBeenCalledTimes(2)
+    expect(global.fetch.mock.calls[0][1]).toMatchObject({ method: 'PUT', body: JSON.stringify(saved) })
+    expect(global.fetch.mock.calls[1][1]).toMatchObject({ method: 'PUT', body: JSON.stringify(after) })
+    expect(restoreUnsavedDraft({ id: 3, savedAt: SAVED_AT })).toEqual(after)
+    expect(restoreUnsavedDraft({ id: 3, savedAt: OPENED_AT })).toBeNull()
+    expect(restoreUnsavedDraft({ id: 3, savedAt: SAVED_AT })).toBeNull()
   })
 
   it('drops the change the server refused as the editor closed, since saving it again would fail the same way', async () => {
@@ -598,7 +639,7 @@ describe('useFlowSave', () => {
 
     expect(global.fetch.mock.calls[0][0]).toMatch(FLOW_URL_RE)
     expect(global.fetch.mock.calls[0][1]).toMatchObject({ method: 'PUT', body: JSON.stringify(after) })
-    expect(findUnsavedDraft(3)).toBeNull()
+    expect(restoreUnsavedDraft({ id: 3 })).toBeNull()
   })
 
   it('logs out when the session is gone on the save made as the editor closes', async () => {

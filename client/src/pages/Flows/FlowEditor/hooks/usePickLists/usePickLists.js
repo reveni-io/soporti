@@ -38,6 +38,7 @@ export function usePickLists(token, onLogout) {
       requestedRef.current.set(kind, LOADING)
       try {
         const config = await LOADERS[kind](token)
+
         if (!activeRef.current) return
 
         requestedRef.current.set(kind, LOADED)

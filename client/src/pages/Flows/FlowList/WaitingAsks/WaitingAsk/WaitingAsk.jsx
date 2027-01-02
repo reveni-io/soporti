@@ -3,12 +3,8 @@ import { Link } from 'react-router-dom'
 import { FLOW_ASK_APPROVAL, FLOW_NO_PORT, FLOW_YES_PORT } from '../../../../../constants.js'
 import { askHeadline, flowAskPath, formatWhen } from '../../../block-catalog.js'
 import { useAnswerAsk } from '../../../hooks/useAnswerAsk/useAnswerAsk.js'
+import { describeAnswer } from '../../../ask-text.js'
 import './WaitingAsk.css'
-
-const SAID = {
-  [FLOW_YES_PORT]: 'You said yes. The flow goes on through Yes.',
-  [FLOW_NO_PORT]: 'You said no. The flow goes on through No.',
-}
 
 export default function WaitingAsk({ ask, token, onLogout }) {
   const [said, setSaid] = useState(null)
@@ -24,7 +20,7 @@ export default function WaitingAsk({ ask, token, onLogout }) {
   }
 
   function handleAnswered(answered) {
-    setSaid(SAID[answered.answer.port])
+    setSaid(describeAnswer(answered.answer))
   }
 
   return (

@@ -1,4 +1,4 @@
-import { FLOW_AGAIN_PORT, FLOW_NO_PORT, FLOW_YES_PORT } from '../../../constants.js'
+import { FLOW_AGAIN_PORT, FLOW_NO_PORT, FLOW_YES_PORT } from '../../constants.js'
 
 const PORT_ANSWERS = {
   [FLOW_YES_PORT]: 'You said yes. The flow goes on through Yes.',
@@ -12,6 +12,7 @@ const CLOSED_ANSWER = 'The run ended before anyone answered.'
 const STOPPED_ANSWER = 'You stopped the run here. Nothing was written, and the run stays in Runs.'
 
 const ENDS_HERE = 'Nothing comes after, so the flow ends here.'
+
 const FIRST_TRY = 'On the first try.'
 
 export function describeAnswer(answer) {

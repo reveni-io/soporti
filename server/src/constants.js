@@ -100,6 +100,10 @@ export const FLOW_EACH_MESSAGE_MODE = 'message'
 export const FLOW_TICKET_MODE = 'ticket'
 export const FLOW_THREAD_MODE = 'thread'
 
+export const FLOW_SUBJECT_FIELD = 'subject'
+export const FLOW_CUSTOMER_FIELD = 'customer'
+export const FLOW_BODY_FIELD = 'body'
+
 export const FLOW_LONG_TEXT_MAX_LENGTH = 4000
 export const FLOW_NOTE_MAX_LENGTH = 1000
 

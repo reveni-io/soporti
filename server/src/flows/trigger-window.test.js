@@ -1,14 +1,13 @@
 import { describe, it, expect } from 'vitest'
+import { ZENDESK_LOOK_BACK_MS } from '../constants.js'
 import { windowStart } from './trigger-window.js'
-
-const LOOK_BACK_MS = 10 * 60_000
 
 describe('windowStart', () => {
   it('looks back from the checkpoint, but never before the flow started watching nor after the checkpoint', () => {
     const since = new Date('2026-12-21T09:00:00Z')
-    const watchedLongAgo = { watchedSince: new Date('2026-12-20T09:00:00Z'), lookBackMs: LOOK_BACK_MS }
-    const watchedLately = { watchedSince: new Date('2026-12-21T08:56:00Z'), lookBackMs: LOOK_BACK_MS }
-    const watchedAfter = { watchedSince: new Date('2026-12-21T09:30:00Z'), lookBackMs: LOOK_BACK_MS }
+    const watchedLongAgo = { watchedSince: new Date('2026-12-20T09:00:00Z'), lookBackMs: ZENDESK_LOOK_BACK_MS }
+    const watchedLately = { watchedSince: new Date('2026-12-21T08:56:00Z'), lookBackMs: ZENDESK_LOOK_BACK_MS }
+    const watchedAfter = { watchedSince: new Date('2026-12-21T09:30:00Z'), lookBackMs: ZENDESK_LOOK_BACK_MS }
 
     expect(windowStart(since, watchedLongAgo)).toEqual(new Date('2026-12-21T08:50:00Z'))
     expect(windowStart(since, watchedLately)).toEqual(new Date('2026-12-21T08:56:00Z'))

@@ -1,6 +1,8 @@
 import { isDeepStrictEqual } from 'node:util'
 import { Router } from 'express'
 import {
+  FLOW_BODY_FIELD,
+  FLOW_CUSTOMER_FIELD,
   FLOW_MAX_PER_USER,
   FLOW_MAX_RUNNING,
   FLOW_MAX_TESTING,
@@ -8,6 +10,7 @@ import {
   FLOW_NOT_FOUND,
   FLOW_RUN_WAITING,
   FLOW_SAMPLE_MAX_LENGTH,
+  FLOW_SUBJECT_FIELD,
   FLOW_TICKET_MAX_LENGTH,
   ID_RE,
   INVALID_RUN_ID,
@@ -38,7 +41,7 @@ import { isChannelConfigured } from '../llm/model.js'
 import { refuseApiKeys, refuseWhileImpersonating } from '../middleware/auth.js'
 import { TicketReferenceError } from '../zendesk/client.js'
 
-const SAMPLE_FIELDS = ['subject', 'customer', 'body']
+const SAMPLE_FIELDS = [FLOW_SUBJECT_FIELD, FLOW_CUSTOMER_FIELD, FLOW_BODY_FIELD]
 
 const INVALID_TEST_ID = 'Invalid test ID.'
 const TEST_NOT_FOUND = 'Test not found.'

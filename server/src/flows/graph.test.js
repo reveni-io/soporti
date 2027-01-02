@@ -24,6 +24,7 @@ import {
   FLOW_ZENDESK_NOTE_BLOCK,
   FLOW_ZENDESK_TICKETS_BLOCK,
   GMAIL_WRITE_DRAFT,
+  JEV_LEGAL_DOCUMENT,
 } from '../constants.js'
 import { findDraftingAgent, findFlowProblem, parseFlowGraph } from './graph.js'
 
@@ -621,7 +622,7 @@ describe('findFlowProblem', () => {
       type: FLOW_GUARD_BLOCK,
       title: 'Check it',
       ref: 'guard',
-      values: { text: '@draft.answer', guard: { id: 'legal', title: 'Legal' } },
+      values: { text: '@draft.answer', guard: { id: JEV_LEGAL_DOCUMENT, title: 'Legal' } },
     }
     const yes = { id: 'y', type: FLOW_APPROVAL_BLOCK, title: 'Send it?', ref: 'yes', values: { text: '@draft.answer' } }
     const send = {

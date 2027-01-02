@@ -19,7 +19,7 @@ import {
   FLOW_ZENDESK_TICKETS_TITLE,
 } from '../../../../constants.js'
 import { ROUTES } from '../../../../router/constants.js'
-import { findUnsavedDraft, keepUnsavedDraft } from '../unsaved-drafts.js'
+import { keepUnsavedDraft, restoreUnsavedDraft } from '../unsaved-drafts.js'
 import FlowWorkbench from './FlowWorkbench.jsx'
 
 vi.mock('@xyflow/react', async importOriginal => {
@@ -189,7 +189,7 @@ describe('FlowWorkbench', () => {
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Saved'))
     expect(callsTo('PUT')).toHaveLength(1)
     expect(JSON.parse(callsTo('PUT')[0][1].body)).toEqual(unsaved)
-    expect(findUnsavedDraft(3)).toBeNull()
+    expect(restoreUnsavedDraft({ id: 3 })).toBeNull()
   })
 
   it('turns the flow on, and says why it cannot be turned on', async () => {

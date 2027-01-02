@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { GMAIL_NOT_FROM_ME } from '../constants.js'
 
 vi.mock('../gmail/client.js', () => ({
   MAX_LIST_RESULTS: 500,
@@ -11,7 +12,7 @@ const { getThread, listMessageRefs, threadLink } = await import('../gmail/client
 const { describeItem, findCandidates, linkRef, readItem, recheckCandidate } = await import('./gmail-input.js')
 
 const SINCE = new Date('2026-12-15T08:00:00Z')
-const LEGAL_SINCE_QUERY = '(label:legal) after:1797321600 -from:me'
+const LEGAL_SINCE_QUERY = `(label:legal) after:1797321600 ${GMAIL_NOT_FROM_ME}`
 const SETTINGS = { source: 'gmail', mode: 'each', query: 'label:legal' }
 
 function thread(threadId, messageIds, extra = {}) {

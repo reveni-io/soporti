@@ -64,7 +64,7 @@ describe('SendBack', () => {
 
     render(<SendBack ask={ask} token="tok" onLogout={vi.fn()} onAnswered={vi.fn()} />)
 
-    await userEvent.type(screen.getByRole('textbox', { name: SEND_BACK }), 'Shorter.{Enter}')
+    await userEvent.type(screen.getByRole('textbox', { name: SEND_BACK }), `${NOTE}{Enter}`)
 
     expect(await screen.findByText(ANSWERED)).toBeInTheDocument()
   })

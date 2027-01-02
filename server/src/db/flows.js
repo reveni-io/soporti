@@ -8,6 +8,7 @@ const FLOW_COLUMNS = {
   name: flows.name,
   enabled: flows.enabled,
   graph: flows.graph,
+  savedAt: flows.savedAt,
   updatedAt: flows.updatedAt,
 }
 

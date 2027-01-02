@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import express from 'express'
 import request from 'supertest'
+import { INTEGRATION_PREFIX } from '../agent/sources.js'
 import {
   FLOW_AGAIN_PORT,
   FLOW_AGENT_BLOCK,
@@ -833,7 +834,7 @@ describe('flow asks routes with an API key', () => {
     keyApp.use(express.json())
     keyApp.use((req, _res, next) => {
       req.user = { id: 9 }
-      req.apiKey = { id: 4, sources: ['integration:notion'] }
+      req.apiKey = { id: 4, sources: [`${INTEGRATION_PREFIX}notion`] }
       next()
     })
     keyApp.use('/', flowAsksRouter)

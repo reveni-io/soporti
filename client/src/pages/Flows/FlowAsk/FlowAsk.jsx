@@ -3,7 +3,7 @@ import { FLOW_ASK_QUESTION, FLOW_PASS_PORT, FLOW_WARN_PORT } from '../../../cons
 import { ROUTES } from '../../../router/constants.js'
 import AnswerForm from '../AnswerForm/AnswerForm.jsx'
 import { askHeadline, flowRunPath, formatWhen } from '../block-catalog.js'
-import { describeAnswer, describeGuardTries, describeNext } from './ask-text.js'
+import { describeAnswer, describeGuardTries, describeNext } from '../ask-text.js'
 import { useFlowAsk } from './hooks/useFlowAsk/useFlowAsk.js'
 import SendBack from './SendBack/SendBack.jsx'
 import './FlowAsk.css'

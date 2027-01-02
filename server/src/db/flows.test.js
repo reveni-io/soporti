@@ -102,6 +102,7 @@ describe('getFlow', () => {
     queue = [[row], []]
 
     expect(await getFlow(3, 7)).toEqual(row)
+    expect(Object.keys(calls[0].columns)).toEqual(['id', 'name', 'enabled', 'graph', 'savedAt', 'updatedAt'])
     expect(new PgDialect().sqlToQuery(calls[0].steps.where)).toMatchObject({
       sql: OWNED_FLOW_SQL,
       params: [3, 7],

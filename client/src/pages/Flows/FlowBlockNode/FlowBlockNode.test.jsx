@@ -9,6 +9,7 @@ import {
   FLOW_PASS_PORT,
   FLOW_RUN_DONE,
   FLOW_RUN_FAILED,
+  FLOW_RUN_LABELS,
   FLOW_SCHEDULE_BLOCK,
   FLOW_SPENT_PORT,
   FLOW_WARN_PORT,
@@ -134,14 +135,14 @@ describe('FlowBlockNode', () => {
 
     const { rerender } = render(<FlowBlockNode data={{ block, ports: [], mark: FLOW_RUN_DONE }} selected={false} />)
 
-    expect(screen.getByText('Done')).toBeInTheDocument()
+    expect(screen.getByText(FLOW_RUN_LABELS[FLOW_RUN_DONE])).toBeInTheDocument()
 
     rerender(<FlowBlockNode data={{ block, ports: [], mark: FLOW_RUN_FAILED }} selected={false} />)
 
-    expect(screen.getByText('Failed')).toBeInTheDocument()
+    expect(screen.getByText(FLOW_RUN_LABELS[FLOW_RUN_FAILED])).toBeInTheDocument()
 
     rerender(<FlowBlockNode data={{ block, ports: [], mark: null }} selected={false} />)
 
-    expect(screen.queryByText('Failed')).toBeNull()
+    expect(screen.queryByText(FLOW_RUN_LABELS[FLOW_RUN_FAILED])).toBeNull()
   })
 })

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { describeAnswer, describeGuardTries, describeNext } from './ask-text.js'
-import { FLOW_AGAIN_PORT, FLOW_YES_PORT } from '../../../constants.js'
+import { FLOW_AGAIN_PORT, FLOW_YES_PORT } from '../../constants.js'
 
 describe('describeAnswer', () => {
   it('says what happens after each answer', () => {
