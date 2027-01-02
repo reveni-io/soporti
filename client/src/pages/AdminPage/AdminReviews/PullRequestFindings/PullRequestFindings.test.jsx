@@ -234,5 +234,6 @@ describe('PullRequestFindings', () => {
 
     expect(findingButton('Finding number 3')).toHaveFocus()
     expect(onReturned).toHaveBeenCalledTimes(1)
+    expect(onReturned).toHaveBeenCalledWith()
   })
 })
