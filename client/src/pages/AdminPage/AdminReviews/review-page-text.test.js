@@ -12,6 +12,7 @@ import {
 
 const NOW = new Date('2027-01-01T12:00:00Z')
 const FINISHED_AT = '2027-01-01T11:58:00Z'
+const NOTHING_FOUND_YET = '0 possible problems so far, still to be checked'
 const RESTART_TEXT_RE = /^Started again at \d{1,2}:\d{2}.*, after an update of Soporti\. Nothing was lost\.$/
 
 const REVIEW = {
@@ -330,6 +331,15 @@ describe('describeFound', () => {
       '1 possible problem found'
     )
   })
+
+  it('counts nothing found yet while the review waits, even after an update that stopped it while checking', () => {
+    const passes = [pass({ status: 'completed', proposed: 3 })]
+
+    expect(describeFound({ ...REVIEW, status: 'queued', passes })).toBe(NOTHING_FOUND_YET)
+    expect(describeFound({ ...REVIEW, status: 'queued', restarts: 1, startedAt: null, step: 'checking', passes })).toBe(
+      NOTHING_FOUND_YET
+    )
+  })
 })
 
 describe('passesOf', () => {
@@ -338,17 +348,6 @@ describe('passesOf', () => {
 
     expect(passesOf({ ...REVIEW, status: 'queued', restarts: 1, passes })).toEqual([])
     expect(passesOf({ ...REVIEW, passes })).toEqual(passes)
-    expect(describeFound({ ...REVIEW, status: 'queued', passes: [pass({ status: 'completed', proposed: 3 })] })).toBe(
-      '0 possible problems so far, still to be checked'
-    )
-  })
-
-  it('counts nothing found yet for a review that waits again after an update that stopped it while checking', () => {
-    const passes = [pass({ status: 'completed', proposed: 3 })]
-
-    expect(describeFound({ ...REVIEW, status: 'queued', restarts: 1, startedAt: null, step: 'checking', passes })).toBe(
-      '0 possible problems so far, still to be checked'
-    )
   })
 })
 

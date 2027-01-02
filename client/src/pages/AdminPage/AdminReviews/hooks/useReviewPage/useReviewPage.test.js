@@ -10,6 +10,7 @@ const REVIEW_ID = '40'
 const REVIEW_PATH = `/api/admin/reviews/${REVIEW_ID}`
 const MISSING_REVIEW_PATH = '/api/admin/reviews/999'
 const INVALID_REVIEW_PATH = '/api/admin/reviews/abc'
+const LOAD_ERROR = 'Failed to load the review.'
 const ACTIVITY = { now: SERVER_NOW, ...idleReviewActivityFixture }
 const REVIEW = { id: Number(REVIEW_ID), status: 'running', repoFullName: 'acme/shop', prNumber: 1284 }
 
@@ -99,7 +100,7 @@ describe('useReviewPage', () => {
   })
 
   it('reports any other failure as an error and tries again until the review loads', async () => {
-    const reviews = [respond({ error: 'Failed to load the review.' }, 500)]
+    const reviews = [respond({ error: LOAD_ERROR }, 500)]
 
     global.fetch = routeFetch(() => reviews.shift() ?? respond({ now: SERVER_NOW, review: REVIEW }))
 
@@ -108,7 +109,7 @@ describe('useReviewPage', () => {
     await advance(0)
 
     expect(result.current.data).toBeNull()
-    expect(result.current.error).toBe('Failed to load the review.')
+    expect(result.current.error).toBe(LOAD_ERROR)
 
     await advance(POLL_INTERVAL_MS)
 
