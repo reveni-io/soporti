@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import config from '../config.js'
-import { countNeedsAttention } from '../db/pr-review-attention.js'
+import { countNeedsAttention, dismissAttention } from '../db/pr-review-attention.js'
 import { findReview, listReviewActivity, listReviewedPullRequests } from '../db/pr-review-list.js'
 import { findPullRequest, findReviewedPullRequest } from '../db/pr-review-pull-request.js'
 import { cancelReviewJob, moveReviewJobUp, saveReviewJob } from '../db/review-jobs.js'
@@ -214,6 +214,35 @@ router.post('/:id/move-up', refuseWhileImpersonating, async (req, res) => {
   } catch (err) {
     console.error('Failed to move the review up:', err)
     res.status(500).json({ error: 'Failed to move the review up.' })
+  }
+})
+
+function parseNoticeAt(value) {
+  if (typeof value !== 'string' || Number.isNaN(Date.parse(value))) return { error: 'noticeAt must be a date.' }
+
+  return { value: new Date(value) }
+}
+
+router.post('/:owner/:repo/:number/dismiss', refuseWhileImpersonating, async (req, res) => {
+  const { error, value: address } = parsePullRequestAddress(req.params)
+
+  if (error) return res.status(400).json({ error })
+
+  const noticeAt = parseNoticeAt(req.body?.noticeAt)
+
+  if (noticeAt.error) return res.status(400).json({ error: noticeAt.error })
+
+  try {
+    const now = new Date()
+    const until = noticeAt.value < now ? noticeAt.value : now
+    const isDismissed = await dismissAttention(address, { until, by: adminName(req.user) })
+
+    if (!isDismissed) return res.status(404).json({ error: 'Pull request not found.' })
+
+    res.json({ dismissed: true })
+  } catch (err) {
+    console.error('Failed to dismiss the notice of the pull request:', err)
+    res.status(500).json({ error: 'Failed to dismiss the notice.' })
   }
 })
 

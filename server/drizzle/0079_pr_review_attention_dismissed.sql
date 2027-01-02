@@ -1,0 +1,2 @@
+ALTER TABLE "reviewed_pull_requests" ADD COLUMN "attention_dismissed_by" text;--> statement-breakpoint
+ALTER TABLE "reviewed_pull_requests" ADD COLUMN "attention_dismissed_until" timestamp with time zone;

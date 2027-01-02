@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNotNull, isNull, lte, not, or, sql } from 'drizzle-orm'
+import { and, eq, gt, inArray, isNotNull, isNull, lte, not, or, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { getDb } from './index.js'
 import { prReviewFindingReplies, prReviewFindings, prReviews, reviewedPullRequests } from './schema.js'
@@ -62,6 +62,7 @@ function listUnansweredFindings(now) {
   return getDb()
     .select({
       pullRequestId: reviewedPullRequests.id,
+      dismissedUntil: reviewedPullRequests.attentionDismissedUntil,
       findingId: prReviewFindings.id,
       severity: prReviewFindings.finalSeverity,
       publishedAt: prReviews.finishedAt,
@@ -75,7 +76,11 @@ function listUnansweredFindings(now) {
 
 function listLastFailedReviews(now) {
   return getDb()
-    .select({ pullRequestId: reviewedPullRequests.id, failedAt: FAILED_AT.mapWith(prReviews.finishedAt) })
+    .select({
+      pullRequestId: reviewedPullRequests.id,
+      dismissedUntil: reviewedPullRequests.attentionDismissedUntil,
+      failedAt: FAILED_AT.mapWith(prReviews.finishedAt),
+    })
     .from(prReviews)
     .innerJoin(reviewedPullRequests, eq(reviewedPullRequests.id, prReviews.pullRequestId))
     .where(and(IS_LAST_FAILED_REVIEW, lte(FAILED_AT, now)))
@@ -134,20 +139,32 @@ function describeAttention({ findings, failedAt }) {
   }
 }
 
-function entryOf(entries, pullRequestId) {
-  if (!entries.has(pullRequestId)) entries.set(pullRequestId, { findings: [], failedAt: null })
+function entryOf(entries, { pullRequestId, dismissedUntil }) {
+  if (!entries.has(pullRequestId)) entries.set(pullRequestId, { findings: [], failedAt: null, dismissedUntil })
 
   return entries.get(pullRequestId)
+}
+
+function isStillDismissed({ noticeAt }, { dismissedUntil }) {
+  return Boolean(dismissedUntil) && noticeAt <= dismissedUntil
+}
+
+function describeNotices(entries) {
+  return [...entries].flatMap(([pullRequestId, entry]) => {
+    const attention = describeAttention(entry)
+
+    return isStillDismissed(attention, entry) ? [] : [[pullRequestId, attention]]
+  })
 }
 
 export async function findNeedsAttention(now) {
   const [findings, failures] = await Promise.all([listUnansweredFindings(now), listLastFailedReviews(now)])
   const entries = new Map()
 
-  for (const finding of findings) entryOf(entries, finding.pullRequestId).findings.push(finding)
-  for (const failure of failures) entryOf(entries, failure.pullRequestId).failedAt = failure.failedAt
+  for (const finding of findings) entryOf(entries, finding).findings.push(finding)
+  for (const failure of failures) entryOf(entries, failure).failedAt = failure.failedAt
 
-  return new Map([...entries].map(([pullRequestId, entry]) => [pullRequestId, describeAttention(entry)]))
+  return new Map(describeNotices(entries))
 }
 
 export async function countNeedsAttention(now) {
@@ -155,7 +172,31 @@ export async function countNeedsAttention(now) {
   const [row] = await getDb()
     .select({ count: sql`count(*)::int`.mapWith(Number) })
     .from(reviewedPullRequests)
-    .where(and(inArray(reviewedPullRequests.state, NOTICED_STATES), isNotNull(noticeAt)))
+    .where(
+      and(
+        inArray(reviewedPullRequests.state, NOTICED_STATES),
+        isNotNull(noticeAt),
+        or(
+          isNull(reviewedPullRequests.attentionDismissedUntil),
+          gt(noticeAt, reviewedPullRequests.attentionDismissedUntil)
+        )
+      )
+    )
 
   return row.count
+}
+
+export async function dismissAttention({ repoFullName, prNumber }, { until, by }) {
+  const { attentionDismissedBy, attentionDismissedUntil } = reviewedPullRequests
+  const isLater = sql`(${attentionDismissedUntil} is null or ${attentionDismissedUntil} < ${until})`
+  const [dismissed] = await getDb()
+    .update(reviewedPullRequests)
+    .set({
+      attentionDismissedBy: sql`case when ${isLater} then ${by} else ${attentionDismissedBy} end`,
+      attentionDismissedUntil: sql`greatest(${attentionDismissedUntil}, ${until})`,
+    })
+    .where(and(eq(reviewedPullRequests.repoFullName, repoFullName), eq(reviewedPullRequests.prNumber, prNumber)))
+    .returning({ id: reviewedPullRequests.id })
+
+  return Boolean(dismissed)
 }

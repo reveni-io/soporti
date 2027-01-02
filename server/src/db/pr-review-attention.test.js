@@ -5,15 +5,17 @@ let calls = []
 let unanswered = []
 let failures = []
 let counted = 0
+let updated = []
 
-function resultOf(fields) {
-  if ('count' in fields) return [{ count: counted }]
+function resultOf(call) {
+  if (call.op === 'update') return updated
+  if ('count' in call.fields) return [{ count: counted }]
 
-  return 'findingId' in fields ? unanswered : failures
+  return 'findingId' in call.fields ? unanswered : failures
 }
 
-function makeChain(fields) {
-  const call = { fields, steps: {} }
+function makeChain(op, fields = {}) {
+  const call = { op, fields, steps: {} }
 
   calls.push(call)
 
@@ -29,15 +31,19 @@ function makeChain(fields) {
     from: record('from'),
     innerJoin: () => chain,
     where: record('where'),
-    then: (resolve, reject) => Promise.resolve(resultOf(fields)).then(resolve, reject),
+    set: record('set'),
+    returning: record('returning'),
+    then: (resolve, reject) => Promise.resolve(resultOf(call)).then(resolve, reject),
   }
 
   return chain
 }
 
-vi.mock('./index.js', () => ({ getDb: () => ({ select: makeChain }) }))
+vi.mock('./index.js', () => ({
+  getDb: () => ({ select: fields => makeChain('select', fields), update: () => makeChain('update') }),
+}))
 
-const { countNeedsAttention, findNeedsAttention } = await import('./pr-review-attention.js')
+const { countNeedsAttention, dismissAttention, findNeedsAttention } = await import('./pr-review-attention.js')
 
 const DIALECT = new PgDialect()
 const PLACEHOLDER_RE = /\$(\d+)/g
@@ -87,6 +93,7 @@ function finding(findingId, fields = {}) {
 
   return {
     pullRequestId: 5,
+    dismissedUntil: null,
     findingId,
     severity: 'major',
     publishedAt,
@@ -102,6 +109,10 @@ function literal(value) {
   return String(value)
 }
 
+function render(fragment) {
+  return DIALECT.sqlToQuery(fragment)
+}
+
 function whereOf(key) {
   const { sql, params } = DIALECT.sqlToQuery(calls.find(call => key in call.fields).steps.where)
 
@@ -113,6 +124,7 @@ beforeEach(() => {
   unanswered = []
   failures = []
   counted = 0
+  updated = []
 })
 
 describe('findNeedsAttention', () => {
@@ -129,7 +141,7 @@ describe('findNeedsAttention', () => {
   })
 
   it('gives notice for the last review of a pull request from the moment it failed', async () => {
-    failures = [{ pullRequestId: 7, failedAt: before(HOUR_MS) }]
+    failures = [{ pullRequestId: 7, dismissedUntil: null, failedAt: before(HOUR_MS) }]
 
     const attention = await findNeedsAttention(NOW)
 
@@ -152,7 +164,7 @@ describe('findNeedsAttention', () => {
       finding(14, { severity: null, publishedAt: before(2 * DAY_MS) }),
       finding(20, { pullRequestId: 6, severity: 'major', publishedAt: before(5 * HOUR_MS), dueAt: before(HOUR_MS) }),
     ]
-    failures = [{ pullRequestId: 5, failedAt: before(2 * HOUR_MS) }]
+    failures = [{ pullRequestId: 5, dismissedUntil: null, failedAt: before(2 * HOUR_MS) }]
 
     const attention = await findNeedsAttention(NOW)
 
@@ -172,6 +184,63 @@ describe('findNeedsAttention', () => {
     const attention = await findNeedsAttention(NOW)
 
     expect(attention.size).toBe(0)
+  })
+
+  describe('after a dismiss', () => {
+    const DISMISSED_UNTIL = before(DAY_MS)
+
+    it('keeps the notice away while nothing gave notice after the moment that was dismissed', async () => {
+      unanswered = [
+        finding(1, { pullRequestId: 5, publishedAt: before(2 * DAY_MS), dismissedUntil: DISMISSED_UNTIL }),
+        finding(2, { pullRequestId: 6, publishedAt: before(3 * DAY_MS), dismissedUntil: DISMISSED_UNTIL }),
+      ]
+
+      const attention = await findNeedsAttention(NOW)
+
+      expect(attention.size).toBe(0)
+    })
+
+    it('brings the notice back when a finding reaches its day after it, telling about every finding still waiting', async () => {
+      unanswered = [
+        finding(1, { publishedAt: before(2 * DAY_MS), dismissedUntil: DISMISSED_UNTIL }),
+        finding(2, { publishedAt: before(DAY_MS + HOUR_MS), dismissedUntil: DISMISSED_UNTIL }),
+      ]
+
+      const attention = await findNeedsAttention(NOW)
+
+      expect(attention.get(5)).toMatchObject({
+        noticeAt: before(HOUR_MS),
+        findings: 2,
+        waitingSince: before(2 * DAY_MS),
+      })
+    })
+
+    it('brings the notice back when a review fails after it', async () => {
+      failures = [{ pullRequestId: 5, dismissedUntil: DISMISSED_UNTIL, failedAt: before(HOUR_MS) }]
+
+      const attention = await findNeedsAttention(NOW)
+
+      expect(attention.get(5)).toMatchObject({ noticeAt: before(HOUR_MS), hasFailed: true })
+    })
+
+    it('brings the notice back when the pull request is merged with a critical or major finding that had not given notice yet, and not for one that had', async () => {
+      unanswered = [
+        finding(1, { pullRequestId: 5, publishedAt: before(3 * DAY_MS), dismissedUntil: DISMISSED_UNTIL }),
+        finding(2, { pullRequestId: 6, publishedAt: before(3 * DAY_MS), dismissedUntil: DISMISSED_UNTIL }),
+        finding(3, {
+          pullRequestId: 6,
+          severity: 'critical',
+          publishedAt: before(2 * HOUR_MS),
+          dueAt: before(HOUR_MS),
+          dismissedUntil: DISMISSED_UNTIL,
+        }),
+      ]
+
+      const attention = await findNeedsAttention(NOW)
+
+      expect([...attention.keys()]).toEqual([6])
+      expect(attention.get(6)).toMatchObject({ noticeAt: before(HOUR_MS), findings: 2, findingId: 3 })
+    })
   })
 })
 
@@ -227,12 +296,51 @@ describe('countNeedsAttention', () => {
 
     expect(count).toBe(3)
     expect(calls).toHaveLength(1)
+    const noticeAt =
+      'greatest(' +
+      `(select max(${DUE_SQL}) from "pr_review_findings" inner join "pr_reviews" on "pr_reviews"."id" = "pr_review_findings"."review_id" ` +
+      `where "pr_reviews"."pull_request_id" = "reviewed_pull_requests"."id" and (${UNANSWERED_SQL}) and ${DUE_SQL} <= ${NOW_SQL}), ` +
+      `(select max(${FAILED_AT_SQL}) from "pr_reviews" where "pr_reviews"."pull_request_id" = "reviewed_pull_requests"."id" ` +
+      `and (${LAST_FAILED_SQL}) and ${FAILED_AT_SQL} <= ${NOW_SQL}))`
+
     expect(whereOf('count')).toBe(
-      '("reviewed_pull_requests"."state" in (\'open\', \'merged\') and greatest(' +
-        `(select max(${DUE_SQL}) from "pr_review_findings" inner join "pr_reviews" on "pr_reviews"."id" = "pr_review_findings"."review_id" ` +
-        `where "pr_reviews"."pull_request_id" = "reviewed_pull_requests"."id" and (${UNANSWERED_SQL}) and ${DUE_SQL} <= ${NOW_SQL}), ` +
-        `(select max(${FAILED_AT_SQL}) from "pr_reviews" where "pr_reviews"."pull_request_id" = "reviewed_pull_requests"."id" ` +
-        `and (${LAST_FAILED_SQL}) and ${FAILED_AT_SQL} <= ${NOW_SQL})) is not null)`
+      `("reviewed_pull_requests"."state" in ('open', 'merged') and ${noticeAt} is not null and ` +
+        `("reviewed_pull_requests"."attention_dismissed_until" is null or ${noticeAt} > "reviewed_pull_requests"."attention_dismissed_until"))`
     )
+  })
+})
+
+describe('dismissAttention', () => {
+  const ADDRESS = { repoFullName: 'acme/shop', prNumber: 12 }
+  const UNTIL = new Date('2027-01-10T11:00:00Z')
+
+  it('keeps the latest moment dismissed and who dismissed it, never moving back a later dismiss', async () => {
+    updated = [{ id: 5 }]
+
+    const isDismissed = await dismissAttention(ADDRESS, { until: UNTIL, by: 'Ada Lovelace' })
+
+    const [update] = calls
+    const by = render(update.steps.set.attentionDismissedBy)
+
+    expect(isDismissed).toBe(true)
+    expect(by.sql).toBe(
+      'case when ("reviewed_pull_requests"."attention_dismissed_until" is null or ' +
+        '"reviewed_pull_requests"."attention_dismissed_until" < $1) then $2 else "reviewed_pull_requests"."attention_dismissed_by" end'
+    )
+    expect(by.params).toEqual([UNTIL, 'Ada Lovelace'])
+    expect(render(update.steps.set.attentionDismissedUntil)).toMatchObject({
+      sql: 'greatest("reviewed_pull_requests"."attention_dismissed_until", $1)',
+      params: [UNTIL],
+    })
+    expect(render(update.steps.where)).toMatchObject({
+      sql: '("reviewed_pull_requests"."repo_full_name" = $1 and "reviewed_pull_requests"."pr_number" = $2)',
+      params: ['acme/shop', 12],
+    })
+  })
+
+  it('says nothing was dismissed when there is no such pull request', async () => {
+    const isDismissed = await dismissAttention(ADDRESS, { until: UNTIL, by: 'Ada Lovelace' })
+
+    expect(isDismissed).toBe(false)
   })
 })
