@@ -96,6 +96,7 @@ describe('findReviewOutcome', () => {
       review({ passes: [pass('overview', null), pass('correctness', 1), pass('security', 1), pass('standards', 3)] })
     )
 
+    expect(calls).toHaveLength(1)
     expect(DIALECT.sqlToQuery(calls[0].steps.where).params).toEqual([40])
     expect(outcome.result).toEqual({
       isKept: true,

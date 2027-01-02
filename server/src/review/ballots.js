@@ -3,9 +3,11 @@ import {
   REVIEW_BALLOT_KEEP,
   REVIEW_BALLOT_UNCHECKED,
   REVIEW_VERDICT_DUPLICATE,
+  REVIEW_VERDICT_PRE_EXISTING,
+  REVIEW_VERDICT_REFUTED,
 } from '../constants.js'
 
-const DROPPED_VERDICTS = new Set(['refuted', 'pre_existing'])
+const DROPPED_VERDICTS = new Set([REVIEW_VERDICT_REFUTED, REVIEW_VERDICT_PRE_EXISTING])
 
 export function ballotOf({ verdict, checked }) {
   if (DROPPED_VERDICTS.has(verdict)) return REVIEW_BALLOT_DROP
