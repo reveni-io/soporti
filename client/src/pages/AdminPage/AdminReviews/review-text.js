@@ -78,6 +78,10 @@ export function pullRequestUrl({ repoFullName, prNumber }) {
   return `${GITHUB_URL}/${repoFullName}/pull/${prNumber}`
 }
 
+export function threadUrl(pr, commentId) {
+  return `${pullRequestUrl(pr)}#discussion_r${commentId}`
+}
+
 export function shortSha(sha) {
   return sha.slice(0, SHORT_SHA_LENGTH)
 }

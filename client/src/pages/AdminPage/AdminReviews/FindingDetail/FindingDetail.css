@@ -1,0 +1,134 @@
+.finding-detail {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp5);
+  padding: 0 var(--sp5) var(--sp5) calc(var(--sp5) + var(--finding-severity-width) + var(--sp4));
+}
+
+.finding-detail > * {
+  max-width: var(--admin-text-width);
+}
+
+.finding-detail__text,
+.finding-detail__words {
+  overflow-wrap: anywhere;
+}
+
+.finding-detail__text > :first-child,
+.finding-detail__words > :first-child {
+  margin-top: 0;
+}
+
+.finding-detail__text > :last-child,
+.finding-detail__words > :last-child {
+  margin-bottom: 0;
+}
+
+.finding-detail__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp2);
+  width: 100%;
+}
+
+.finding-detail__title {
+  margin: 0;
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+
+.finding-detail__hint,
+.finding-detail__muted {
+  margin: 0;
+  font-size: var(--fs-md);
+  color: var(--text-secondary);
+}
+
+.finding-detail__code {
+  margin: 0;
+  padding: var(--sp3) 0;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  color: var(--green-inverse);
+  background: var(--bg-code);
+  border-radius: var(--radius-md);
+}
+
+.finding-detail__lines {
+  display: flex;
+  flex-direction: column;
+  width: max-content;
+  min-width: 100%;
+  font: inherit;
+}
+
+.finding-detail__added {
+  padding: 0 var(--sp4);
+  white-space: pre;
+  background: rgba(var(--green-bright-rgb), 0.2);
+}
+
+.finding-detail__checks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.finding-detail__check {
+  display: flex;
+  gap: var(--sp2);
+  font-size: var(--fs-md);
+}
+
+.finding-detail__check-icon {
+  flex: none;
+  margin-top: var(--sp-half);
+  color: var(--accent-strong);
+}
+
+.finding-detail__talk {
+  display: flex;
+  gap: var(--sp3);
+}
+
+.finding-detail__talk + .finding-detail__talk {
+  margin-top: var(--sp1);
+}
+
+.finding-detail__avatar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--sp6);
+  height: var(--sp6);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text-on-emphasis);
+  background: var(--bg-emphasis);
+  border-radius: var(--radius-pill);
+}
+
+.finding-detail__said {
+  min-width: 0;
+  font-size: var(--fs-md);
+}
+
+.finding-detail__who {
+  margin: 0;
+}
+
+.finding-detail__thread {
+  text-decoration: none;
+}
+
+@media (max-width: 768px) {
+  .finding-detail {
+    padding-left: var(--sp5);
+  }
+}

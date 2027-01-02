@@ -42,7 +42,7 @@ export default function PullRequestPage({ token, onLogout, onLabel }) {
           {error}
         </p>
       )}
-      {findings.length > 0 && <PullRequestFindings findings={findings} now={now} />}
+      {findings.length > 0 && <PullRequestFindings findings={findings} pullRequest={pullRequest} now={now} />}
     </div>
   )
 }

@@ -110,6 +110,8 @@
   --admin-content-width: 72rem;
   --admin-chart-height: 11rem;
   --admin-text-width: 40rem;
+  --finding-severity-width: 4.25rem;
+  --finding-state-width: 8.5rem;
   --admin-tile-min-width: 15rem;
   --admin-panel-min-width: 18rem;
   --admin-panel-wide-min-width: 28rem;

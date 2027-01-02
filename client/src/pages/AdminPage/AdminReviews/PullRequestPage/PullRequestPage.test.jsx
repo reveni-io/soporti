@@ -20,6 +20,7 @@ function finding(id, fields) {
     state: 'unanswered',
     postedAt: '2027-01-01T10:13:00Z',
     fixedCheckedSha: null,
+    checks: [],
     replies: [],
     ...fields,
   }
@@ -38,7 +39,21 @@ function pageBody(fields = {}) {
       additions: 312,
       deletions: 96,
     },
-    findings: [finding(1), finding(2, { state: 'fixed', replies: [{ id: 9, body: 'Done.', decision: 'fixed' }] })],
+    findings: [
+      finding(1),
+      finding(2, {
+        state: 'fixed',
+        replies: [
+          {
+            id: 9,
+            author: 'marcus-w',
+            body: 'Done in the last commit.',
+            createdAt: '2027-01-01T11:02:00Z',
+            decision: 'fixed',
+          },
+        ],
+      }),
+    ],
     textOnlyFindings: [],
     reviews: [{ id: 40, status: 'done' }],
     ...fields,
@@ -155,7 +170,7 @@ describe('PullRequestPage', () => {
     expect(screen.getAllByRole('link', { name: 'Back to PR reviews' })).toHaveLength(2)
   })
 
-  it('updates itself while a review runs, keeping the tab picked, and stops once the review ended', async () => {
+  it('updates itself while a review runs, keeping the tab picked and the finding open, and stops once the review ended', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
 
     const running = pageBody({
@@ -187,13 +202,18 @@ describe('PullRequestPage', () => {
     )
 
     await userEvent.click(await screen.findByRole('button', { name: 'Fixed 1' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Finding number 2' }))
     await advance(POLL_INTERVAL_MS)
 
     expect(screen.getByRole('button', { name: 'Fixed 2' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getAllByRole('heading', { level: 3 }).map(heading => heading.textContent)).toEqual([
-      'Finding number 2',
-      'Finding number 3',
-    ])
+    expect(screen.getByRole('button', { name: 'Finding number 2' })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByText('Done in the last commit.', { selector: 'p' })).toBeInTheDocument()
+
+    const fixed = screen.getAllByRole('heading', { level: 3 })
+
+    expect(fixed).toHaveLength(2)
+    expect(fixed[0]).toHaveAccessibleName('Finding number 2')
+    expect(fixed[1]).toHaveAccessibleName('Finding number 3')
 
     await advance(POLL_INTERVAL_MS * 2)
 

@@ -19,6 +19,7 @@ function finding(id, fields) {
     state: 'unanswered',
     postedAt: POSTED_AT,
     fixedCheckedSha: null,
+    checks: [],
     replies: [],
     ...fields,
   }
@@ -28,9 +29,14 @@ function reply(body, decision = null) {
   return { id: body.length, author: 'marcus-w', body, decision }
 }
 
+const PULL_REQUEST = { repoFullName: 'acme/shop', prNumber: 1284 }
+const FIRST_TITLE = 'The scroll is restored before the list has rendered'
+const FIRST_BODY = 'The drawer reads the height while the items are still loading.'
+
 const FINDINGS = [
-  finding(1, { severity: 'major', title: 'The scroll is restored before the list has rendered' }),
+  finding(1, { severity: 'major', title: FIRST_TITLE, body: FIRST_BODY }),
   finding(2, {
+    body: 'The list renders after the scroll is restored.',
     category: 'tests',
     state: 'fixed',
     fixedCheckedSha: CHECKED_SHA,
@@ -45,13 +51,13 @@ const FINDINGS = [
   finding(5, { severity: 'nit', state: 'closed_unanswered', replies: [reply('Looking into it.')] }),
 ]
 
-function rowOf(title) {
-  return screen.getByRole('heading', { level: 3, name: title }).closest('li')
+function findingButton(title) {
+  return screen.getByRole('button', { name: title })
 }
 
 describe('PullRequestFindings', () => {
   it('counts as answered only the fixed and declined findings, and draws how each was answered', () => {
-    render(<PullRequestFindings findings={FINDINGS} now={NOW} />)
+    render(<PullRequestFindings findings={FINDINGS} pullRequest={PULL_REQUEST} now={NOW} />)
 
     expect(screen.getByRole('heading', { level: 2, name: '3 of 5 findings answered' })).toBeInTheDocument()
     expect(
@@ -59,27 +65,32 @@ describe('PullRequestFindings', () => {
     ).toBeInTheDocument()
   })
 
-  it('shows each finding with its severity, where it is, what happened in its thread and its answer in words', () => {
-    render(<PullRequestFindings findings={FINDINGS} now={NOW} />)
+  it('names each finding by its title and tells its severity, where it is, its thread and its answer in words', () => {
+    render(<PullRequestFindings findings={FINDINGS} pullRequest={PULL_REQUEST} now={NOW} />)
 
-    const first = rowOf('The scroll is restored before the list has rendered')
-
-    expect(within(first).getByText('major')).toHaveClass('badge--warning')
-    expect(first).toHaveTextContent('src/cart/file-1.js:11Bug')
-    expect(within(first).getByText(`Nobody has answered since yesterday at ${formatClock(POSTED_AT)}`)).toHaveClass(
+    expect(within(findingButton(FIRST_TITLE)).getByText('major')).toHaveClass('badge--warning')
+    expect(findingButton(FIRST_TITLE)).toHaveAccessibleDescription(
+      `major src/cart/file-1.js:11 Bug Nobody has answered since yesterday at ${formatClock(POSTED_AT)} No answer`
+    )
+    expect(within(findingButton(FIRST_TITLE)).getByText(/^Nobody has answered since/)).toHaveClass(
       'pull-request-findings__warning'
     )
-    expect(first).toHaveTextContent(/No answer$/)
-    expect(rowOf('Finding number 2')).toHaveTextContent(
-      'Good catch, the test scrolls to the end now. Checked by Soporti in 8c1f2abFixed'
+    expect(findingButton('Finding number 2')).toHaveAccessibleDescription(
+      'minor src/cart/file-2.js:12 Tests Good catch, the test scrolls to the end now. Checked by Soporti in 8c1f2ab Fixed'
     )
-    expect(rowOf('Finding number 3')).toHaveTextContent('StandardsThere is no token for this yet.Declined')
-    expect(rowOf('Finding number 4')).toHaveTextContent('Done in 5e0d7c3. Not checked by Soporti yetFixed')
-    expect(rowOf('Finding number 5')).toHaveTextContent('Looking into it.Closed without an answer')
+    expect(findingButton('Finding number 3')).toHaveAccessibleDescription(
+      'minor src/cart/file-3.js:13 Standards There is no token for this yet. Declined'
+    )
+    expect(findingButton('Finding number 4')).toHaveAccessibleDescription(
+      'minor src/cart/file-4.js:14 Bug Done in 5e0d7c3. Not checked by Soporti yet Fixed'
+    )
+    expect(findingButton('Finding number 5')).toHaveAccessibleDescription(
+      'nit src/cart/file-5.js:15 Bug Looking into it. Closed without an answer'
+    )
   })
 
   it('keeps the findings closed without an answer under No answer, so the three tabs add up to All', async () => {
-    render(<PullRequestFindings findings={FINDINGS} now={NOW} />)
+    render(<PullRequestFindings findings={FINDINGS} pullRequest={PULL_REQUEST} now={NOW} />)
 
     const tabs = screen.getByRole('group', { name: 'Filter the findings' })
 
@@ -92,17 +103,19 @@ describe('PullRequestFindings', () => {
 
     await userEvent.click(within(tabs).getByRole('button', { name: 'No answer 2' }))
 
-    expect(screen.getAllByRole('heading', { level: 3 }).map(heading => heading.textContent)).toEqual([
-      'The scroll is restored before the list has rendered',
-      'Finding number 5',
-    ])
+    const unanswered = screen.getAllByRole('heading', { level: 3 })
+
+    expect(unanswered).toHaveLength(2)
+    expect(unanswered[0]).toHaveAccessibleName(FIRST_TITLE)
+    expect(unanswered[1]).toHaveAccessibleName('Finding number 5')
 
     await userEvent.click(within(tabs).getByRole('button', { name: 'Fixed 2' }))
 
-    expect(screen.getAllByRole('heading', { level: 3 }).map(heading => heading.textContent)).toEqual([
-      'Finding number 2',
-      'Finding number 4',
-    ])
+    const fixed = screen.getAllByRole('heading', { level: 3 })
+
+    expect(fixed).toHaveLength(2)
+    expect(fixed[0]).toHaveAccessibleName('Finding number 2')
+    expect(fixed[1]).toHaveAccessibleName('Finding number 4')
   })
 
   it('shows the html inside a title or a reply as text', () => {
@@ -114,6 +127,7 @@ describe('PullRequestFindings', () => {
             replies: [reply('Fixed with <script>alert(1)</script> removed.')],
           }),
         ]}
+        pullRequest={PULL_REQUEST}
         now={NOW}
       />
     )
@@ -124,17 +138,54 @@ describe('PullRequestFindings', () => {
         name: 'Escape <b>the name</b> before it reaches <img src=x onerror=alert(1)>',
       })
     ).toBeInTheDocument()
-    expect(screen.getByText('Fixed with <script>alert(1)</script> removed.')).toBeInTheDocument()
+    expect(screen.getAllByText('Fixed with <script>alert(1)</script> removed.')).toHaveLength(2)
     expect(document.querySelector('b, script, img')).toBeNull()
   })
 
   it('says so when the tab picked has no finding', async () => {
-    render(<PullRequestFindings findings={[finding(1, { state: 'fixed', fixedCheckedSha: CHECKED_SHA })]} now={NOW} />)
+    render(
+      <PullRequestFindings
+        findings={[finding(1, { state: 'fixed', fixedCheckedSha: CHECKED_SHA })]}
+        pullRequest={PULL_REQUEST}
+        now={NOW}
+      />
+    )
 
     await userEvent.click(screen.getByRole('button', { name: 'Declined 0' }))
 
     expect(screen.getByText('No finding in this tab.')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { level: 3 })).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: '1 of 1 finding answered' })).toBeInTheDocument()
+  })
+
+  it('opens the first finding, and opens or closes any other from the keyboard or the mouse', async () => {
+    render(<PullRequestFindings findings={FINDINGS} pullRequest={PULL_REQUEST} now={NOW} />)
+
+    expect(findingButton(FIRST_TITLE)).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByText(FIRST_BODY)).toBeInTheDocument()
+    expect(findingButton('Finding number 2')).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByText('The list renders after the scroll is restored.')).not.toBeInTheDocument()
+
+    findingButton('Finding number 2').focus()
+
+    await userEvent.keyboard('{Enter}')
+
+    expect(findingButton('Finding number 2')).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByText('The list renders after the scroll is restored.')).toBeInTheDocument()
+
+    await userEvent.click(findingButton(FIRST_TITLE))
+
+    expect(findingButton(FIRST_TITLE)).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByText(FIRST_BODY)).not.toBeInTheDocument()
+    expect(findingButton('Finding number 2')).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('points each open finding to the part of the page it opened', () => {
+    render(<PullRequestFindings findings={FINDINGS} pullRequest={PULL_REQUEST} now={NOW} />)
+
+    const opened = document.getElementById(findingButton(FIRST_TITLE).getAttribute('aria-controls'))
+
+    expect(opened).toHaveTextContent(FIRST_BODY)
+    expect(findingButton('Finding number 2')).not.toHaveAttribute('aria-controls')
   })
 })

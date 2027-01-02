@@ -10,6 +10,25 @@ import { shortSha } from './review-text.js'
 import { formatDayAndClock } from './review-time.js'
 
 const UNDERSCORE_RE = /_/g
+const TRAILING_NEWLINE_RE = /\n$/
+const FOCUS_LABELS = {
+  'call-path': 'Follows the calls.',
+  reproduction: 'Tries to reproduce it.',
+  refutation: 'Tries to prove it wrong.',
+}
+const VERDICT_TEXTS = {
+  confirmed: 'Confirmed.',
+  downgraded: 'Confirmed, as less severe.',
+  refuted: 'Found it wrong.',
+  pre_existing: 'Found it was there before this pull request.',
+  duplicate: 'Found it repeats another finding.',
+}
+const UNSETTLED_TEXT = 'Part of it could not be settled from the code.'
+const CHECK_COUNT_WORDS = ['once', 'twice', 'three times', 'four times', 'five times']
+const SILENT_THREADS = {
+  [REVIEW_ANSWER_UNANSWERED]: 'No answers yet. The thread is still open on GitHub.',
+  [REVIEW_ANSWER_CLOSED_UNANSWERED]: 'No answers. The thread was closed on GitHub.',
+}
 
 export const ANSWER_LABELS = {
   [REVIEW_ANSWER_FIXED]: 'Fixed',
@@ -100,4 +119,44 @@ export function describeFindingNews(finding, now) {
   if (reply) return { quote: reply.body, note: check }
 
   return { quote: null, note: check ?? describeSilence(finding, now) }
+}
+
+export function suggestedLines(suggestion) {
+  return suggestion.replace(TRAILING_NEWLINE_RE, '').split('\n')
+}
+
+export function describeChecksTitle(checks) {
+  const times = CHECK_COUNT_WORDS[checks.length - 1] ?? `${checks.length} times`
+
+  return `Checked ${times} before posting`
+}
+
+export function describeCheckItem({ focus, verdict, checked, evidence }) {
+  const outcome = [VERDICT_TEXTS[verdict], checked === false && UNSETTLED_TEXT].filter(Boolean).join(' ')
+
+  return { focus: FOCUS_LABELS[focus] ?? null, evidence, outcome }
+}
+
+function timeOf(value) {
+  if (!value) return Infinity
+
+  return new Date(value).getTime()
+}
+
+export function orderConversation(finding) {
+  const talks = finding.replies.map(reply => {
+    return { key: `reply-${reply.id}`, author: reply.author, at: reply.createdAt, body: reply.body }
+  })
+
+  if (!finding.fixedCheckedSha) return talks
+
+  const fixNote = { key: 'fix-check', author: null, at: finding.fixedCheckedAt, sha: finding.fixedCheckedSha }
+
+  return [...talks, fixNote].sort((first, second) => timeOf(first.at) - timeOf(second.at))
+}
+
+export function describeSilentThread(finding) {
+  if (finding.replies.length > 0) return null
+
+  return SILENT_THREADS[finding.state] ?? null
 }
