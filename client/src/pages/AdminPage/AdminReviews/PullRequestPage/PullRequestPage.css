@@ -8,6 +8,14 @@
   display: none;
 }
 
+.pull-request-page__notice {
+  margin-top: var(--sp3);
+}
+
+.pull-request-page__notice:empty {
+  margin: 0;
+}
+
 .pull-request-page__columns {
   display: flex;
   flex-wrap: wrap;

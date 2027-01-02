@@ -82,23 +82,11 @@
 }
 
 .review-activity__notice {
-  margin: var(--sp4) 0 0;
-  font-size: var(--fs-md);
-  color: var(--text-secondary);
+  margin-top: var(--sp4);
 }
 
 .review-activity__notice:empty {
   margin: 0;
-}
-
-.review-activity__notice--error {
-  color: var(--warning-text);
-}
-
-.review-activity__notice:focus-visible {
-  outline: none;
-  border-radius: var(--radius-sm);
-  box-shadow: var(--focus-ring);
 }
 
 .review-run__title {

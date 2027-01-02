@@ -34,8 +34,10 @@ export function describeFacts(review, now) {
     review.requestedBy && { label: 'Asked by', value: review.requestedBy },
     review.kind && { label: 'How', value: KIND_NAMES[review.kind] ?? review.kind },
     { label: 'Asked at', value: formatWhen(review.requestedAt, now) },
+    review.movedUpBy && { label: 'Moved up by', value: review.movedUpBy },
     describeWait(review, now),
     describeRunTime(review, now),
+    review.cancelledBy && { label: 'Cancelled by', value: review.cancelledBy },
     review.commit && { label: 'Commit', value: shortSha(review.commit), isMono: true },
     review.model && { label: 'Model', value: review.model, isMono: true },
   ]

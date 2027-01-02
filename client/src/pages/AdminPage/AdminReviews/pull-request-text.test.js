@@ -4,6 +4,7 @@ import {
   describeAbout,
   describeCommitsSinceReview,
   describeRecoveredTextFindings,
+  describeReviewAgain,
   describeRound,
   describeTextOnlyTitle,
   describeTextOnlyWhere,
@@ -199,5 +200,39 @@ describe('describeAbout', () => {
       facts: [{ label: 'Checks', value: 'Failing' }],
     })
     expect(describeAbout({ summary: null, risk: null, effort: null, branch: null, ciState: 'unknown' })).toBeNull()
+  })
+})
+
+describe('describeReviewAgain', () => {
+  const OPEN = { repoFullName: 'acme/shop', prNumber: 1284, state: 'open' }
+
+  it('offers a new review of an open pull request, or one whose state is not known', () => {
+    const reviews = [{ status: 'failed' }, { status: 'done' }]
+
+    expect(describeReviewAgain(OPEN, { reviews, queuePlace: null })).toEqual({ label: 'Review again', isBusy: false })
+    expect(describeReviewAgain({ ...OPEN, state: null }, { reviews: [], queuePlace: null })).toEqual({
+      label: 'Review again',
+      isBusy: false,
+    })
+  })
+
+  it('says where a review that waits stands in the queue, and that one runs', () => {
+    const queued = [{ status: 'queued' }, { status: 'done' }]
+
+    expect(describeReviewAgain(OPEN, { reviews: queued, queuePlace: 3 })).toEqual({
+      label: 'Queued, third in line',
+      isBusy: true,
+    })
+    expect(describeReviewAgain(OPEN, { reviews: queued, queuePlace: 12 }).label).toBe('Queued, number 12 in line')
+    expect(describeReviewAgain(OPEN, { reviews: queued, queuePlace: null }).label).toBe('Queued')
+    expect(describeReviewAgain(OPEN, { reviews: [{ status: 'running' }], queuePlace: null })).toEqual({
+      label: 'Reviewing now',
+      isBusy: true,
+    })
+  })
+
+  it('offers nothing for a merged or closed pull request', () => {
+    expect(describeReviewAgain({ ...OPEN, state: 'merged' }, { reviews: [], queuePlace: null })).toBeNull()
+    expect(describeReviewAgain({ ...OPEN, state: 'closed' }, { reviews: [], queuePlace: null })).toBeNull()
   })
 })

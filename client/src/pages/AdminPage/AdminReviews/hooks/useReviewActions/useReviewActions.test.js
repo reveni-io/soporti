@@ -34,7 +34,11 @@ describe('useReviewActions', () => {
     expect(global.fetch.mock.calls[0][1]).toMatchObject({ method: 'POST', headers: { Authorization: 'Bearer tok' } })
     expect(reload).toHaveBeenCalledTimes(1)
     expect(reload).toHaveBeenCalledWith()
-    expect(result.current.notice).toEqual({ text: 'acme/shop#1284 was cancelled. Nothing was posted.', isError: false })
+    expect(result.current.notice).toEqual({
+      text: 'acme/shop#1284 was cancelled. Nothing was posted.',
+      isError: false,
+      isDone: true,
+    })
     expect(result.current.isSending).toBe(false)
   })
 
@@ -71,11 +75,11 @@ describe('useReviewActions', () => {
 
     await act(() => result.current.retry(PULL_REQUEST))
 
-    expect(result.current.notice).toEqual({ text: refusal, isError: false })
+    expect(result.current.notice).toEqual({ text: refusal, isError: false, isDone: false })
 
     await act(() => result.current.retry(PULL_REQUEST))
 
-    expect(result.current.notice).toEqual({ text: 'Failed to ask for a review.', isError: true })
+    expect(result.current.notice).toEqual({ text: 'Failed to ask for a review.', isError: true, isDone: false })
     expect(reload).toHaveBeenCalledTimes(2)
   })
 

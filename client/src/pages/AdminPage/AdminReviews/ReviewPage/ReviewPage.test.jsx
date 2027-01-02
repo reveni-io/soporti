@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, generatePath } from 'react-router-dom'
 import { ROUTES } from '../../../../router/constants.js'
 import { idleReviewActivityFixture } from '../__fixtures__/review-activity.js'
@@ -50,6 +51,14 @@ const REVIEW = {
 }
 
 const ACTIVITY = { now: SERVER_NOW, ...idleReviewActivityFixture }
+const CANCEL_PATH = '/api/admin/reviews/40/cancel'
+const CANCELLED = {
+  ...REVIEW,
+  status: 'cancelled',
+  reason: 'by_admin',
+  cancelledBy: 'Ada Lovelace',
+  finishedAt: '2027-01-01T11:59:30Z',
+}
 
 function reviewPath(reviewId) {
   return generatePath(ROUTES.ADMIN_REVIEW, { reviewId })
@@ -342,5 +351,174 @@ describe('ReviewPage', () => {
     )
 
     expect(await screen.findByText('Failed to load the review.')).toBeInTheDocument()
+  })
+})
+
+function actionFetch({ reviews, action }) {
+  const shown = [...reviews]
+
+  return vi.fn(async (url, options) => {
+    if (url.includes(ACTIVITY_PATH)) return respond(ACTIVITY)
+    if (options?.method === 'POST') return action()
+
+    const review = shown.length > 1 ? shown.shift() : shown[0]
+
+    return respond({ now: SERVER_NOW, review })
+  })
+}
+
+function postCalls() {
+  return global.fetch.mock.calls.filter(([, options]) => options?.method === 'POST')
+}
+
+describe('ReviewPage cancel', () => {
+  it('cancels a running review in the name of the admin and says nothing was posted', async () => {
+    global.fetch = actionFetch({ reviews: [REVIEW, CANCELLED], action: () => respond({ cancelled: true }) })
+
+    render(
+      <MemoryRouter initialEntries={[reviewPath('40')]}>
+        <Routes>
+          <Route
+            path={ROUTES.ADMIN_REVIEW}
+            element={<ReviewPage token={TOKEN} onLogout={vi.fn()} onLabel={vi.fn()} />}
+          />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Cancel review' }))
+
+    const status = await screen.findByText('Review cancelled. Nothing was posted on GitHub.')
+
+    expect(status).toHaveAttribute('role', 'status')
+    await vi.waitFor(() => expect(status).toHaveFocus())
+    expect(screen.queryByRole('button', { name: 'Cancel review' })).not.toBeInTheDocument()
+    expect(screen.getByText('Cancelled by')).toBeInTheDocument()
+    expect(screen.getByText('Ada Lovelace')).toBeInTheDocument()
+    expect(postCalls()).toHaveLength(1)
+    expect(postCalls()[0][0]).toContain(CANCEL_PATH)
+    expect(postCalls()[0][1].headers.Authorization).toBe(`Bearer ${TOKEN}`)
+  })
+
+  it('offers cancel on a queued review, not while it posts nor once it ended', async () => {
+    global.fetch = actionFetch({ reviews: [{ ...REVIEW, status: 'queued', startedAt: null }], action: vi.fn() })
+
+    const { unmount } = render(
+      <MemoryRouter initialEntries={[reviewPath('40')]}>
+        <Routes>
+          <Route
+            path={ROUTES.ADMIN_REVIEW}
+            element={<ReviewPage token={TOKEN} onLogout={vi.fn()} onLabel={vi.fn()} />}
+          />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    expect(await screen.findByRole('button', { name: 'Cancel review' })).toBeEnabled()
+
+    unmount()
+    global.fetch = actionFetch({ reviews: [{ ...REVIEW, step: 'posting' }], action: vi.fn() })
+
+    const posting = render(
+      <MemoryRouter initialEntries={[reviewPath('40')]}>
+        <Routes>
+          <Route
+            path={ROUTES.ADMIN_REVIEW}
+            element={<ReviewPage token={TOKEN} onLogout={vi.fn()} onLabel={vi.fn()} />}
+          />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    expect(await screen.findByRole('button', { name: 'Cancel review' })).toBeDisabled()
+
+    posting.unmount()
+    global.fetch = actionFetch({ reviews: [CANCELLED], action: vi.fn() })
+
+    render(
+      <MemoryRouter initialEntries={[reviewPath('40')]}>
+        <Routes>
+          <Route
+            path={ROUTES.ADMIN_REVIEW}
+            element={<ReviewPage token={TOKEN} onLogout={vi.fn()} onLabel={vi.fn()} />}
+          />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    expect(await screen.findByRole('heading', { level: 1, name: REVIEW.title })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Cancel review' })).not.toBeInTheDocument()
+  })
+
+  it('shows the sentence of the server when the review began posting first, without an alarm', async () => {
+    const refusal = 'This review is already being posted on GitHub, so it can no longer be cancelled.'
+    const posting = { ...REVIEW, step: 'posting' }
+
+    global.fetch = actionFetch({ reviews: [REVIEW, posting], action: () => respond({ error: refusal }, 409) })
+
+    render(
+      <MemoryRouter initialEntries={[reviewPath('40')]}>
+        <Routes>
+          <Route
+            path={ROUTES.ADMIN_REVIEW}
+            element={<ReviewPage token={TOKEN} onLogout={vi.fn()} onLabel={vi.fn()} />}
+          />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Cancel review' }))
+
+    const status = await screen.findByRole('status')
+
+    await vi.waitFor(() => expect(status).toHaveTextContent(refusal))
+    expect(status).not.toHaveClass('review-page__outcome--error')
+    expect(screen.getByRole('button', { name: 'Cancel review' })).toBeDisabled()
+  })
+
+  it('marks a failure to cancel as an error', async () => {
+    global.fetch = actionFetch({
+      reviews: [REVIEW],
+      action: () => respond({ error: 'Failed to cancel the review.' }, 500),
+    })
+
+    render(
+      <MemoryRouter initialEntries={[reviewPath('40')]}>
+        <Routes>
+          <Route
+            path={ROUTES.ADMIN_REVIEW}
+            element={<ReviewPage token={TOKEN} onLogout={vi.fn()} onLabel={vi.fn()} />}
+          />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Cancel review' }))
+
+    expect(await screen.findByText('Failed to cancel the review.', { exact: false })).toHaveClass(
+      'review-page__outcome--error'
+    )
+  })
+
+  it('logs out when the session expired while cancelling', async () => {
+    global.fetch = actionFetch({ reviews: [REVIEW], action: () => respond({ error: 'Unauthorized.' }, 401) })
+
+    const onLogout = vi.fn()
+
+    render(
+      <MemoryRouter initialEntries={[reviewPath('40')]}>
+        <Routes>
+          <Route
+            path={ROUTES.ADMIN_REVIEW}
+            element={<ReviewPage token={TOKEN} onLogout={onLogout} onLabel={vi.fn()} />}
+          />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Cancel review' }))
+
+    await vi.waitFor(() => expect(onLogout).toHaveBeenCalledTimes(1))
+    expect(postCalls()).toHaveLength(1)
   })
 })

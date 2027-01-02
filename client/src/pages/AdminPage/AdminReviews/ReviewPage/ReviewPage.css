@@ -8,6 +8,15 @@
   margin: 0;
 }
 
+.review-page__outcome--error {
+  color: var(--warning-text);
+}
+
+.review-page__outcome:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
 .review-page__link {
   color: var(--link-color);
 }

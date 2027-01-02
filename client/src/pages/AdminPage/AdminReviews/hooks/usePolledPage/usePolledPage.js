@@ -3,7 +3,7 @@ import { usePolledResource } from '../../../../../hooks/usePolledResource/usePol
 import { useServerClock } from '../useServerClock/useServerClock.js'
 
 export function usePolledPage(fetchScreen, { token, onLogout, isLive }) {
-  const { data, loading, error } = usePolledResource(fetchScreen, {
+  const { data, loading, error, reload } = usePolledResource(fetchScreen, {
     token,
     intervalMs: REVIEW_POLL_INTERVAL_MS,
     shouldPoll: isLive,
@@ -13,5 +13,5 @@ export function usePolledPage(fetchScreen, { token, onLogout, isLive }) {
   const isLiveNow = Boolean(data) && isLive(data)
   const { now } = useServerClock(data?.clockOffsetMs ?? 0, { isLive: isLiveNow })
 
-  return { data, loading, error, isLive: isLiveNow, now }
+  return { data, loading, error, isLive: isLiveNow, now, reload }
 }

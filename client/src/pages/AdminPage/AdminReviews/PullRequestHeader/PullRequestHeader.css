@@ -36,11 +36,26 @@
   font-family: var(--font-mono);
 }
 
+.pull-request-header__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp2);
+}
+
 .pull-request-header__action {
   text-decoration: none;
 }
 
 @media (max-width: 768px) {
+  .pull-request-header__actions {
+    width: 100%;
+  }
+
+  .pull-request-header__actions > * {
+    flex: 1;
+    justify-content: center;
+  }
+
   .pull-request-header__action {
     display: inline-flex;
     align-items: center;

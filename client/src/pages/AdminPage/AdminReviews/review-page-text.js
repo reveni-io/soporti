@@ -101,6 +101,14 @@ export function describeOutcome(review, context) {
   return OUTCOMES[review.status]?.(review, context) ?? null
 }
 
+export function describeOutcomeLine(review, { outcome, notice }) {
+  if (notice?.isDone) return { text: notice.text, hasLink: false }
+
+  const text = [notice?.text, outcome].filter(Boolean).join(' ')
+
+  return { text, hasLink: review.status === REVIEW_STATUS_DONE && Boolean(review.reviewUrl) }
+}
+
 function currentStepIndex(review) {
   if (review.status === REVIEW_STATUS_DONE) return REVIEW_STEPS.length
   if (review.status === REVIEW_STATUS_QUEUED || !review.startedAt) return NO_STEP_INDEX

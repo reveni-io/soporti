@@ -8,6 +8,14 @@ import PullRequestPage from './PullRequestPage.jsx'
 const POLL_INTERVAL_MS = 5000
 const PAGE_PATH = '/api/admin/reviews/acme/shop/1284'
 const TITLE = 'Cart drawer: keep the scroll when an item is removed'
+const ACTIVITY_PATH = '/api/admin/reviews/activity'
+const REQUEST_PATH = '/api/admin/reviews/acme/shop/1284/reviews'
+const QUEUED_BODY = pageBody({
+  reviews: [
+    { id: 41, status: 'queued' },
+    { id: 40, status: 'done' },
+  ],
+})
 
 function finding(id, fields) {
   return {
@@ -394,5 +402,139 @@ describe('PullRequestPage', () => {
     )
 
     expect(await screen.findByText('Failed to load the pull request.')).toHaveClass('alert--error')
+  })
+})
+
+function activityWith(position) {
+  return {
+    now: '2027-01-02T12:00:00.000Z',
+    running: [],
+    waiting: [{ jobId: 9, kind: 'soporti', repoFullName: 'acme/shop', prNumber: 1284, position }],
+  }
+}
+
+function requestFetch({ bodies, position = 3, action }) {
+  const shown = [...bodies]
+
+  return vi.fn(async (url, options) => {
+    if (url.includes(ACTIVITY_PATH)) return respond(activityWith(position))
+    if (options?.method === 'POST') return action()
+
+    return respond(shown.length > 1 ? shown.shift() : shown[0])
+  })
+}
+
+function postCalls() {
+  return global.fetch.mock.calls.filter(([, options]) => options?.method === 'POST')
+}
+
+describe('PullRequestPage review again', () => {
+  it('asks for a new review and shows its place in the queue', async () => {
+    global.fetch = requestFetch({ bodies: [pageBody(), QUEUED_BODY], action: () => respond({ queued: true }, 202) })
+
+    render(
+      <MemoryRouter initialEntries={[pagePath()]}>
+        <Routes>
+          <Route
+            path={ROUTES.ADMIN_PULL_REQUEST}
+            element={<PullRequestPage token="tok" onLogout={vi.fn()} onLabel={vi.fn()} />}
+          />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Review again' }))
+
+    const status = await screen.findByText('acme/shop#1284 will be reviewed again.')
+
+    expect(status).toHaveAttribute('role', 'status')
+    await vi.waitFor(() => expect(status).toHaveFocus())
+    expect(screen.getByRole('button', { name: 'Queued, third in line' })).toBeDisabled()
+    expect(postCalls()).toHaveLength(1)
+    expect(postCalls()[0][0]).toContain(REQUEST_PATH)
+    expect(postCalls()[0][1].headers.Authorization).toBe('Bearer tok')
+  })
+
+  it('shows the place of a review already waiting when the page opens, and nothing on a merged pull request', async () => {
+    global.fetch = requestFetch({ bodies: [QUEUED_BODY], position: 2, action: vi.fn() })
+
+    const { unmount } = render(
+      <MemoryRouter initialEntries={[pagePath()]}>
+        <Routes>
+          <Route
+            path={ROUTES.ADMIN_PULL_REQUEST}
+            element={<PullRequestPage token="tok" onLogout={vi.fn()} onLabel={vi.fn()} />}
+          />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    expect(await screen.findByRole('button', { name: 'Queued, second in line' })).toBeDisabled()
+
+    unmount()
+    const merged = pageBody()
+
+    merged.pullRequest.state = 'merged'
+    global.fetch = requestFetch({ bodies: [merged], action: vi.fn() })
+
+    render(
+      <MemoryRouter initialEntries={[pagePath()]}>
+        <Routes>
+          <Route
+            path={ROUTES.ADMIN_PULL_REQUEST}
+            element={<PullRequestPage token="tok" onLogout={vi.fn()} onLabel={vi.fn()} />}
+          />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    expect(await screen.findByRole('heading', { level: 1, name: TITLE })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Review again' })).not.toBeInTheDocument()
+  })
+
+  it('shows the sentence of the server when a review is already waiting, without an alarm', async () => {
+    const refusal = 'This pull request already has a review waiting or running.'
+
+    global.fetch = requestFetch({ bodies: [pageBody(), QUEUED_BODY], action: () => respond({ error: refusal }, 409) })
+
+    render(
+      <MemoryRouter initialEntries={[pagePath()]}>
+        <Routes>
+          <Route
+            path={ROUTES.ADMIN_PULL_REQUEST}
+            element={<PullRequestPage token="tok" onLogout={vi.fn()} onLabel={vi.fn()} />}
+          />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Review again' }))
+
+    const status = await screen.findByText(refusal)
+
+    expect(status).not.toHaveClass('action-notice--error')
+    expect(screen.getByRole('button', { name: 'Queued, third in line' })).toBeDisabled()
+  })
+
+  it('logs out when the session expired while asking', async () => {
+    global.fetch = requestFetch({ bodies: [pageBody()], action: () => respond({ error: 'Unauthorized.' }, 401) })
+
+    const onLogout = vi.fn()
+
+    render(
+      <MemoryRouter initialEntries={[pagePath()]}>
+        <Routes>
+          <Route
+            path={ROUTES.ADMIN_PULL_REQUEST}
+            element={<PullRequestPage token="tok" onLogout={onLogout} onLabel={vi.fn()} />}
+          />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Review again' }))
+
+    await waitFor(() => expect(onLogout).toHaveBeenCalledTimes(1))
+    expect(postCalls()).toHaveLength(1)
   })
 })
