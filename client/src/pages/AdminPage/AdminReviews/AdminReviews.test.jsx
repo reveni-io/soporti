@@ -489,7 +489,7 @@ describe('AdminReviews actions', () => {
     await vi.waitFor(() =>
       expect(screen.getByRole('status')).toHaveTextContent('acme/shop#1284 was cancelled. Nothing was posted.')
     )
-    expect(screen.getByRole('status')).toHaveFocus()
+    await vi.waitFor(() => expect(screen.getByRole('status')).toHaveFocus())
     expect(postCalls()).toHaveLength(1)
     expect(postCalls()[0][0].replace(API_PREFIX_RE, '/api')).toBe('/api/admin/reviews/40/cancel')
     expect(postCalls()[0][1]).toMatchObject({ method: 'POST', headers: { Authorization: 'Bearer tok' } })
