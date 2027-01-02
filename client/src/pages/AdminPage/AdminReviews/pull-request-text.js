@@ -17,6 +17,7 @@ const ASKED_WAYS = {
   review_requested: 'with a review request',
   mention_command: 'with a mention',
   labeled: 'with a label',
+  soporti: 'from Soporti',
 }
 const CHECK_STATES = { completed: 'Passing', pending: 'Running', failed: 'Failing' }
 
@@ -77,7 +78,7 @@ function describeDoneResult(review, isFirst) {
 }
 
 function describeCancelledResult(review) {
-  const reason = describeCancel(review.reason)
+  const reason = describeCancel(review)
 
   return reason ? `Cancelled. ${reason}` : 'Cancelled'
 }

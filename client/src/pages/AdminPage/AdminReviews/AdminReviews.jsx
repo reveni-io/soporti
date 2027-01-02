@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { ROUTES } from '../../../router/constants.js'
 import ReviewActivity from './ReviewActivity/ReviewActivity.jsx'
 import ReviewedPullRequests from './ReviewedPullRequests/ReviewedPullRequests.jsx'
+import { useReviewActions } from './hooks/useReviewActions/useReviewActions.js'
 import { useReviewList } from './hooks/useReviewList/useReviewList.js'
 import { useServerClock } from './hooks/useServerClock/useServerClock.js'
 import './AdminReviews.css'
@@ -21,7 +22,9 @@ export default function AdminReviews({ token, onLogout }) {
     isUpdating,
     isFiltered,
     hasActivity,
+    reload,
   } = useReviewList({ token, onLogout })
+  const actions = useReviewActions({ token, onLogout, reload })
   const { now } = useServerClock(data?.clockOffsetMs ?? 0, { isLive: hasActivity })
 
   if (loading) return <p className="admin__muted">Loading...</p>
@@ -37,7 +40,16 @@ export default function AdminReviews({ token, onLogout }) {
         </p>
       )}
       {!activity.webhookConfigured && <WebhookMissing />}
-      {(activity.webhookConfigured || hasActivity) && <ReviewActivity activity={activity} now={now} />}
+      {(activity.webhookConfigured || hasActivity || actions.notice) && (
+        <ReviewActivity
+          activity={activity}
+          now={now}
+          notice={actions.notice}
+          isSending={actions.isSending}
+          onCancel={actions.cancel}
+          onMoveUp={actions.moveUp}
+        />
+      )}
       <ReviewedPullRequests
         list={list}
         activity={activity}
@@ -47,6 +59,8 @@ export default function AdminReviews({ token, onLogout }) {
         search={search}
         isUpdating={isUpdating}
         isFiltered={isFiltered}
+        isSending={actions.isSending}
+        onRetry={actions.retry}
         onSelectTab={selectTab}
         onSearch={setSearch}
         onSelectRepo={selectRepo}

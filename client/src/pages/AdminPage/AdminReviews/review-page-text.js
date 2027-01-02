@@ -83,7 +83,7 @@ function describeFailedOutcome(review, { now }) {
 }
 
 function describeCancelledOutcome(review, { now }) {
-  const reason = describeCancel(review.reason)
+  const reason = describeCancel(review)
   const cancelled = `Cancelled ${describeAgo(review.finishedAt ?? review.requestedAt, now)}.`
 
   return [cancelled, reason && `${reason}.`, 'Nothing was posted on GitHub.'].filter(Boolean).join(' ')

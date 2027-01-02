@@ -25,6 +25,22 @@ describe('describeFacts', () => {
     expect(describeFacts(review, NOW)[0]).toEqual({ label: 'How', value: 'New commits' })
   })
 
+  it('names a review asked from Soporti as such', () => {
+    const review = {
+      status: 'queued',
+      kind: 'soporti',
+      requestedBy: 'Ada Lovelace',
+      requestedAt: '2027-01-01T11:59:00Z',
+      startedAt: null,
+      finishedAt: null,
+      restarts: 0,
+      commit: null,
+      model: null,
+    }
+
+    expect(labelsOf(describeFacts(review, NOW)).slice(0, 2)).toEqual(['Asked by: Ada Lovelace', 'How: Soporti'])
+  })
+
   it('leaves out how a review recovered from github was asked for when its text did not say', () => {
     const review = {
       status: 'done',

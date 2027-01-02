@@ -194,6 +194,12 @@ describe('describeRowState', () => {
       note: 'The pull request was closed before its turn',
     })
   })
+
+  it('names who stopped a review cancelled from Soporti', () => {
+    const row = rowWith({ status: 'cancelled', reason: 'by_admin', cancelledBy: 'Ada Lovelace', finishedAt: NOW })
+
+    expect(describeRowState(row, ACTIVITY).note).toBe('Stopped by Ada Lovelace')
+  })
 })
 
 describe('pullRequestUrl', () => {

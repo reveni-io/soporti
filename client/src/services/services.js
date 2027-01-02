@@ -196,6 +196,32 @@ export function listReviewedPullRequests(token, { tab, page, query, repo, severi
   return request(`/api/admin/reviews?${params}`, { token, errorMessage: 'Failed to load the pull requests' })
 }
 
+export function cancelReview(token, id) {
+  return request(`/api/admin/reviews/${encodeURIComponent(id)}/cancel`, {
+    token,
+    method: 'POST',
+    errorMessage: 'Failed to cancel the review',
+  })
+}
+
+export function moveReviewUp(token, id) {
+  return request(`/api/admin/reviews/${encodeURIComponent(id)}/move-up`, {
+    token,
+    method: 'POST',
+    errorMessage: 'Failed to move the review up',
+  })
+}
+
+export function requestReview(token, { repoFullName, prNumber }) {
+  const address = [...repoFullName.split('/'), prNumber].map(part => encodeURIComponent(part)).join('/')
+
+  return request(`/api/admin/reviews/${address}/reviews`, {
+    token,
+    method: 'POST',
+    errorMessage: 'Failed to ask for a review',
+  })
+}
+
 export function getWrapped(token) {
   return request('/api/wrapped', { token, errorMessage: 'Could not load your Wrapped.' })
 }
