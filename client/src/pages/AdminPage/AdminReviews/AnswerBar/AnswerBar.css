@@ -1,0 +1,28 @@
+.answer-bar {
+  display: flex;
+  gap: var(--sp-half);
+  height: calc(var(--sp1) + var(--sp-half));
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+}
+
+.answer-bar__part {
+  flex: 1 1 0;
+  min-width: var(--sp1);
+}
+
+.answer-bar__part--fixed {
+  background-color: var(--chart-1);
+}
+
+.answer-bar__part--declined {
+  background-color: var(--chart-2);
+}
+
+.answer-bar__part--closed_unanswered {
+  background-color: var(--chart-other);
+}
+
+.answer-bar__part--unanswered {
+  background-color: var(--chart-3);
+}

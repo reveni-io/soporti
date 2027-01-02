@@ -167,11 +167,12 @@ export function getReview(token, id) {
   return request(`/api/admin/reviews/${encodeURIComponent(id)}`, { token, errorMessage: 'Failed to load the review' })
 }
 
-export function listReviewedPullRequests(token, { tab, page, query, repo }) {
+export function listReviewedPullRequests(token, { tab, page, query, repo, severity }) {
   const params = new URLSearchParams({ tab, page: String(page) })
 
   if (query) params.set('q', query)
   if (repo) params.set('repo', repo)
+  if (severity) params.set('severity', severity)
 
   return request(`/api/admin/reviews?${params}`, { token, errorMessage: 'Failed to load the pull requests' })
 }

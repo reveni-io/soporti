@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { noFindingsFixture } from '../__fixtures__/review-list.js'
 import ReviewedPullRequests from './ReviewedPullRequests.jsx'
 
 const NOW = new Date('2027-01-01T12:00:00Z')
@@ -9,7 +10,15 @@ const COUNTS = { open: 2, closed: 1, all: 3 }
 const REPOS = ['acme/shop', 'acme/web']
 
 function filtersOn(tab, fields = {}) {
-  return { tab, page: 1, query: '', repo: '', ...fields }
+  return { tab, page: 1, query: '', repo: '', severity: '', ...fields }
+}
+
+function findingsOf({ bySeverity = {}, byAnswer = {}, inText = 0 }) {
+  return {
+    bySeverity: { ...noFindingsFixture.bySeverity, ...bySeverity },
+    byAnswer: { ...noFindingsFixture.byAnswer, ...byAnswer },
+    inText,
+  }
 }
 
 function pullRequest(id, fields) {
@@ -25,6 +34,7 @@ function pullRequest(id, fields) {
     commitsSinceReview: 0,
     hasCommitsSinceReview: false,
     reviewsDone: 1,
+    findings: noFindingsFixture,
     ...fields,
   }
 }
@@ -101,6 +111,150 @@ describe('ReviewedPullRequests', () => {
     expect(rowOf('Change number 5')).toHaveTextContent('Failed40 min agoGitHub did not answer')
     expect(rowOf('Change number 6')).toHaveTextContent('acme/shop#1206closed 30 min ago')
     expect(rowOf('Change number 6')).toHaveTextContent('Cancelled30 min agoThe pull request was closed before its turn')
+  })
+
+  it('shows the findings with a thread by severity, the most severe first, and how many were answered', () => {
+    const answered = pullRequest(1, {
+      review: review(31, { finishedAt: '2027-01-01T11:00:00Z' }),
+      findings: findingsOf({
+        bySeverity: { major: 1, minor: 3 },
+        byAnswer: { fixed: 2, declined: 1, unanswered: 1 },
+        inText: 3,
+      }),
+    })
+    const closedUnanswered = pullRequest(2, {
+      review: review(32, { finishedAt: '2027-01-01T11:00:00Z' }),
+      findings: findingsOf({ bySeverity: { critical: 1, minor: 1 }, byAnswer: { fixed: 1, closed_unanswered: 1 } }),
+    })
+
+    render(
+      <ReviewedPullRequests
+        list={listWith([answered, closedUnanswered])}
+        activity={NO_ACTIVITY}
+        now={NOW}
+        filters={filtersOn('open')}
+        shownTab="open"
+        search=""
+        isFiltered={false}
+        isUpdating={false}
+        onSelectTab={vi.fn()}
+        onSearch={vi.fn()}
+        onSelectRepo={vi.fn()}
+        onSelectSeverity={vi.fn()}
+        onPage={vi.fn()}
+      />
+    )
+
+    const first = rowOf('Change number 1')
+    const second = rowOf('Change number 2')
+
+    expect(screen.getAllByRole('columnheader').map(header => header.textContent)).toEqual([
+      'Pull request',
+      'Review',
+      'Findings',
+      'Answers',
+    ])
+    expect(within(first).getByText('1 major')).toHaveClass('badge--warning')
+    expect(within(first).getByText('3 minor')).toHaveClass('badge')
+    expect(first).toHaveTextContent('1 major3 minor3 of 4 answered')
+    expect(within(first).getByRole('img', { name: '2 fixed, 1 declined, 1 without an answer' })).toBeInTheDocument()
+    expect(within(second).getByText('1 critical')).toHaveClass('badge--critical')
+    expect(second).toHaveTextContent('1 critical1 minor1 of 2 answered')
+    expect(within(second).getByRole('img', { name: '1 fixed, 1 closed without an answer' })).toBeInTheDocument()
+  })
+
+  it('says None for a reviewed pull request with no finding at all, and nothing where there is nothing to count yet', () => {
+    const clean = pullRequest(1, { review: review(31, { approved: true, finishedAt: '2027-01-01T11:00:00Z' }) })
+    const onlyInText = pullRequest(2, {
+      review: review(32, { finishedAt: '2027-01-01T11:00:00Z' }),
+      findings: findingsOf({ inText: 2 }),
+    })
+    const firstRun = pullRequest(3, { reviewsDone: 0, review: review(33, { status: 'running' }) })
+
+    render(
+      <ReviewedPullRequests
+        list={listWith([clean, onlyInText, firstRun])}
+        activity={NO_ACTIVITY}
+        now={NOW}
+        filters={filtersOn('open')}
+        shownTab="open"
+        search=""
+        isFiltered={false}
+        isUpdating={false}
+        onSelectTab={vi.fn()}
+        onSearch={vi.fn()}
+        onSelectRepo={vi.fn()}
+        onSelectSeverity={vi.fn()}
+        onPage={vi.fn()}
+      />
+    )
+
+    const [, findings, answers] = within(rowOf('Change number 1')).getAllByRole('cell').slice(1)
+
+    expect(findings).toHaveTextContent('None')
+    expect(answers).toBeEmptyDOMElement()
+    expect(within(rowOf('Change number 2')).getAllByRole('cell')[2]).toBeEmptyDOMElement()
+    expect(within(rowOf('Change number 3')).getAllByRole('cell')[2]).toBeEmptyDOMElement()
+    expect(screen.queryByText('0 of 0 answered')).not.toBeInTheDocument()
+  })
+
+  it('explains the colors of the answers below the rows, in words', () => {
+    render(
+      <ReviewedPullRequests
+        list={listWith([pullRequest(1, { review: review(31, { finishedAt: '2027-01-01T11:00:00Z' }) })])}
+        activity={NO_ACTIVITY}
+        now={NOW}
+        filters={filtersOn('open')}
+        shownTab="open"
+        search=""
+        isFiltered={false}
+        isUpdating={false}
+        onSelectTab={vi.fn()}
+        onSearch={vi.fn()}
+        onSelectRepo={vi.fn()}
+        onSelectSeverity={vi.fn()}
+        onPage={vi.fn()}
+      />
+    )
+
+    const key = screen.getByRole('list', { name: 'What the colors of the answers mean' })
+
+    expect(
+      within(key)
+        .getAllByRole('listitem')
+        .map(item => item.textContent)
+    ).toEqual(['Fixed', 'Declined', 'Closed without an answer', 'No answer'])
+  })
+
+  it('reports the severity picked in the filters', async () => {
+    const onSelectSeverity = vi.fn()
+
+    render(
+      <ReviewedPullRequests
+        list={listWith([pullRequest(1, { review: review(31, { finishedAt: '2027-01-01T11:00:00Z' }) })])}
+        activity={NO_ACTIVITY}
+        now={NOW}
+        filters={filtersOn('open', { severity: 'major' })}
+        shownTab="open"
+        search=""
+        isFiltered
+        isUpdating={false}
+        onSelectTab={vi.fn()}
+        onSearch={vi.fn()}
+        onSelectRepo={vi.fn()}
+        onSelectSeverity={onSelectSeverity}
+        onPage={vi.fn()}
+      />
+    )
+
+    const severity = screen.getByRole('combobox', { name: 'Severity' })
+
+    expect(severity).toHaveValue('major')
+
+    await userEvent.selectOptions(severity, 'With critical')
+
+    expect(onSelectSeverity).toHaveBeenCalledTimes(1)
+    expect(onSelectSeverity).toHaveBeenCalledWith('critical')
   })
 
   it('shows the count of every tab and reports the tab that was picked', async () => {

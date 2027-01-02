@@ -286,6 +286,21 @@ export const REVIEW_STEPS = [
   { id: 'posting', label: 'Posting' },
 ]
 
+export const REVIEW_SEVERITIES = ['critical', 'major', 'minor', 'nit']
+export const REVIEW_SEVERITY_CRITICAL = 'critical'
+export const REVIEW_SEVERITY_MAJOR = 'major'
+
+export const REVIEW_ANSWER_FIXED = 'fixed'
+export const REVIEW_ANSWER_DECLINED = 'declined'
+export const REVIEW_ANSWER_CLOSED_UNANSWERED = 'closed_unanswered'
+export const REVIEW_ANSWER_UNANSWERED = 'unanswered'
+export const REVIEW_ANSWER_STATES = [
+  REVIEW_ANSWER_FIXED,
+  REVIEW_ANSWER_DECLINED,
+  REVIEW_ANSWER_CLOSED_UNANSWERED,
+  REVIEW_ANSWER_UNANSWERED,
+]
+
 export const REVIEW_STEP_STATE_WAS = 'was'
 export const REVIEW_STEP_STATE_NEXT = 'next'
 

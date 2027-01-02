@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { ROUTES } from '../../../router/constants.js'
 import AdminReviews from './AdminReviews.jsx'
 import { idleReviewActivityFixture, runningReviewFixture } from './__fixtures__/review-activity.js'
+import { noFindingsFixture } from './__fixtures__/review-list.js'
 
 const SERVER_NOW = '2027-01-01T12:00:00.000Z'
 const POLL_INTERVAL_MS = 5000
@@ -28,6 +29,7 @@ const REVIEWED_PR = {
   hasCommitsSinceReview: false,
   reviewsDone: 0,
   review: { id: 40, status: 'running', reason: null, approved: null, requestedAt: null, finishedAt: null },
+  findings: noFindingsFixture,
 }
 
 function activityBody(fields = {}) {

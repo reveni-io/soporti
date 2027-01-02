@@ -48,7 +48,7 @@ describe('useReviewList', () => {
 
     await waitFor(() => expect(result.current.loading).toBe(false))
 
-    expect(result.current.filters).toEqual({ tab: 'open', page: 1, query: '', repo: '' })
+    expect(result.current.filters).toEqual({ tab: 'open', page: 1, query: '', repo: '', severity: '' })
     expect(result.current.isFiltered).toBe(false)
     expect(result.current.data.list.total).toBe(45)
     expect(result.current.data.activity.running).toEqual([])
@@ -112,6 +112,30 @@ describe('useReviewList', () => {
     expect(listUrls()[2]).toContain(`${OPEN_FIRST_PAGE}&q=refund`)
 
     await waitFor(() => expect(result.current.isFiltered).toBe(true))
+  })
+
+  it('asks for the severity picked from the first page, says the list is filtered and asks for all again when cleared', async () => {
+    global.fetch = routeFetch(() => listBody())
+
+    const { result } = renderHook(() => useReviewList({ token: 'tok', onLogout: vi.fn() }))
+
+    await waitFor(() => expect(result.current.loading).toBe(false))
+
+    act(() => result.current.setPage(2))
+
+    await waitFor(() => expect(listUrls()).toHaveLength(2))
+
+    act(() => result.current.selectSeverity('critical'))
+
+    await waitFor(() => expect(result.current.isFiltered).toBe(true))
+
+    act(() => result.current.selectSeverity(''))
+
+    await waitFor(() => expect(result.current.isFiltered).toBe(false))
+
+    expect(listUrls()).toHaveLength(4)
+    expect(listUrls()[2]).toContain(`${OPEN_FIRST_PAGE}&severity=critical`)
+    expect(listUrls()[3]).toMatch(new RegExp(`${OPEN_FIRST_PAGE}$`))
   })
 
   it('stays on the page it is on, without asking again, when the tab already shown is picked', async () => {
