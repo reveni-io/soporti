@@ -2,12 +2,10 @@ import { describe, it, expect, vi } from 'vitest'
 import { createElement } from 'react'
 import { act, renderHook } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
-import { ROUTES } from '../../../../../router/constants.js'
+import { FLOW_ID_PARAM, ROUTES } from '../../../../../router/constants.js'
 import { useFlowCreate } from './useFlowCreate.js'
 
 const FLOWS_URL_RE = /\/api\/flows$/
-
-const FLOW_ID_PARAM = ':flowId'
 
 const ROUTER = { wrapper: FlowsRouter }
 

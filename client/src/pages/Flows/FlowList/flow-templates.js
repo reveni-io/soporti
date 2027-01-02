@@ -30,6 +30,7 @@ import { initialValues } from '../block-fields.js'
 
 const TELL_THE_TEAM = 'Tell the team'
 const LEAVE_THE_REPLY = 'Leave the reply'
+const WRITE_THE_REPLY = 'Write the reply to @ticket.customer.\n\n@ticket.subject\n@ticket.body'
 
 const HIGH_URGENCY = 'high'
 
@@ -132,8 +133,7 @@ function writeThenAttack() {
         ref: 'draft',
         column: 1,
         values: {
-          prompt:
-            'Write the reply to @ticket.customer.\n\n@ticket.subject\n@ticket.body\n\nIf a reviewer found problems in your last draft, fix them: @review.problems',
+          prompt: `${WRITE_THE_REPLY}\n\nIf a reviewer found problems in your last draft, fix them: @review.problems`,
           outputs: ['reply'],
         },
       }),
@@ -232,8 +232,6 @@ function twoLooks() {
 }
 
 function keepTheBest() {
-  const draft = 'Write the reply to @ticket.customer.\n\n@ticket.subject\n@ticket.body'
-
   return {
     blocks: [
       newTickets(),
@@ -243,7 +241,7 @@ function keepTheBest() {
         ref: 'short',
         column: 1,
         row: -1,
-        values: { prompt: `${draft}\n\nKeep it short and to the point.`, outputs: ['reply'] },
+        values: { prompt: `${WRITE_THE_REPLY}\n\nKeep it short and to the point.`, outputs: ['reply'] },
       }),
       place(FLOW_AGENT_BLOCK, {
         id: 'b3',
@@ -251,7 +249,7 @@ function keepTheBest() {
         ref: 'warm',
         column: 1,
         row: 1,
-        values: { prompt: `${draft}\n\nMake it warm and explain each step.`, outputs: ['reply'] },
+        values: { prompt: `${WRITE_THE_REPLY}\n\nMake it warm and explain each step.`, outputs: ['reply'] },
       }),
       place(FLOW_AGENT_BLOCK, {
         id: 'b4',

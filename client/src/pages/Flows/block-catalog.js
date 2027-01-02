@@ -31,7 +31,7 @@ import {
   FLOW_ZENDESK_TICKETS_BLOCK,
   SCHEDULE_HOURLY,
 } from '../../constants.js'
-import { ROUTES } from '../../router/constants.js'
+import { FLOW_ASK_ID_PARAM, FLOW_ID_PARAM, ROUTES } from '../../router/constants.js'
 
 const TIME_FORMAT = { dateStyle: 'medium', timeStyle: 'short' }
 
@@ -43,9 +43,6 @@ const NO_START = 'Nothing yet'
 const GMAIL_ICON = 'gmail'
 const CLOCK_ICON = 'clock'
 const BOT_ICON = 'bot'
-
-const FLOW_ID_PARAM = ':flowId'
-const ASK_ID_PARAM = ':askId'
 
 const START_DESCRIPTIONS = {
   [FLOW_ZENDESK_TICKETS_BLOCK]: describeZendeskStart,
@@ -219,7 +216,7 @@ export function flowPath(id) {
 }
 
 export function flowAskPath(id) {
-  return ROUTES.FLOW_ASK.replace(ASK_ID_PARAM, id)
+  return ROUTES.FLOW_ASK.replace(FLOW_ASK_ID_PARAM, id)
 }
 
 export function formatWhen(iso) {

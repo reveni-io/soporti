@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
-import { ROUTES } from '../../../../../router/constants.js'
+import { FLOW_ID_PARAM, ROUTES } from '../../../../../router/constants.js'
 import { useFlowActions } from './useFlowActions.js'
 
 const FLOW_URL_RE = /\/api\/flows\/3$/
@@ -16,7 +16,7 @@ function respond(body, status = 200) {
 
 function RouterWrapper({ children }) {
   return (
-    <MemoryRouter initialEntries={[ROUTES.FLOW.replace(':flowId', '3')]}>
+    <MemoryRouter initialEntries={[ROUTES.FLOW.replace(FLOW_ID_PARAM, '3')]}>
       <Routes>
         <Route path="*" element={children} />
       </Routes>
@@ -92,18 +92,18 @@ describe('useFlowActions', () => {
     expect(result.current.enabled).toBe(false)
   })
 
-  it('says when a save turned the flow off', () => {
+  it('says when a save turned the flow off', async () => {
     const flow = { id: 3, enabled: true }
 
     const { result } = renderHook(() => useFlowActions({ flow, token: 'tok' }), {
       wrapper: RouterWrapper,
     })
 
-    act(() => result.current.handleSaved({ ...flow, enabled: true }, { isTurnedOff: false }))
+    await act(() => result.current.handleSaved({ ...flow, enabled: true }, { isTurnedOff: false }))
 
     expect(result.current.notice).toBeNull()
 
-    act(() => result.current.handleSaved({ ...flow, enabled: false }, { isTurnedOff: true }))
+    await act(() => result.current.handleSaved({ ...flow, enabled: false }, { isTurnedOff: true }))
 
     expect(result.current.enabled).toBe(false)
     expect(result.current.notice).toBe(
@@ -111,14 +111,14 @@ describe('useFlowActions', () => {
     )
   })
 
-  it('shows the flow off without blaming the change when it was turned off elsewhere', () => {
+  it('shows the flow off without blaming the change when it was turned off elsewhere', async () => {
     const flow = { id: 3, enabled: true }
 
     const { result } = renderHook(() => useFlowActions({ flow, token: 'tok' }), {
       wrapper: RouterWrapper,
     })
 
-    act(() => result.current.handleSaved({ ...flow, enabled: false }, { isTurnedOff: false }))
+    await act(() => result.current.handleSaved({ ...flow, enabled: false }, { isTurnedOff: false }))
 
     expect(result.current.enabled).toBe(false)
     expect(result.current.notice).toBeNull()

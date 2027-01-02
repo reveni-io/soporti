@@ -3,14 +3,9 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import WaitingAsk from './WaitingAsk.jsx'
+import { approvalAskFixture } from '../__fixtures__/asks.js'
 import { flowAskPath } from '../../../block-catalog.js'
-import {
-  CONFLICT_STATUS,
-  FLOW_ASK_APPROVAL,
-  FLOW_ASK_QUESTION,
-  FLOW_NO_PORT,
-  FLOW_YES_PORT,
-} from '../../../../../constants.js'
+import { CONFLICT_STATUS, FLOW_ASK_QUESTION, FLOW_NO_PORT, FLOW_YES_PORT } from '../../../../../constants.js'
 
 const ANSWER_URL_RE = /\/api\/flow-asks\/5\/answer$/
 
@@ -20,15 +15,7 @@ function respond(body, status = 200) {
 
 describe('WaitingAsk', () => {
   it('answers a yes right from the list and sends what the flow wrote', async () => {
-    const approval = {
-      id: 5,
-      kind: FLOW_ASK_APPROVAL,
-      title: 'Send this reply?',
-      text: 'We will delete your data.',
-      isEditable: true,
-      flowName: 'Legal',
-      createdAt: '2026-12-18T17:20:00.000Z',
-    }
+    const approval = approvalAskFixture
 
     global.fetch = vi.fn().mockResolvedValue(respond({ ask: { ...approval, answer: { port: FLOW_YES_PORT } } }))
 
@@ -55,15 +42,7 @@ describe('WaitingAsk', () => {
   })
 
   it('sends only the no when the text cannot change, and says when it fails', async () => {
-    const approval = {
-      id: 5,
-      kind: FLOW_ASK_APPROVAL,
-      title: 'Send this reply?',
-      text: 'We will delete your data.',
-      isEditable: true,
-      flowName: 'Legal',
-      createdAt: '2026-12-18T17:20:00.000Z',
-    }
+    const approval = approvalAskFixture
 
     global.fetch = vi
       .fn()
@@ -88,15 +67,7 @@ describe('WaitingAsk', () => {
   })
 
   it('links a question to its page instead of answering it here', () => {
-    const approval = {
-      id: 5,
-      kind: FLOW_ASK_APPROVAL,
-      title: 'Send this reply?',
-      text: 'We will delete your data.',
-      isEditable: true,
-      flowName: 'Legal',
-      createdAt: '2026-12-18T17:20:00.000Z',
-    }
+    const approval = approvalAskFixture
     const question = { ...approval, id: 6, kind: FLOW_ASK_QUESTION, text: 'Do we refund?' }
 
     render(

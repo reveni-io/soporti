@@ -9,6 +9,10 @@ import { FLOW_BLOCK_TITLE_MAX_LENGTH } from '../../../../constants.js'
 import './BlockInspector.css'
 
 const TILE_ICON_SIZE = 18
+const LAST_TEST = 'Last test'
+const WAITING_FOR_YOU = 'Waiting for you'
+const GOES_TO = 'Goes to'
+const CAN_GO_BACK = 'It can go back'
 
 const TRY_OPTIONS = [1, 2, 3, 5].map(tries => ({ value: tries, name: countTimes(tries) }))
 
@@ -97,8 +101,8 @@ export default function BlockInspector({
         onConnect={port => onConnectFrom(block.id, port)}
       />
       {test?.note && (
-        <section className="block-inspector__section" aria-label="Last test">
-          <span className="block-inspector__label">Last test</span>
+        <section className="block-inspector__section" aria-label={LAST_TEST}>
+          <span className="block-inspector__label">{LAST_TEST}</span>
           <pre className="flows__values">{test.note}</pre>
         </section>
       )}
@@ -115,9 +119,9 @@ export default function BlockInspector({
 
 function TestAsk({ test, token, onLogout }) {
   return (
-    <aside className="block-inspector" aria-label="Waiting for you">
+    <aside className="block-inspector" aria-label={WAITING_FOR_YOU}>
       <div>
-        <p className="block-inspector__muted">Waiting for you</p>
+        <p className="block-inspector__muted">{WAITING_FOR_YOU}</p>
         <h2 className="block-inspector__heading">{askHeadline(test.ask)}</h2>
       </div>
       <AnswerForm
@@ -141,15 +145,15 @@ function BlockLines({ block, lines, onRemoveLine, onSetTries, onConnect }) {
 
   return (
     <>
-      <section className="block-inspector__section" aria-label="Goes to">
-        <span className="block-inspector__label">Goes to</span>
+      <section className="block-inspector__section" aria-label={GOES_TO}>
+        <span className="block-inspector__label">{GOES_TO}</span>
         {ports.map(port => (
           <PortLines key={port.id} port={port} onRemoveLine={onRemoveLine} onConnect={onConnect} />
         ))}
       </section>
       {back && (
-        <section className="block-inspector__section" aria-label="It can go back">
-          <span className="block-inspector__label">It can go back</span>
+        <section className="block-inspector__section" aria-label={CAN_GO_BACK}>
+          <span className="block-inspector__label">{CAN_GO_BACK}</span>
           <ChipGroup
             label="Times it can go back"
             options={TRY_OPTIONS}

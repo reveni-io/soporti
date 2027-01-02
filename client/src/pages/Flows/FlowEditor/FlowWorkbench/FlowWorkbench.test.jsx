@@ -18,7 +18,7 @@ import {
   FLOW_ZENDESK_TICKETS_BLOCK,
   FLOW_ZENDESK_TICKETS_TITLE,
 } from '../../../../constants.js'
-import { ROUTES } from '../../../../router/constants.js'
+import { FLOW_ID_PARAM, ROUTES } from '../../../../router/constants.js'
 import { keepUnsavedDraft, restoreUnsavedDraft } from '../unsaved-drafts.js'
 import FlowWorkbench from './FlowWorkbench.jsx'
 
@@ -82,8 +82,6 @@ const FLOW_TEST_PATH = `${FLOW_TESTS_PATH}/11`
 
 const INTEGRATIONS_PATH = '/api/integrations'
 const BOTS_PATH = '/api/bots'
-
-const FLOW_ID_PARAM = ':flowId'
 
 const FLOW_URL_RE = /\/api\/flows\/3$/
 const FLOW_TESTS_URL_RE = /\/api\/flows\/3\/tests$/

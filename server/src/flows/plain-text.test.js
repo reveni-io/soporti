@@ -16,9 +16,7 @@ describe('plainMarkdownText', () => {
       'https://shop.example <b>bold</b> [not a link]'
     )
   })
-})
 
-describe('plainMarkdownText on the other ways to write a link', () => {
   it('shows a link with a title, a label with brackets and an address in angle brackets with their address', () => {
     expect(
       plainMarkdownText('[click](https://x.example "Your refund") [a [b]](https://y.example) [c](<https://z.example>)')
@@ -34,7 +32,17 @@ describe('plainMarkdownText on the other ways to write a link', () => {
   })
 })
 
-describe('plain text on links the patterns do not read', () => {
+describe('plainSlackText', () => {
+  it('turns mentions into words and shows every link with its address, keeping email addresses', () => {
+    expect(
+      plainSlackText(
+        '<!channel> <@U12|Lee> <#C9> <https://refund.example|your refund> [this](https://pay.example) <a@b.co>'
+      )
+    ).toBe('channel @Lee #C9 your refund (https://refund.example) this (https://pay.example) <a@b.co>')
+  })
+})
+
+describe('plainMarkdownText and plainSlackText', () => {
   it('breaks a link or a link definition it could not turn into text, so none of them links anywhere', () => {
     expect(
       plainMarkdownText(
@@ -64,26 +72,14 @@ describe('plain text on links the patterns do not read', () => {
       '< !channel|x<y> < https://evil.example|click<here> <a@b.co>'
     )
   })
-})
 
-describe('plainSlackText', () => {
-  it('turns mentions into words and shows every link with its address, keeping email addresses', () => {
-    expect(
-      plainSlackText(
-        '<!channel> <@U12|Lee> <#C9> <https://refund.example|your refund> [this](https://pay.example) <a@b.co>'
-      )
-    ).toBe('channel @Lee #C9 your refund (https://refund.example) this (https://pay.example) <a@b.co>')
-  })
-})
-
-describe('plain text on text written to make a pattern backtrack', () => {
   it.each([
     ['a link opener followed by spaces', plainMarkdownText, `[a](${' '.repeat(LONG)}x`, `[a] (${' '.repeat(LONG)}x`],
     ['unclosed link openers', plainMarkdownText, '[a]('.repeat(LONG), '[a] ('.repeat(LONG)],
     ['unclosed link definitions', plainMarkdownText, '[\n'.repeat(LONG), '[\n'.repeat(LONG)],
     ['unclosed mentions', plainSlackText, '<!'.repeat(LONG), '< !'.repeat(LONG)],
     ['unclosed Slack links', plainSlackText, '<a:'.repeat(LONG), '< a:'.repeat(LONG)],
-  ])('reads %s in linear time', (_, toPlain, text, plain) => {
+  ])('reads text written to make a pattern backtrack, %s, in linear time', (_, toPlain, text, plain) => {
     const startedAt = performance.now()
 
     expect(toPlain(text)).toBe(plain)

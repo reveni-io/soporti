@@ -2,10 +2,8 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { FLOW_VIEW_RUNS } from '../../../constants.js'
-import { ROUTES } from '../../../router/constants.js'
+import { FLOW_ID_PARAM, ROUTES } from '../../../router/constants.js'
 import FlowHeader from './FlowHeader.jsx'
-
-const FLOW_ID_PARAM = ':flowId'
 
 function respond(body) {
   return { ok: true, status: 200, json: async () => body }

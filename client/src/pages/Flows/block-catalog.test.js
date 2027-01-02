@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { ROUTES } from '../../router/constants.js'
+import { FLOW_ASK_ID_PARAM, FLOW_ID_PARAM, ROUTES } from '../../router/constants.js'
 import { blockTypesOfKind, describeStart, flowAskPath, flowPath, flowRunPath, paletteKinds } from './block-catalog.js'
 import {
   FLOW_AGENT_BLOCK,
@@ -16,8 +16,6 @@ import {
   FLOW_ZENDESK_TICKETS_BLOCK,
   SCHEDULE_WEEKDAYS,
 } from '../../constants.js'
-
-const FLOW_ID_PARAM = ':flowId'
 
 describe('describeStart', () => {
   it('names the Zendesk view a flow starts from', () => {
@@ -84,7 +82,7 @@ describe('flowPath', () => {
 
 describe('flowAskPath', () => {
   it('builds the link to an ask', () => {
-    expect(flowAskPath(5)).toBe(ROUTES.FLOW_ASK.replace(':askId', '5'))
+    expect(flowAskPath(5)).toBe(ROUTES.FLOW_ASK.replace(FLOW_ASK_ID_PARAM, '5'))
   })
 })
 

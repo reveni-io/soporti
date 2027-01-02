@@ -3,7 +3,8 @@ import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { flowAskPath } from '../../block-catalog.js'
 import WaitingAsks from './WaitingAsks.jsx'
-import { FLOW_ASK_APPROVAL, FLOW_ASK_QUESTION } from '../../../../constants.js'
+import { approvalAskFixture } from './__fixtures__/asks.js'
+import { FLOW_ASK_QUESTION } from '../../../../constants.js'
 
 const CREATED_AT = '2026-12-18T17:20:00.000Z'
 
@@ -13,15 +14,7 @@ const HEADING = 'Waiting for you'
 
 describe('WaitingAsks', () => {
   it('lists everything that waits for you', () => {
-    const approval = {
-      id: 5,
-      kind: FLOW_ASK_APPROVAL,
-      title: 'Send this reply?',
-      text: 'We will delete your data.',
-      isEditable: true,
-      flowName: 'Legal',
-      createdAt: CREATED_AT,
-    }
+    const approval = approvalAskFixture
     const question = {
       id: 6,
       kind: FLOW_ASK_QUESTION,
