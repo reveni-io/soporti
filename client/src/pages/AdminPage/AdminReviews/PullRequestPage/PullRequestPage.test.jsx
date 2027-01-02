@@ -1,0 +1,240 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { act, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes, generatePath } from 'react-router-dom'
+import { ROUTES } from '../../../../router/constants.js'
+import PullRequestPage from './PullRequestPage.jsx'
+
+const POLL_INTERVAL_MS = 5000
+const PAGE_PATH = '/api/admin/reviews/acme/shop/1284'
+const TITLE = 'Cart drawer: keep the scroll when an item is removed'
+
+function finding(id, fields) {
+  return {
+    id,
+    severity: 'minor',
+    category: 'bug',
+    path: 'src/cart/CartDrawer.jsx',
+    line: 80 + id,
+    title: `Finding number ${id}`,
+    state: 'unanswered',
+    postedAt: '2027-01-01T10:13:00Z',
+    fixedCheckedSha: null,
+    replies: [],
+    ...fields,
+  }
+}
+
+function pageBody(fields = {}) {
+  return {
+    now: '2027-01-02T12:00:00.000Z',
+    pullRequest: {
+      id: 5,
+      repoFullName: 'acme/shop',
+      prNumber: 1284,
+      title: TITLE,
+      state: 'open',
+      changedFiles: 14,
+      additions: 312,
+      deletions: 96,
+    },
+    findings: [finding(1), finding(2, { state: 'fixed', replies: [{ id: 9, body: 'Done.', decision: 'fixed' }] })],
+    textOnlyFindings: [],
+    reviews: [{ id: 40, status: 'done' }],
+    ...fields,
+  }
+}
+
+function respond(body, status = 200) {
+  return { ok: status < 400, status, json: async () => body }
+}
+
+function pagePath(prNumber = '1284') {
+  return generatePath(ROUTES.ADMIN_PULL_REQUEST, { owner: 'acme', repo: 'shop', prNumber })
+}
+
+function advance(ms) {
+  return act(async () => {
+    await vi.advanceTimersByTimeAsync(ms)
+  })
+}
+
+beforeEach(() => {
+  vi.restoreAllMocks()
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+describe('PullRequestPage', () => {
+  it('loads the pull request with the token, names it and shows its findings', async () => {
+    global.fetch = vi.fn().mockResolvedValue(respond(pageBody()))
+
+    const onLabel = vi.fn()
+
+    render(
+      <MemoryRouter initialEntries={[pagePath()]}>
+        <Routes>
+          <Route
+            path={ROUTES.ADMIN_PULL_REQUEST}
+            element={<PullRequestPage token="tok" onLogout={vi.fn()} onLabel={onLabel} />}
+          />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    expect(await screen.findByRole('heading', { level: 1, name: TITLE })).toBeInTheDocument()
+    expect(screen.getByText('14 files, +312 −96')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: '1 of 2 findings answered' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 3, name: 'Finding number 1' })).toBeInTheDocument()
+
+    await waitFor(() => expect(onLabel).toHaveBeenLastCalledWith('acme/shop#1284'))
+
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(global.fetch.mock.calls[0][0]).toContain(PAGE_PATH)
+    expect(global.fetch.mock.calls[0][1].headers.Authorization).toBe('Bearer tok')
+  })
+
+  it('shows no findings card for a pull request without a finding to answer', async () => {
+    global.fetch = vi.fn().mockResolvedValue(respond(pageBody({ findings: [] })))
+
+    render(
+      <MemoryRouter initialEntries={[pagePath()]}>
+        <Routes>
+          <Route
+            path={ROUTES.ADMIN_PULL_REQUEST}
+            element={<PullRequestPage token="tok" onLogout={vi.fn()} onLabel={vi.fn()} />}
+          />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    expect(await screen.findByRole('heading', { level: 1, name: TITLE })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument()
+    expect(screen.queryByText(/findings? answered/)).not.toBeInTheDocument()
+  })
+
+  it('has the same notice for a number that is not one and for a pull request Soporti never reviewed', async () => {
+    global.fetch = vi
+      .fn()
+      .mockResolvedValueOnce(respond({ error: 'Invalid pull request number.' }, 400))
+      .mockResolvedValueOnce(respond({ error: 'Pull request not found.' }, 404))
+
+    const onLabel = vi.fn()
+
+    render(
+      <MemoryRouter initialEntries={[pagePath('12a')]}>
+        <Routes>
+          <Route
+            path={ROUTES.ADMIN_PULL_REQUEST}
+            element={<PullRequestPage token="tok" onLogout={vi.fn()} onLabel={onLabel} />}
+          />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'There is no such pull request' })).toBeInTheDocument()
+
+    render(
+      <MemoryRouter initialEntries={[pagePath('9999')]}>
+        <Routes>
+          <Route
+            path={ROUTES.ADMIN_PULL_REQUEST}
+            element={<PullRequestPage token="tok" onLogout={vi.fn()} onLabel={onLabel} />}
+          />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    await waitFor(() => {
+      expect(screen.getAllByRole('heading', { level: 1, name: 'There is no such pull request' })).toHaveLength(2)
+    })
+    await waitFor(() => expect(onLabel).toHaveBeenLastCalledWith('Pull request not found'))
+
+    expect(screen.getAllByRole('link', { name: 'Back to PR reviews' })).toHaveLength(2)
+  })
+
+  it('updates itself while a review runs, keeping the tab picked, and stops once the review ended', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+
+    const running = pageBody({
+      reviews: [
+        { id: 41, status: 'running' },
+        { id: 40, status: 'done' },
+      ],
+    })
+    const finished = pageBody({
+      findings: [...pageBody().findings, finding(3, { state: 'fixed', fixedCheckedSha: '8c1f2ab94e0d' })],
+      reviews: [
+        { id: 41, status: 'done' },
+        { id: 40, status: 'done' },
+      ],
+    })
+    const bodies = [running, finished]
+
+    global.fetch = vi.fn(async () => respond(bodies.shift() ?? finished))
+
+    render(
+      <MemoryRouter initialEntries={[pagePath()]}>
+        <Routes>
+          <Route
+            path={ROUTES.ADMIN_PULL_REQUEST}
+            element={<PullRequestPage token="tok" onLogout={vi.fn()} onLabel={vi.fn()} />}
+          />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Fixed 1' }))
+    await advance(POLL_INTERVAL_MS)
+
+    expect(screen.getByRole('button', { name: 'Fixed 2' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getAllByRole('heading', { level: 3 }).map(heading => heading.textContent)).toEqual([
+      'Finding number 2',
+      'Finding number 3',
+    ])
+
+    await advance(POLL_INTERVAL_MS * 2)
+
+    expect(global.fetch).toHaveBeenCalledTimes(2)
+  })
+
+  it('logs out when the session expired', async () => {
+    global.fetch = vi.fn().mockResolvedValue(respond({ error: 'Unauthorized.' }, 401))
+
+    const onLogout = vi.fn()
+
+    render(
+      <MemoryRouter initialEntries={[pagePath()]}>
+        <Routes>
+          <Route
+            path={ROUTES.ADMIN_PULL_REQUEST}
+            element={<PullRequestPage token="tok" onLogout={onLogout} onLabel={vi.fn()} />}
+          />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    await waitFor(() => expect(onLogout).toHaveBeenCalledTimes(1))
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('shows the error when the first load fails', async () => {
+    global.fetch = vi.fn().mockResolvedValue(respond({ error: 'Failed to load the pull request.' }, 500))
+
+    render(
+      <MemoryRouter initialEntries={[pagePath()]}>
+        <Routes>
+          <Route
+            path={ROUTES.ADMIN_PULL_REQUEST}
+            element={<PullRequestPage token="tok" onLogout={vi.fn()} onLabel={vi.fn()} />}
+          />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    expect(await screen.findByText('Failed to load the pull request.')).toHaveClass('alert--error')
+  })
+})

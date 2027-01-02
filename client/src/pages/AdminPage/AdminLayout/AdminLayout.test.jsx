@@ -41,6 +41,18 @@ vi.mock('../AdminReviews/ReviewPage/ReviewPage.jsx', async () => {
   return { default: ReviewPage }
 })
 
+vi.mock('../AdminReviews/PullRequestPage/PullRequestPage.jsx', async () => {
+  const { useParams } = await import('react-router-dom')
+
+  function PullRequestPage({ token }) {
+    const { owner, repo, prNumber } = useParams()
+
+    return <div data-testid="pull-request-page">{`${token} ${owner}/${repo}#${prNumber}`}</div>
+  }
+
+  return { default: PullRequestPage }
+})
+
 vi.mock('../AdminSentry/AdminSentry.jsx', () => ({
   default: ({ token }) => <div data-testid="admin-sentry">{token}</div>,
 }))
@@ -267,6 +279,29 @@ describe('AdminLayout', () => {
     ])
     expect(breadcrumb.getByText(UNNAMED_REVIEW_LABEL)).toHaveAttribute('aria-current', 'page')
     expect(breadcrumb.getByRole('link', { name: REVIEWS_SECTION_LABEL })).toHaveAttribute('href', ROUTES.ADMIN_REVIEWS)
+  })
+
+  it('opens a pull request by its repository and number inside PR reviews, named as one until it loads', async () => {
+    render(
+      <MemoryRouter
+        initialEntries={[generatePath(ROUTES.ADMIN_PULL_REQUEST, { owner: 'acme', repo: 'shop', prNumber: '1284' })]}
+      >
+        <Routes>
+          <Route path="/admin/*" element={<AdminLayout token="tok" user={ADMIN} onLogout={vi.fn()} />} />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    const breadcrumb = within(await screen.findByRole('navigation', { name: 'Breadcrumb' }))
+
+    expect(await screen.findByTestId('pull-request-page')).toHaveTextContent('tok acme/shop#1284')
+    expect(screen.queryByTestId('review-page')).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 1, name: REVIEWS_SECTION_LABEL })).not.toBeInTheDocument()
+    expect(breadcrumb.getAllByRole('listitem').map(crumb => crumb.textContent)).toEqual([
+      'Admin',
+      REVIEWS_SECTION_LABEL,
+      'Pull request',
+    ])
   })
 
   it('still renders every section when the setup status cannot be read', async () => {

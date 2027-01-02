@@ -9,6 +9,7 @@ import {
   describeQueueTime,
   describeRowState,
   pullRequestUrl,
+  shortSha,
   stepFillPercent,
 } from './review-text.js'
 
@@ -196,5 +197,11 @@ describe('describeRowState', () => {
 describe('pullRequestUrl', () => {
   it('links the pull request on GitHub', () => {
     expect(pullRequestUrl({ repoFullName: 'acme/shop', prNumber: 12 })).toBe('https://github.com/acme/shop/pull/12')
+  })
+})
+
+describe('shortSha', () => {
+  it('keeps the first seven characters of a commit', () => {
+    expect(shortSha('8c1f2ab94e0d7c3b21a6')).toBe('8c1f2ab')
   })
 })

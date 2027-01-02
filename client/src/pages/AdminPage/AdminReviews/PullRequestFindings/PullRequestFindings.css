@@ -1,0 +1,125 @@
+.pull-findings {
+  overflow: hidden;
+}
+
+.pull-findings__summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp4);
+  padding: var(--sp5);
+  border-bottom: 1px solid var(--border-default);
+}
+
+.pull-findings__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp2) var(--sp4);
+}
+
+.pull-findings__title {
+  margin: 0;
+  font-size: var(--fs-lg);
+  font-weight: 600;
+}
+
+.pull-findings__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pull-findings__item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp4);
+  padding: var(--sp4) var(--sp5);
+}
+
+.pull-findings__item + .pull-findings__item {
+  border-top: 1px solid var(--border-default);
+}
+
+.pull-findings__severity {
+  flex: none;
+  width: 4.25rem;
+}
+
+.pull-findings__main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--sp-half);
+  min-width: 0;
+}
+
+.pull-findings__name {
+  margin: 0;
+  font-size: var(--fs-base);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.pull-findings__where {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--sp2);
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+}
+
+.pull-findings__mono {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.pull-findings__news {
+  display: -webkit-box;
+  margin: var(--sp1) 0 0;
+  overflow: hidden;
+  font-size: var(--fs-md);
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+}
+
+.pull-findings__warning {
+  color: var(--warning-text);
+}
+
+.pull-findings__state {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp2);
+  width: 8.5rem;
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+
+.pull-findings__empty {
+  margin: 0;
+  padding: var(--sp5);
+  color: var(--text-secondary);
+}
+
+@media (max-width: 768px) {
+  .pull-findings__item {
+    flex-wrap: wrap;
+    gap: var(--sp2) var(--sp3);
+  }
+
+  .pull-findings__main {
+    flex-basis: 100%;
+    order: 1;
+  }
+
+  .pull-findings__severity {
+    width: auto;
+  }
+
+  .pull-findings__state {
+    width: auto;
+  }
+}
