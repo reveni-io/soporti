@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import Icon from '../../../../common/Icon/Icon.jsx'
 import SegmentedControl from '../../../../common/SegmentedControl/SegmentedControl.jsx'
 import AnswerBar from '../AnswerBar/AnswerBar.jsx'
@@ -13,8 +13,11 @@ import './PullRequestFindings.css'
 const CHEVRON_SIZE = 16
 const DESCRIBING_PARTS = ['severity', 'where', 'news', 'state']
 
-export default function PullRequestFindings({ findings, pullRequest, now }) {
-  const { tab, selectTab, tabs, byAnswer, title, shown, openIds, toggleFinding } = usePullRequestFindings(findings)
+export default function PullRequestFindings({ findings, pullRequest, now, returnId, onShowFinding, onReturned }) {
+  const { tab, selectTab, tabs, byAnswer, title, shown, openIds, openFinding, isNarrowScreen } = usePullRequestFindings(
+    findings,
+    { onShowFinding }
+  )
   const titleId = useId()
 
   return (
@@ -28,12 +31,21 @@ export default function PullRequestFindings({ findings, pullRequest, now }) {
         </div>
         <AnswerBar byAnswer={byAnswer} />
       </div>
-      <FindingList findings={shown} pullRequest={pullRequest} now={now} openIds={openIds} onToggle={toggleFinding} />
+      <FindingList
+        findings={shown}
+        pullRequest={pullRequest}
+        now={now}
+        openIds={openIds}
+        returnId={returnId}
+        isNarrowScreen={isNarrowScreen}
+        onOpen={openFinding}
+        onReturned={onReturned}
+      />
     </section>
   )
 }
 
-function FindingList({ findings, pullRequest, now, openIds, onToggle }) {
+function FindingList({ findings, pullRequest, now, openIds, returnId, isNarrowScreen, onOpen, onReturned }) {
   if (findings.length === 0) return <p className="pull-request-findings__empty">No finding in this tab.</p>
 
   return (
@@ -44,29 +56,41 @@ function FindingList({ findings, pullRequest, now, openIds, onToggle }) {
           finding={finding}
           pullRequest={pullRequest}
           now={now}
-          isOpen={openIds.has(finding.id)}
-          onToggle={() => onToggle(finding.id)}
+          isOpen={!isNarrowScreen && openIds.has(finding.id)}
+          isExpandable={!isNarrowScreen}
+          shouldFocus={finding.id === returnId}
+          onOpen={() => onOpen(finding.id)}
+          onReturned={onReturned}
         />
       ))}
     </ul>
   )
 }
 
-function FindingRow({ finding, pullRequest, now, isOpen, onToggle }) {
+function FindingRow({ finding, pullRequest, now, isOpen, isExpandable, shouldFocus, onOpen, onReturned }) {
   const rowId = useId()
+  const headRef = useRef(null)
   const partId = part => `${rowId}-${part}`
+
+  useEffect(() => {
+    if (!shouldFocus) return
+
+    headRef.current.focus()
+    onReturned()
+  }, [shouldFocus, onReturned])
 
   return (
     <li className="pull-request-findings__item">
       <h3 className="pull-request-findings__heading">
         <button
+          ref={headRef}
           type="button"
           className="pull-request-findings__head"
           aria-labelledby={partId('title')}
           aria-describedby={DESCRIBING_PARTS.map(partId).join(' ')}
-          aria-expanded={isOpen}
+          aria-expanded={isExpandable ? isOpen : undefined}
           aria-controls={isOpen ? partId('detail') : undefined}
-          onClick={onToggle}
+          onClick={onOpen}
         >
           <span id={partId('severity')} className="pull-request-findings__severity">
             <SeverityBadge severity={finding.severity}>{finding.severity}</SeverityBadge>
@@ -88,7 +112,11 @@ function FindingRow({ finding, pullRequest, now, isOpen, onToggle }) {
           <Icon name="chevron-down" size={CHEVRON_SIZE} className="pull-request-findings__chevron" />
         </button>
       </h3>
-      {isOpen && <FindingDetail id={partId('detail')} finding={finding} pullRequest={pullRequest} now={now} />}
+      {isOpen && (
+        <div className="pull-request-findings__detail">
+          <FindingDetail id={partId('detail')} finding={finding} pullRequest={pullRequest} now={now} />
+        </div>
+      )}
     </li>
   )
 }

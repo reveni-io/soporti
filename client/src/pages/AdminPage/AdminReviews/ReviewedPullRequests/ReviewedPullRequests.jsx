@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import SegmentedControl from '../../../../common/SegmentedControl/SegmentedControl.jsx'
 import {
   REVIEWED_PR_TAB_ALL,
@@ -18,7 +19,7 @@ import {
   describeSeverityCounts,
   hasNoFindings,
 } from '../finding-text.js'
-import { describeOpened, describeRowState, pullRequestName, pullRequestUrl } from '../review-text.js'
+import { describeOpened, describeRowState, pullRequestName, pullRequestPath } from '../review-text.js'
 import './ReviewedPullRequests.css'
 
 const HEADERS = ['Pull request', 'Review', 'Findings', 'Answers']
@@ -123,9 +124,9 @@ function PullRequestCell({ pr, now }) {
 
   return (
     <div className="reviewed-prs__cell">
-      <a className="reviewed-prs__title" href={pullRequestUrl(pr)} target="_blank" rel="noreferrer">
+      <Link className="reviewed-prs__title" to={pullRequestPath(pr)}>
         {pr.title || pullRequestName(pr)}
-      </a>
+      </Link>
       <span className="reviewed-prs__muted reviewed-prs__line">
         <span className="reviewed-prs__mono">{pullRequestName(pr)}</span>
         {opened && <span>{opened}</span>}

@@ -126,6 +126,10 @@
   font-weight: 600;
 }
 
+.pull-request-findings__detail {
+  padding: 0 var(--sp5) var(--sp5) calc(var(--sp5) + var(--finding-severity-width) + var(--sp4));
+}
+
 .pull-request-findings__empty {
   margin: 0;
   padding: var(--sp5);
@@ -155,5 +159,14 @@
 
   .pull-request-findings__state {
     width: auto;
+  }
+
+  .pull-request-findings__chevron {
+    margin-left: auto;
+    transform: rotate(-90deg);
+  }
+
+  .pull-request-findings__detail {
+    padding-left: var(--sp5);
   }
 }
