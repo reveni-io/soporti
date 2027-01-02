@@ -283,6 +283,8 @@ describe('ReviewPage', () => {
     expect(facts).not.toHaveTextContent('How')
     expect(facts).not.toHaveTextContent('Asked by')
     expect(screen.getByText('No passes were recorded for this review.')).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'Steps' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: /^Where the/ })).not.toBeInTheDocument()
     expect(
       screen.getByText(
         'This review was recovered from GitHub, which only shows what it posted, so Soporti does not know what it discarded.'

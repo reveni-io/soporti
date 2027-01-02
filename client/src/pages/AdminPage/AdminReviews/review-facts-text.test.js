@@ -156,6 +156,13 @@ describe('describeFacts of a finished review', () => {
     expect(labelsOf(describeFacts({ ...review, inputTokens: 0 }, NOW))).toContain('Tokens read: 0')
   })
 
+  it('counts in millions a number of tokens that would round to a thousand thousands', () => {
+    const labels = outputTokens => labelsOf(describeFacts({ ...DONE, outputTokens }, NOW))
+
+    expect(labels(999_499)).toContain('Tokens written: 999 k')
+    expect(labels(999_600)).toContain('Tokens written: 1 M')
+  })
+
   it('leaves the details out of a review recovered from GitHub and of one that has not finished', () => {
     const labels = review => describeFacts(review, NOW).map(fact => fact.label)
 

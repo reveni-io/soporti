@@ -38,8 +38,10 @@ function hasRunOnRecord(review) {
 }
 
 function formatTokens(count) {
-  if (count >= TOKENS_PER_MILLION) return `${MILLIONS_FORMAT.format(count / TOKENS_PER_MILLION)} M`
-  if (count >= TOKENS_PER_THOUSAND) return `${Math.round(count / TOKENS_PER_THOUSAND)} k`
+  const thousands = Math.round(count / TOKENS_PER_THOUSAND)
+
+  if (thousands >= TOKENS_PER_THOUSAND) return `${MILLIONS_FORMAT.format(count / TOKENS_PER_MILLION)} M`
+  if (count >= TOKENS_PER_THOUSAND) return `${thousands} k`
 
   return String(count)
 }

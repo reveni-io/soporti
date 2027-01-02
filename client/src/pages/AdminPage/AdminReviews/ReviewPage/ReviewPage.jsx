@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useParams } from 'react-router-dom'
-import { REVIEW_STATUS_DONE, REVIEW_STEP_POSTING } from '../../../../constants.js'
+import { REVIEW_STEP_POSTING } from '../../../../constants.js'
 import MissingNotice from '../MissingNotice/MissingNotice.jsx'
 import PullRequestHeader from '../PullRequestHeader/PullRequestHeader.jsx'
 import ReviewDiscarded from '../ReviewDiscarded/ReviewDiscarded.jsx'
@@ -80,7 +80,7 @@ export default function ReviewPage({ token, onLogout, onLabel }) {
       {review.result && <ReviewResult review={review} />}
       <div className="review-page__columns">
         <div className="review-page__main">
-          {review.status !== REVIEW_STATUS_DONE && <ReviewSteps review={review} />}
+          {!times && <ReviewSteps review={review} />}
           {review.result?.isKept && <ReviewDiscarded result={review.result} />}
           <ReviewPasses review={review} now={now} />
         </div>
