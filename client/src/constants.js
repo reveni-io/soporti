@@ -401,6 +401,58 @@ export const LEGAL_REPLY_SENT_EVENT = 'soporti:legal-reply-sent'
 
 export const PERCENT = 100
 
+export const REVIEWED_PR_TAB_OPEN = 'open'
+export const REVIEWED_PR_TAB_CLOSED = 'closed'
+export const REVIEWED_PR_TAB_ALL = 'all'
+export const REVIEWED_PR_SEARCH_MAX_LENGTH = 200
+
+export const REVIEW_POLL_INTERVAL_MS = 5000
+
+export const REVIEW_STATUS_QUEUED = 'queued'
+export const REVIEW_STATUS_RUNNING = 'running'
+export const REVIEW_STATUS_DONE = 'done'
+export const REVIEW_STATUS_FAILED = 'failed'
+export const REVIEW_STATUS_CANCELLED = 'cancelled'
+
+export const REVIEW_MARK_LIVE = 'live'
+export const REVIEW_MARK_QUEUED = 'queued'
+export const REVIEW_MARK_APPROVED = 'approved'
+export const REVIEW_MARK_REVIEWED = 'reviewed'
+export const REVIEW_MARK_FAILED = 'failed'
+export const REVIEW_MARK_CANCELLED = 'cancelled'
+
+export const REVIEW_STEP_FINDING = 'finding'
+export const REVIEW_STEP_CHECKING = 'checking'
+export const REVIEW_STEPS = [
+  { id: 'code', label: 'Getting the code' },
+  { id: 'reading', label: 'Reading the pull request' },
+  { id: REVIEW_STEP_FINDING, label: 'Looking for problems' },
+  { id: REVIEW_STEP_CHECKING, label: 'Checking the findings' },
+  { id: 'posting', label: 'Posting' },
+]
+
+export const REVIEWED_PR_STATE_OPEN = 'open'
+export const REVIEWED_PR_STATE_MERGED = 'merged'
+export const REVIEWED_PR_STATE_CLOSED = 'closed'
+
+export const REVIEW_SEVERITIES = ['critical', 'major', 'minor', 'nit']
+export const REVIEW_SEVERITY_CRITICAL = 'critical'
+export const REVIEW_SEVERITY_MAJOR = 'major'
+
+export const REVIEW_ANSWER_FIXED = 'fixed'
+export const REVIEW_ANSWER_DECLINED = 'declined'
+export const REVIEW_ANSWER_CLOSED_UNANSWERED = 'closed_unanswered'
+export const REVIEW_ANSWER_UNANSWERED = 'unanswered'
+export const REVIEW_ANSWER_STATES = [
+  REVIEW_ANSWER_FIXED,
+  REVIEW_ANSWER_DECLINED,
+  REVIEW_ANSWER_CLOSED_UNANSWERED,
+  REVIEW_ANSWER_UNANSWERED,
+]
+
+export const REVIEW_STEP_STATE_WAS = 'was'
+export const REVIEW_STEP_STATE_NEXT = 'next'
+
 export const WRAPPED_SEEN_KEY = 'soporti_wrapped_seen'
 export const WRAPPED_BANNER_DISMISSED_KEY = 'soporti_wrapped_banner_dismissed'
 

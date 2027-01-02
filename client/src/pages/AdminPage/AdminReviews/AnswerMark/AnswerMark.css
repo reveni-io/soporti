@@ -1,0 +1,23 @@
+.answer-mark {
+  display: inline-block;
+  flex: none;
+  width: calc(var(--sp2) + var(--sp-half));
+  height: calc(var(--sp2) + var(--sp-half));
+  border-radius: var(--radius-sm);
+}
+
+.answer-mark--fixed {
+  background-color: var(--chart-1);
+}
+
+.answer-mark--declined {
+  background-color: var(--chart-2);
+}
+
+.answer-mark--closed-unanswered {
+  background-color: var(--chart-other);
+}
+
+.answer-mark--unanswered {
+  background-color: var(--chart-3);
+}

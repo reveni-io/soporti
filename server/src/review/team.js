@@ -10,7 +10,7 @@ import { buildDiffTools, runReviewAgent } from './agent.js'
 import { selectPassTools } from './pass-tools.js'
 import { buildStandardsInput, inline } from './context.js'
 import { buildFinderTask, buildOverviewTask, buildStandardsTask } from './prompt.js'
-import { standardsForFile } from './standards.js'
+import { listStandardsPaths, standardsForFile } from './standards.js'
 import { mapWithLeader } from './concurrency.js'
 
 const MAX_PARALLEL_PASSES = 4
@@ -20,9 +20,12 @@ const NO_OVERVIEW_ERROR = 'The overview agent returned no overview.'
 const UNREAD_DIFF_ERROR = 'The standards agent did not read the entire assigned diff.'
 
 export async function runReviewTeam({ logger = console, ...options }) {
-  const passes = planPasses(options)
+  const passes = planPasses(options).map((pass, position) => ({ ...pass, position }))
   const scope = { ...options, logger }
-  const results = await mapWithLeader(passes, MAX_PARALLEL_PASSES, (pass, onStart) => runPass(pass, scope, onStart))
+
+  scope.progress?.planPasses(passes.map(describePlannedPass))
+
+  const results = await mapWithLeader(passes, MAX_PARALLEL_PASSES, (pass, onStart) => trackPass(pass, scope, onStart))
   const finders = results.filter(result => result.lens !== REVIEW_OVERVIEW_PASS)
   if (finders.every(result => result.status === REVIEW_PASS_FAILED)) throw finders[0].error
 
@@ -109,6 +112,7 @@ function correctnessPasses(files) {
     return {
       ...finderPass('correctness', { withDataTools: true, task }),
       label: `correctness (shard ${index + 1} of ${shards.length})`,
+      shard: { part: index + 1, parts: shards.length, paths: shard.map(file => file.filename) },
     }
   })
 }
@@ -137,6 +141,27 @@ function changedLines(file) {
   return (file.additions ?? 0) + (file.deletions ?? 0)
 }
 
+async function trackPass(pass, scope, onAnswerStart) {
+  const endPass = scope.progress?.startPass(pass.position)
+  const result = await runPass(pass, scope, onAnswerStart)
+
+  endPass?.({ status: result.status, proposed: countProposed(result) })
+
+  return result
+}
+
+function describePlannedPass({ lens, shard, file }) {
+  const paths = file ? [file.filename] : (shard?.paths ?? null)
+
+  return { lens, part: shard?.part ?? null, parts: shard?.parts ?? null, paths }
+}
+
+function countProposed(result) {
+  if (result.lens === REVIEW_OVERVIEW_PASS || result.status !== REVIEW_PASS_COMPLETED) return null
+
+  return collectFindings(result).length
+}
+
 async function runPass(pass, scope, onAnswerStart) {
   const { trigger, rootPath, diffBaseSha, toolkit, signal, logger } = scope
   const subject = `${trigger.repoFullName}#${trigger.prNumber}`
@@ -161,6 +186,7 @@ async function runPass(pass, scope, onAnswerStart) {
       maxTurns: config.review.maxTurns,
       signal,
       onAnswerStart,
+      onUsage: scope.progress?.addUsage,
       logger,
     })
     if (pass.file && !wrappedUp && !diff.reviewedPaths.has(pass.file.filename)) throw new Error(UNREAD_DIFF_ERROR)
@@ -183,12 +209,6 @@ async function runPass(pass, scope, onAnswerStart) {
     logger.warn(`[review] The ${pass.label} pass failed on ${subject} (${err.message}); continuing without it`)
     return { ...identity, status: REVIEW_PASS_FAILED, error: err }
   }
-}
-
-function listStandardsPaths(standards) {
-  if (!standards) return []
-
-  return [...standards.documents, ...standards.notInlined].map(document => document.path)
 }
 
 function collectFindings({ lens, path, output }) {

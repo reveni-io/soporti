@@ -103,12 +103,13 @@ describe('isConfigured', () => {
 })
 
 describe('resolveModelForAgent', () => {
-  it('returns a handle carrying the model and the settings built with the stored effort', async () => {
+  it('returns a handle carrying the model, its id and the settings built with the stored effort', async () => {
     getReasoningEffort.mockResolvedValue('high')
     openaiProvider.buildModel.mockResolvedValue({ modelId: 'gpt-5.2-codex', model: 'gpt-5.2-codex' })
     openaiProvider.modelSettings.mockReturnValue({ reasoning: { effort: 'high' } })
 
     expect(await resolveModelForAgent()).toEqual({
+      modelId: 'gpt-5.2-codex',
       model: 'gpt-5.2-codex',
       modelSettings: { reasoning: { effort: 'high' } },
       finalAnswerModelSettings: { reasoning: { effort: 'high' } },
@@ -181,6 +182,7 @@ describe('resolveModelForAgent', () => {
     const resolved = await resolveModelForAgent({ provider: 'anthropic', model: 'claude-sonnet-5' })
 
     expect(resolved).toEqual({
+      modelId: 'claude-sonnet-5',
       model: 'wrapped-sonnet',
       modelSettings: { retry: { maxRetries: 2 } },
       finalAnswerModelSettings: { retry: { maxRetries: 2 } },

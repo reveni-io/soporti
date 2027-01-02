@@ -1,3 +1,4 @@
+import { matchPath } from 'react-router-dom'
 import { ROUTES } from '../../router/constants.js'
 import { DASHBOARD_SECTION, INTEGRATIONS_SECTION, SECTIONS, SECTION_GROUPS } from './sections.js'
 import { sectionHref } from './section-href.js'
@@ -6,6 +7,12 @@ export function findSection(pathname) {
   const [path] = pathname.slice(ROUTES.ADMIN.length + 1).split('/')
 
   return SECTIONS.find(section => section.path === path) ?? DASHBOARD_SECTION
+}
+
+export function findSubpage(pathname) {
+  const subpages = findSection(pathname).subpages ?? []
+
+  return subpages.find(subpage => matchPath(subpage.route, pathname)) ?? null
 }
 
 function isIntegration(section) {

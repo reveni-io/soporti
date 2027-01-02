@@ -16,6 +16,12 @@ export default function SegmentedControl({ label, options, value, onChange }) {
         >
           {option.icon && <Icon name={option.icon} size={OPTION_ICON_SIZE} />}
           {option.label}
+          {option.count !== undefined && (
+            <>
+              {' '}
+              <span className="segmented__count">{option.count}</span>
+            </>
+          )}
         </button>
       ))}
     </div>

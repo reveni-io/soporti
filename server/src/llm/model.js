@@ -47,7 +47,12 @@ export async function resolveModelForAgent({
   ])
   const modelSettings = provider.modelSettings(resolved, { effort: resolvedEffort })
 
-  return { model, modelSettings, finalAnswerModelSettings: { ...modelSettings, ...provider.finalAnswerSettings() } }
+  return {
+    modelId: resolved,
+    model,
+    modelSettings,
+    finalAnswerModelSettings: { ...modelSettings, ...provider.finalAnswerSettings() },
+  }
 }
 
 export async function cacheBreakpoint({ channel = null } = {}) {

@@ -979,8 +979,144 @@ export const impersonations = pgTable('impersonations', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 })
 
+export const reviewedPullRequests = pgTable(
+  'reviewed_pull_requests',
+  {
+    id: serial('id').primaryKey(),
+    repoFullName: text('repo_full_name').notNull(),
+    prNumber: integer('pr_number').notNull(),
+    title: text('title').notNull().default(''),
+    branch: text('branch'),
+    changedFiles: integer('changed_files'),
+    additions: integer('additions'),
+    deletions: integer('deletions'),
+    headSha: text('head_sha'),
+    commitsSinceReview: integer('commits_since_review').default(0),
+    hasCommitsSinceReview: boolean('has_commits_since_review').notNull().default(false),
+    state: text('state').notNull().default('open'),
+    openedAt: timestamp('opened_at', { withTimezone: true }),
+    mergedAt: timestamp('merged_at', { withTimezone: true }),
+    closedAt: timestamp('closed_at', { withTimezone: true }),
+    githubUpdatedAt: timestamp('github_updated_at', { withTimezone: true }),
+    threadsReadAt: timestamp('threads_read_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  table => [uniqueIndex('reviewed_pull_requests_repo_number_idx').on(table.repoFullName, table.prNumber)]
+)
+
+export const prReviews = pgTable(
+  'pr_reviews',
+  {
+    id: serial('id').primaryKey(),
+    pullRequestId: integer('pull_request_id')
+      .notNull()
+      .references(() => reviewedPullRequests.id, { onDelete: 'cascade' }),
+    status: text('status').notNull(),
+    reason: text('reason'),
+    kind: text('kind'),
+    requestedBy: text('requested_by'),
+    requestedAt: timestamp('requested_at', { withTimezone: true }).notNull().defaultNow(),
+    startedAt: timestamp('started_at', { withTimezone: true }),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+    attempt: integer('attempt').notNull().default(0),
+    restarts: integer('restarts').notNull().default(0),
+    step: text('step'),
+    steps: jsonb('steps').notNull().default([]),
+    passes: jsonb('passes').notNull().default([]),
+    checksDone: integer('checks_done').notNull().default(0),
+    checksTotal: integer('checks_total').notNull().default(0),
+    headSha: text('head_sha'),
+    isPrHead: boolean('is_pr_head'),
+    model: text('model'),
+    inputTokens: integer('input_tokens').notNull().default(0),
+    outputTokens: integer('output_tokens').notNull().default(0),
+    cachedInputTokens: integer('cached_input_tokens').notNull().default(0),
+    cacheWriteTokens: integer('cache_write_tokens').notNull().default(0),
+    summary: text('summary'),
+    risk: text('risk'),
+    effort: integer('effort'),
+    ciState: text('ci_state'),
+    standards: jsonb('standards').notNull().default([]),
+    stories: jsonb('stories').notNull().default([]),
+    approved: boolean('approved'),
+    reviewUrl: text('review_url'),
+    recovered: boolean('recovered').notNull().default(false),
+    textFindings: integer('text_findings'),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  table => [
+    index('pr_reviews_pull_request_idx').on(table.pullRequestId),
+    index('pr_reviews_status_idx').on(table.status),
+  ]
+)
+
+export const prReviewFindings = pgTable(
+  'pr_review_findings',
+  {
+    id: serial('id').primaryKey(),
+    reviewId: integer('review_id')
+      .notNull()
+      .references(() => prReviews.id, { onDelete: 'cascade' }),
+    proposedSeverity: text('proposed_severity'),
+    finalSeverity: text('final_severity'),
+    category: text('category').notNull(),
+    lens: text('lens'),
+    path: text('path').notNull(),
+    startLine: integer('start_line'),
+    line: integer('line'),
+    title: text('title').notNull(),
+    body: text('body').notNull(),
+    suggestion: text('suggestion'),
+    fixPrompt: text('fix_prompt').notNull(),
+    evidence: text('evidence'),
+    placement: text('placement').notNull(),
+    dropReason: text('drop_reason'),
+    githubCommentId: text('github_comment_id'),
+    githubThreadId: text('github_thread_id'),
+    threadResolvedBy: text('thread_resolved_by'),
+    threadResolvedAt: timestamp('thread_resolved_at', { withTimezone: true }),
+    fixedCheckedSha: text('fixed_checked_sha'),
+    fixedCheckedAt: timestamp('fixed_checked_at', { withTimezone: true }),
+    checks: jsonb('checks').notNull().default([]),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  table => [
+    index('pr_review_findings_review_idx').on(table.reviewId),
+    index('pr_review_findings_comment_idx').on(table.githubCommentId),
+  ]
+)
+
+export const prReviewFindingReplies = pgTable(
+  'pr_review_finding_replies',
+  {
+    id: serial('id').primaryKey(),
+    findingId: integer('finding_id')
+      .notNull()
+      .references(() => prReviewFindings.id, { onDelete: 'cascade' }),
+    githubCommentId: text('github_comment_id').notNull(),
+    author: text('author').notNull(),
+    body: text('body').notNull(),
+    url: text('url'),
+    githubCreatedAt: timestamp('github_created_at', { withTimezone: true }).notNull(),
+    githubUpdatedAt: timestamp('github_updated_at', { withTimezone: true }).notNull(),
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+    authorAssociation: text('author_association'),
+    decision: text('decision'),
+    readStartedAt: timestamp('read_started_at', { withTimezone: true }),
+    readAttempts: integer('read_attempts').notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  table => [
+    uniqueIndex('pr_review_finding_replies_comment_idx').on(table.githubCommentId),
+    index('pr_review_finding_replies_finding_idx').on(table.findingId),
+  ]
+)
+
 export const reviewJobs = pgTable('review_jobs', {
   id: serial('id').primaryKey(),
+  reviewId: integer('review_id').references(() => prReviews.id, { onDelete: 'set null' }),
   dedupeKey: text('dedupe_key').notNull().unique(),
   supersedeKey: text('supersede_key'),
   job: jsonb('job').notNull(),

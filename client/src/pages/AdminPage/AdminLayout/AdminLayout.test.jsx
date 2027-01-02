@@ -1,8 +1,14 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, generatePath } from 'react-router-dom'
 import AdminLayout from './AdminLayout.jsx'
+import { ROUTES } from '../../../router/constants.js'
+
+const { NAMED_REVIEW_ID, REVIEW_NAME } = vi.hoisted(() => ({ NAMED_REVIEW_ID: '40', REVIEW_NAME: 'acme/shop#1284' }))
+const UNNAMED_REVIEW_ID = '41'
+const REVIEWS_SECTION_LABEL = 'PR reviews'
+const UNNAMED_REVIEW_LABEL = 'Review'
 
 vi.mock('../AdminStats/AdminStats.jsx', () => ({
   default: ({ setupStatus }) => <div data-testid="admin-stats">{setupStatus ? 'status loaded' : 'no status'}</div>,
@@ -19,6 +25,33 @@ vi.mock('../AdminAuthentication/AdminAuthentication.jsx', () => ({
 vi.mock('../AdminGuards/AdminGuards.jsx', () => ({
   default: () => <div data-testid="admin-guards" />,
 }))
+
+vi.mock('../AdminReviews/ReviewPage/ReviewPage.jsx', async () => {
+  const { useEffect } = await import('react')
+  const { useParams } = await import('react-router-dom')
+
+  function ReviewPage({ token, onLabel }) {
+    const { reviewId } = useParams()
+
+    useEffect(() => onLabel(reviewId === NAMED_REVIEW_ID ? REVIEW_NAME : null), [onLabel, reviewId])
+
+    return <div data-testid="review-page">{token}</div>
+  }
+
+  return { default: ReviewPage }
+})
+
+vi.mock('../AdminReviews/PullRequestPage/PullRequestPage.jsx', async () => {
+  const { useParams } = await import('react-router-dom')
+
+  function PullRequestPage({ token }) {
+    const { owner, repo, prNumber } = useParams()
+
+    return <div data-testid="pull-request-page">{`${token} ${owner}/${repo}#${prNumber}`}</div>
+  }
+
+  return { default: PullRequestPage }
+})
 
 vi.mock('../AdminSentry/AdminSentry.jsx', () => ({
   default: ({ token }) => <div data-testid="admin-sentry">{token}</div>,
@@ -208,6 +241,67 @@ describe('AdminLayout', () => {
     )
 
     expect(await screen.findByTestId('admin-stats')).toBeInTheDocument()
+  })
+
+  it('opens a review inside PR reviews with its own heading and its name in the breadcrumb', async () => {
+    render(
+      <MemoryRouter initialEntries={[generatePath(ROUTES.ADMIN_REVIEW, { reviewId: NAMED_REVIEW_ID })]}>
+        <Routes>
+          <Route path="/admin/*" element={<AdminLayout token="tok" user={ADMIN} onLogout={vi.fn()} />} />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    expect(await screen.findByTestId('review-page')).toHaveTextContent('tok')
+    expect(screen.queryByRole('heading', { level: 1, name: REVIEWS_SECTION_LABEL })).not.toBeInTheDocument()
+    expect(screen.getByText(REVIEW_NAME)).toHaveAttribute('aria-current', 'page')
+    expect(
+      within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole('link', { name: REVIEWS_SECTION_LABEL })
+    ).toHaveAttribute('href', ROUTES.ADMIN_REVIEWS)
+  })
+
+  it('names a review that has not loaded yet as a review, with the way back to PR reviews', async () => {
+    render(
+      <MemoryRouter initialEntries={[generatePath(ROUTES.ADMIN_REVIEW, { reviewId: UNNAMED_REVIEW_ID })]}>
+        <Routes>
+          <Route path="/admin/*" element={<AdminLayout token="tok" user={ADMIN} onLogout={vi.fn()} />} />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    const breadcrumb = within(await screen.findByRole('navigation', { name: 'Breadcrumb' }))
+
+    expect(await screen.findByTestId('review-page')).toBeInTheDocument()
+    expect(breadcrumb.getAllByRole('listitem').map(crumb => crumb.textContent)).toEqual([
+      'Admin',
+      REVIEWS_SECTION_LABEL,
+      UNNAMED_REVIEW_LABEL,
+    ])
+    expect(breadcrumb.getByText(UNNAMED_REVIEW_LABEL)).toHaveAttribute('aria-current', 'page')
+    expect(breadcrumb.getByRole('link', { name: REVIEWS_SECTION_LABEL })).toHaveAttribute('href', ROUTES.ADMIN_REVIEWS)
+  })
+
+  it('opens a pull request by its repository and number inside PR reviews, named as one until it loads', async () => {
+    render(
+      <MemoryRouter
+        initialEntries={[generatePath(ROUTES.ADMIN_PULL_REQUEST, { owner: 'acme', repo: 'shop', prNumber: '1284' })]}
+      >
+        <Routes>
+          <Route path="/admin/*" element={<AdminLayout token="tok" user={ADMIN} onLogout={vi.fn()} />} />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    const breadcrumb = within(await screen.findByRole('navigation', { name: 'Breadcrumb' }))
+
+    expect(await screen.findByTestId('pull-request-page')).toHaveTextContent('tok acme/shop#1284')
+    expect(screen.queryByTestId('review-page')).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 1, name: REVIEWS_SECTION_LABEL })).not.toBeInTheDocument()
+    expect(breadcrumb.getAllByRole('listitem').map(crumb => crumb.textContent)).toEqual([
+      'Admin',
+      REVIEWS_SECTION_LABEL,
+      'Pull request',
+    ])
   })
 
   it('still renders every section when the setup status cannot be read', async () => {

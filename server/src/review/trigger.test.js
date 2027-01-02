@@ -1,22 +1,24 @@
 import { describe, it, expect } from 'vitest'
-import { detectTrigger } from './trigger.js'
+import { detectPullRequestChange, detectTrigger } from './trigger.js'
 
 const REVIEWER = 'soporti-bot'
 const LABEL = 'soporti-review'
 const DEBOUNCE_MS = 120_000
+const AUTHOR = 'dev-user'
 
 function basePayload(overrides = {}) {
   return {
     action: 'review_requested',
     requested_reviewer: { login: 'soporti-bot' },
     repository: { full_name: 'acme-io/app' },
+    sender: { login: 'lead-user' },
     pull_request: {
       number: 42,
       state: 'open',
       draft: false,
       title: 'Add checkout retries',
       body: 'Retries the payment call three times.',
-      user: { login: 'dev-user' },
+      user: { login: AUTHOR },
       head: { sha: 'abc123' },
       base: { ref: 'main' },
       additions: 10,
@@ -55,11 +57,29 @@ describe('detectTrigger', () => {
       prNumber: 42,
       headSha: 'abc123',
       baseRef: 'main',
-      authorLogin: 'dev-user',
+      authorLogin: AUTHOR,
       changedLines: 12,
       dedupeKey: 'acme-io/app#42@abc123',
       supersedeKey: 'acme-io/app#42',
     })
+  })
+
+  it.each([
+    ['a review request', basePayload()],
+    ['a label', basePayload({ action: 'labeled', label: { name: LABEL } })],
+  ])('records who asked for %s, not who wrote the PR', (_label, payload) => {
+    expect(detect(payload)).toMatchObject({ requestedBy: 'lead-user', authorLogin: AUTHOR })
+  })
+
+  it.each([
+    ['a review request', basePayload({ sender: { login: AUTHOR.toUpperCase() } })],
+    ['a label', basePayload({ action: 'labeled', label: { name: LABEL }, sender: { login: AUTHOR } })],
+  ])('names nobody as who asked for %s that the author of the pull request made', (_label, payload) => {
+    expect(detect(payload)).toMatchObject({ requestedBy: null, authorLogin: AUTHOR })
+  })
+
+  it('records who pushed as the one asking for the review of a push', () => {
+    expect(detectPush(pushPayload())).toMatchObject({ requestedBy: 'lead-user' })
   })
 
   it('matches the reviewer login case-insensitively', () => {
@@ -172,5 +192,41 @@ describe('detectTrigger', () => {
   it('ignores a push when no review label is configured', () => {
     const trigger = detectTrigger({ eventName: 'pull_request', payload: pushPayload(), reviewOnPush: true })
     expect(trigger).toBeNull()
+  })
+})
+
+describe('detectPullRequestChange', () => {
+  function changePayload(action, overrides = {}) {
+    return {
+      action,
+      repository: { full_name: 'acme/shop' },
+      pull_request: { number: 12, state: 'closed', merged_at: '2026-12-31T09:30:00Z', head: { sha: 'c0ffee1' } },
+      ...overrides,
+    }
+  }
+
+  it.each(['closed', 'reopened', 'edited', 'synchronize'])('reports a %s pull request', action => {
+    const payload = changePayload(action)
+
+    expect(detectPullRequestChange({ eventName: 'pull_request', payload })).toEqual({
+      action,
+      repoFullName: 'acme/shop',
+      pr: payload.pull_request,
+    })
+  })
+
+  it('ignores other actions, other events and malformed payloads', () => {
+    expect(detectPullRequestChange({ eventName: 'pull_request', payload: changePayload('labeled') })).toBeNull()
+    expect(detectPullRequestChange({ eventName: 'issue_comment', payload: changePayload('closed') })).toBeNull()
+    expect(
+      detectPullRequestChange({
+        eventName: 'pull_request',
+        payload: changePayload('closed', { repository: { full_name: 'acme/shop/../x' } }),
+      })
+    ).toBeNull()
+    expect(
+      detectPullRequestChange({ eventName: 'pull_request', payload: changePayload('closed', { pull_request: null }) })
+    ).toBeNull()
+    expect(detectPullRequestChange({ eventName: 'pull_request', payload: null })).toBeNull()
   })
 })

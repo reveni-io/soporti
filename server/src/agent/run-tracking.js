@@ -26,6 +26,14 @@ export function traceAgentRun(
   })
 }
 
+function withUsage(err) {
+  const usage = extractUsage(err?.state?.usage)
+
+  if (usage) err.usage = usage
+
+  return err
+}
+
 export async function trackAgentRun(
   {
     channel,
@@ -46,23 +54,24 @@ export async function trackAgentRun(
   } catch (err) {
     if (!signal?.aborted) await recordAgentRun({ channel, status: RUN_STATUS_ERROR, subject, userId })
 
-    throw err
+    throw withUsage(err)
   }
 
   const durationMs = Date.now() - startTime
   const failure = failureReason?.(result) ?? null
+  const usage = sumUsage([extractUsage(result?.state?.usage), ...nestedUsage])
 
   await recordAgentRun({
     channel,
     status: failure ? RUN_STATUS_ERROR : RUN_STATUS_OK,
     subject,
     userId,
-    usage: sumUsage([extractUsage(result?.state?.usage), ...nestedUsage]),
+    usage,
     durationMs,
     tools: [...toolNamesFromResult(result), ...toolNames(nestedToolCalls)],
   })
 
-  if (failure) throw new Error(failure)
+  if (failure) throw Object.assign(new Error(failure), { usage })
 
-  return { result, durationMs }
+  return { result, durationMs, usage }
 }

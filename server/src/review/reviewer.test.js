@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { REVIEW_TURN_LIMIT_ERROR } from '../constants.js'
 
 const mockGetPullRequest = vi.fn()
 const mockListPullRequestFiles = vi.fn()
@@ -11,6 +12,8 @@ const mockCreateIssueReaction = vi.fn()
 const mockDeleteIssueReaction = vi.fn()
 const mockUpdateReviewComment = vi.fn()
 const mockResolveReviewThread = vi.fn()
+const mockListCommentsOfReview = vi.fn()
+const mockListReviewThreads = vi.fn()
 const mockRunReviewTeam = vi.fn()
 const mockAcquire = vi.fn()
 const mockRelease = vi.fn()
@@ -27,6 +30,8 @@ vi.mock('../github/client.js', () => ({
   deleteIssueReaction: mockDeleteIssueReaction,
   updateReviewComment: mockUpdateReviewComment,
   resolveReviewThread: mockResolveReviewThread,
+  listCommentsOfReview: mockListCommentsOfReview,
+  listReviewThreads: mockListReviewThreads,
 }))
 
 vi.mock('./team.js', () => ({
@@ -56,7 +61,8 @@ vi.mock('./ci-status.js', () => ({
 }))
 
 const mockLoadStandards = vi.fn()
-vi.mock('./standards.js', () => ({
+vi.mock('./standards.js', async importOriginal => ({
+  ...(await importOriginal()),
   loadStandards: mockLoadStandards,
 }))
 
@@ -94,7 +100,35 @@ const mockStat = vi.fn()
 const mockReadFile = vi.fn()
 vi.mock('node:fs/promises', () => ({ stat: mockStat, readFile: mockReadFile }))
 
+const mockUpdateRunningReview = vi.fn()
+const mockCompleteRunningReview = vi.fn()
+const mockUpdateStoredPullRequest = vi.fn()
+vi.mock('../db/pr-reviews.js', () => ({
+  updateRunningReview: mockUpdateRunningReview,
+  completeRunningReview: mockCompleteRunningReview,
+  updateStoredPullRequest: mockUpdateStoredPullRequest,
+}))
+
+const mockSaveReviewFindings = vi.fn()
+const mockSaveCheckedFixes = vi.fn()
+vi.mock('../db/pr-review-findings.js', () => ({
+  saveReviewFindings: mockSaveReviewFindings,
+  saveCheckedFixes: mockSaveCheckedFixes,
+}))
+
+const mockSaveFindingThreads = vi.fn()
+vi.mock('./thread-reading.js', () => ({ saveFindingThreads: mockSaveFindingThreads }))
+
 const { runReview } = await import('./reviewer.js')
+
+const REVIEW_RUN = { id: 40, attempt: 1 }
+const REVIEW_URL = 'https://github.com/acme/shop/pull/7#pullrequestreview-1'
+const REVIEW_MODEL_ID = 'claude-haiku-5-5'
+const ABORT_SETTLE_MS = 20
+const PROGRESS_WRITE_SETTLE_MS = 5
+const TURN_LIMIT_ERROR = Object.assign(new Error('turns'), { code: REVIEW_TURN_LIMIT_ERROR, maxTurns: 50 })
+const GITHUB_ERROR = Object.assign(new Error('Bad gateway'), { name: 'HttpError', status: 502 })
+const COULD_NOT_COMPLETE_RE = /could not complete/i
 
 const PATCH = [
   '@@ -8,4 +10,5 @@ function checkout() {',
@@ -179,9 +213,14 @@ function reviewed({ findings = [], passes = PASSES, ...overview } = {}, reviewed
   return { overview: overviewOutput(overview), candidates: findings, passes, reviewedPaths: new Set(reviewedPaths) }
 }
 
+function unchecked(proposed) {
+  return { proposed, finding: proposed, votes: [], dropReason: null }
+}
+
 function verified(findings, stats = {}) {
   return {
     findings,
+    outcomes: findings.map(unchecked),
     stats: {
       proposed: findings.length,
       confirmed: findings.length,
@@ -783,7 +822,7 @@ describe('runReview', () => {
     setupHappyPath()
     mockRunReviewTeam.mockRejectedValue(
       Object.assign(new Error('The review hit the turn limit of 50 turns.'), {
-        code: 'REVIEW_TURN_LIMIT',
+        code: REVIEW_TURN_LIMIT_ERROR,
         maxTurns: 50,
       })
     )
@@ -1099,6 +1138,20 @@ describe('fixed threads', () => {
     )
   })
 
+  it('saves the commit it checked on the findings of the threads it resolved, not on the ones GitHub refused', async () => {
+    setupReReview({ fixedThreads: ['T1', 'T2'] })
+    mockResolveReviewThread.mockRejectedValueOnce(new Error('Resource not accessible by integration'))
+    mockSaveCheckedFixes.mockResolvedValue(undefined)
+
+    await runReview(trigger(), { logger: silentLogger, reviewerLogin: 'soporti-bot', review: REVIEW_RUN })
+
+    expect(mockSaveCheckedFixes).toHaveBeenCalledTimes(1)
+    expect(mockSaveCheckedFixes).toHaveBeenCalledWith([OPEN_THREADS[1]], { headSha: 'deadbeef' })
+    expect(mockSaveCheckedFixes.mock.invocationCallOrder[0]).toBeGreaterThan(
+      mockResolveReviewThread.mock.invocationCallOrder[1]
+    )
+  })
+
   it('resolves nothing when the review cannot be posted', async () => {
     setupReReview({ fixedThreads: ['T1'] })
     mockCreatePullRequestReview.mockRejectedValue(Object.assign(new Error('Server Error'), { status: 500 }))
@@ -1375,6 +1428,7 @@ describe('finding verification', () => {
       diffBaseSha: null,
       toolkit: teamCall().toolkit,
       signal: controller.signal,
+      progress: teamCall().progress,
       logger: silentLogger,
     })
   })
@@ -1806,5 +1860,385 @@ describe('walkthrough comment', () => {
 
     expect(mockCreateIssueComment).toHaveBeenCalledTimes(1)
     expect(mockCreatePullRequestReview).not.toHaveBeenCalled()
+  })
+})
+
+describe('runReview record', () => {
+  function statusWrites() {
+    const calls = [...mockUpdateRunningReview.mock.calls, ...mockCompleteRunningReview.mock.calls]
+
+    return calls.map(([, fields]) => fields).filter(fields => fields.status)
+  }
+
+  function finalWrite() {
+    const [final] = statusWrites()
+
+    return final
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockUpdateRunningReview.mockResolvedValue(undefined)
+    mockCompleteRunningReview.mockResolvedValue(undefined)
+    mockUpdateStoredPullRequest.mockResolvedValue({ id: 5, state: 'open' })
+    mockSaveReviewFindings.mockResolvedValue(undefined)
+    mockListCommentsOfReview.mockResolvedValue([])
+    mockListReviewThreads.mockResolvedValue({ threads: [] })
+  })
+
+  function savedFindings() {
+    return mockSaveReviewFindings.mock.calls[0][1]
+  }
+
+  it('saves every finding the review proposed once it is posted and before it ends, the dropped ones too', async () => {
+    const posted = finding()
+    const refuted = finding({ line: 12, title: 'Refuted.' })
+    setupHappyPath({ findings: [posted, refuted] })
+    mockVerifyFindings.mockResolvedValue({
+      ...verified([posted], { proposed: 2, dropped: 1 }),
+      outcomes: [unchecked(posted), { proposed: refuted, finding: null, votes: [], dropReason: 'rejected' }],
+    })
+
+    await runReview(trigger(), { logger: silentLogger, review: REVIEW_RUN })
+
+    const [saveOrder] = mockSaveReviewFindings.mock.invocationCallOrder
+
+    expect(mockSaveReviewFindings).toHaveBeenCalledTimes(1)
+    expect(mockSaveReviewFindings.mock.calls[0][0]).toBe(REVIEW_RUN)
+    expect(savedFindings().map(({ title, placement, dropReason }) => [title, placement, dropReason])).toEqual([
+      ['sumItems throws on an empty cart.', 'thread', null],
+      ['Refuted.', 'dropped', 'rejected'],
+    ])
+    expect(saveOrder).toBeGreaterThan(mockCreatePullRequestReview.mock.invocationCallOrder[0])
+    expect(saveOrder).toBeLessThan(mockCompleteRunningReview.mock.invocationCallOrder[0])
+  })
+
+  it('saves the threads its history read under the stored PR before the team looks for findings', async () => {
+    setupHappyPath()
+    const reading = { readAt: new Date('2027-01-01T10:00:00Z'), threads: [{ id: 'PRRT_a', comments: [] }] }
+    mockLoadReviewHistory.mockResolvedValue({ ...reReviewHistory(), reading })
+
+    await runReview(trigger(), { logger: silentLogger, reviewerLogin: 'soporti-bot', review: REVIEW_RUN })
+
+    expect(mockSaveFindingThreads).toHaveBeenCalledTimes(1)
+    expect(mockSaveFindingThreads).toHaveBeenCalledWith(5, reading, { reviewerLogin: 'soporti-bot' })
+    expect(mockSaveFindingThreads.mock.invocationCallOrder[0]).toBeLessThan(
+      mockRunReviewTeam.mock.invocationCallOrder[0]
+    )
+  })
+
+  it('links each finding with a thread to the comment its review posted and the thread that comment opened', async () => {
+    setupHappyPath({ findings: [finding(), finding({ title: 'Wrong label.', severity: 'minor' })] })
+    mockCreatePullRequestReview.mockResolvedValue({ id: 4100, html_url: REVIEW_URL })
+    mockListCommentsOfReview.mockImplementation(async () => {
+      return postedReview()
+        .comments.map(({ path, body }, index) => ({ id: 4224005529 + index, path, body }))
+        .reverse()
+    })
+    mockListReviewThreads.mockResolvedValue({
+      threads: [
+        { id: 'PRRT_label', comments: [{ databaseId: '4224005530' }] },
+        { id: 'PRRT_empty', comments: [{ databaseId: '4224005529' }] },
+      ],
+    })
+
+    await runReview(trigger(), { logger: silentLogger, review: REVIEW_RUN })
+
+    expect(mockListCommentsOfReview).toHaveBeenCalledTimes(1)
+    expect(mockListCommentsOfReview).toHaveBeenCalledWith('acme-io/app', 7, 4100)
+    expect(mockSaveReviewFindings).toHaveBeenCalledTimes(1)
+    expect(mockSaveReviewFindings.mock.calls[0][0]).toBe(REVIEW_RUN)
+    expect(
+      savedFindings().map(({ title, githubCommentId, githubThreadId }) => [title, githubCommentId, githubThreadId])
+    ).toEqual([
+      ['sumItems throws on an empty cart.', '4224005529', 'PRRT_empty'],
+      ['Wrong label.', '4224005530', 'PRRT_label'],
+    ])
+  })
+
+  it('still saves the findings with a thread, without ids, when GitHub cannot list what the review posted', async () => {
+    setupHappyPath({ findings: [finding()] })
+    mockListCommentsOfReview.mockRejectedValue(GITHUB_ERROR)
+
+    await runReview(trigger(), { logger: silentLogger, review: REVIEW_RUN })
+
+    expect(mockSaveReviewFindings).toHaveBeenCalledTimes(1)
+    expect(mockSaveReviewFindings.mock.calls[0][0]).toBe(REVIEW_RUN)
+    expect(savedFindings()).toEqual([
+      expect.objectContaining({ placement: 'thread', githubCommentId: null, githubThreadId: null }),
+    ])
+    expect(finalWrite()).toMatchObject({ status: 'done' })
+  })
+
+  it('saves the comments GitHub rejected as posted in the review text, without asking GitHub for their threads', async () => {
+    setupHappyPath({ findings: [finding()] })
+    mockCreatePullRequestReview
+      .mockRejectedValueOnce(Object.assign(new Error('Unprocessable'), { status: 422 }))
+      .mockResolvedValueOnce({ id: 2, html_url: REVIEW_URL })
+
+    await runReview(trigger(), { logger: silentLogger, review: REVIEW_RUN })
+
+    expect(mockSaveReviewFindings).toHaveBeenCalledTimes(1)
+    expect(mockSaveReviewFindings.mock.calls[0][0]).toBe(REVIEW_RUN)
+    expect(savedFindings().map(({ placement }) => placement)).toEqual(['inline_in_body'])
+    expect(mockListCommentsOfReview).not.toHaveBeenCalled()
+    expect(mockListReviewThreads).not.toHaveBeenCalled()
+  })
+
+  it('still ends the review as done when its findings cannot be saved', async () => {
+    setupHappyPath({ findings: [finding()] })
+    mockSaveReviewFindings.mockRejectedValue(new Error('db down'))
+    const logger = { log: vi.fn(), warn: vi.fn(), error: vi.fn() }
+
+    await runReview(trigger(), { logger, review: REVIEW_RUN })
+
+    expect(mockCreatePullRequestReview).toHaveBeenCalledTimes(1)
+    expect(mockCreatePullRequestReview).toHaveBeenCalledWith(
+      'acme-io/app',
+      7,
+      expect.objectContaining({
+        commitId: 'deadbeef',
+        comments: [expect.objectContaining({ path: 'src/checkout.js', line: 11 })],
+      })
+    )
+    expect(finalWrite()).toMatchObject({ status: 'done' })
+    expect(logger.error).toHaveBeenCalledTimes(1)
+    expect(logger.error).toHaveBeenCalledWith(
+      `[review] Failed to save the findings of review ${REVIEW_RUN.id}:`,
+      expect.objectContaining({ message: 'db down' })
+    )
+  })
+
+  it('stores what GitHub says about the PR as soon as it loads it', async () => {
+    setupHappyPath()
+
+    await runReview(trigger(), { logger: silentLogger, review: REVIEW_RUN })
+
+    expect(mockUpdateStoredPullRequest).toHaveBeenCalledTimes(1)
+    expect(mockUpdateStoredPullRequest).toHaveBeenCalledWith('acme-io/app', prData())
+  })
+
+  it('stores a PR merged before its review started as merged', async () => {
+    const merged = prData({ state: 'closed', merged_at: '2026-12-31T09:30:00Z' })
+    setupHappyPath({ pr: merged })
+
+    await runReview(trigger(), { logger: silentLogger, review: REVIEW_RUN })
+
+    expect(mockUpdateStoredPullRequest).toHaveBeenCalledTimes(1)
+    expect(mockUpdateStoredPullRequest).toHaveBeenCalledWith('acme-io/app', merged)
+    expect(statusWrites()).toEqual([expect.objectContaining({ status: 'cancelled', reason: 'pr_closed' })])
+  })
+
+  it('records the review as done once posted, with the link to it on GitHub and what it used', async () => {
+    setupHappyPath()
+    mockLoadStandards.mockResolvedValue({
+      documents: [{ path: 'AGENTS.md', content: 'Use tokens.' }],
+      notInlined: [{ path: 'docs/css.md', size: 90_000 }],
+    })
+    mockCreatePullRequestReview.mockResolvedValue({ id: 1, html_url: REVIEW_URL })
+    mockLoadSpec.mockResolvedValue({
+      configured: true,
+      stories: [
+        {
+          id: 4120,
+          story: { name: 'Cart scroll', story_type: 'feature', state: 'Started', description: '', tasks: [] },
+        },
+        { id: 4121, story: null },
+      ],
+    })
+    mockLoadCiStatus.mockResolvedValue({
+      checks: [
+        { name: 'lint', state: 'pending', result: 'queued', details: '' },
+        { name: 'test', state: 'completed', result: 'success', details: '' },
+      ],
+      incomplete: false,
+    })
+
+    await runReview(trigger(), { logger: silentLogger, review: REVIEW_RUN })
+
+    expect(mockCreatePullRequestReview).toHaveBeenCalledTimes(1)
+    expect(statusWrites()).toHaveLength(1)
+    expect(mockCompleteRunningReview).toHaveBeenCalledTimes(1)
+    expect(mockCompleteRunningReview).toHaveBeenCalledWith(REVIEW_RUN, finalWrite())
+    expect(finalWrite()).toMatchObject({
+      status: 'done',
+      step: 'posting',
+      headSha: 'deadbeef',
+      isPrHead: true,
+      summary: 'Recomputes the checkout total from the cart items.',
+      risk: 'low',
+      effort: 2,
+      ciState: 'pending',
+      standards: ['AGENTS.md', 'docs/css.md'],
+      stories: [4120],
+      approved: false,
+      reviewUrl: REVIEW_URL,
+      finishedAt: expect.any(Date),
+    })
+    expect(finalWrite().steps.map(entry => entry.name)).toEqual(['code', 'reading', 'finding', 'checking', 'posting'])
+    expect(finalWrite().steps.every(entry => Number.isInteger(entry.durationMs))).toBe(true)
+  })
+
+  it.each([
+    [9, 5],
+    [0, 1],
+  ])('stores an effort of %i as %i, the level the walkthrough shows', async (effort, stored) => {
+    setupHappyPath()
+    mockRunReviewTeam.mockResolvedValue(reviewed({ effort }))
+
+    await runReview(trigger(), { logger: silentLogger, review: REVIEW_RUN })
+
+    expect(statusWrites()).toHaveLength(1)
+    expect(finalWrite()).toMatchObject({ status: 'done', effort: stored })
+  })
+
+  it('takes the link from the body-only review when GitHub rejects the inline comments', async () => {
+    setupHappyPath({ findings: [finding()] })
+    mockCreatePullRequestReview
+      .mockRejectedValueOnce(Object.assign(new Error('Unprocessable'), { status: 422 }))
+      .mockResolvedValueOnce({ id: 2, html_url: REVIEW_URL })
+
+    await runReview(trigger(), { logger: silentLogger, review: REVIEW_RUN })
+
+    expect(mockCreatePullRequestReview).toHaveBeenCalledTimes(2)
+    expect(finalWrite()).toMatchObject({ status: 'done', reviewUrl: REVIEW_URL, risk: 'medium' })
+  })
+
+  it('records an approval and that it read the default branch when the PR could not be downloaded', async () => {
+    setupHappyPath({ verdict: 'approve' })
+    mockAcquireWorktree.mockRejectedValue(new Error('fetch failed'))
+
+    await runReview(trigger(), { logger: silentLogger, review: REVIEW_RUN })
+
+    expect(finalWrite()).toMatchObject({ status: 'done', approved: true, isPrHead: false })
+  })
+
+  it('records the passes, checks, model and tokens the team and the verifiers report', async () => {
+    setupHappyPath({ findings: [finding()] })
+    mockRunReviewTeam.mockImplementation(async ({ progress }) => {
+      progress.planPasses([{ lens: 'security', part: null, parts: null, paths: null }])
+      progress.startPass(0)({ status: 'completed', proposed: 1 })
+      progress.addUsage({
+        modelId: REVIEW_MODEL_ID,
+        usage: { requests: 2, inputTokens: 900, outputTokens: 40, cachedInputTokens: 700, cacheWriteTokens: 0 },
+      })
+
+      return reviewed({ findings: [finding()] })
+    })
+    mockVerifyFindings.mockImplementation(async (proposed, { progress }) => {
+      progress.planChecks(3)
+      progress.checkDone()
+
+      return verified(proposed)
+    })
+
+    await runReview(trigger(), { logger: silentLogger, review: REVIEW_RUN })
+
+    expect(finalWrite()).toMatchObject({
+      passes: [{ lens: 'security', status: 'completed', proposed: 1 }],
+      checksTotal: 3,
+      checksDone: 1,
+      model: REVIEW_MODEL_ID,
+      inputTokens: 900,
+      cachedInputTokens: 700,
+      outputTokens: 40,
+    })
+  })
+
+  it.each([
+    [
+      'the model did not answer while it looked for problems',
+      () => mockRunReviewTeam.mockRejectedValue(new Error('overloaded')),
+      { step: 'finding', reason: 'model_unavailable' },
+    ],
+    [
+      'it ran out of turns',
+      () => mockRunReviewTeam.mockRejectedValue(TURN_LIMIT_ERROR),
+      { step: 'finding', reason: 'turn_limit' },
+    ],
+    [
+      'GitHub did not answer while it read the PR',
+      () => mockListPullRequestFiles.mockRejectedValue(GITHUB_ERROR),
+      { step: 'reading', reason: 'github_unavailable' },
+    ],
+    [
+      'something else broke while it read the PR',
+      () => mockListPullRequestFiles.mockRejectedValue(new Error('boom')),
+      { step: 'reading', reason: 'other' },
+    ],
+  ])('records the step and the cause of a failure when %s', async (_label, breakIt, expected) => {
+    setupHappyPath()
+    breakIt()
+
+    await runReview(trigger(), { logger: silentLogger, review: REVIEW_RUN })
+
+    expect(statusWrites()).toEqual([expect.objectContaining({ status: 'failed', ...expected })])
+    expect(mockCreateIssueComment).toHaveBeenCalledWith('acme-io/app', 7, expect.stringMatching(COULD_NOT_COMPLETE_RE))
+  })
+
+  it('records the review as cancelled when the PR is no longer open at its turn', async () => {
+    setupHappyPath({ pr: prData({ state: 'closed' }) })
+
+    await runReview(trigger(), { logger: silentLogger, review: REVIEW_RUN })
+
+    expect(statusWrites()).toEqual([
+      expect.objectContaining({ status: 'cancelled', reason: 'pr_closed', finishedAt: expect.any(Date) }),
+    ])
+  })
+
+  it('leaves an aborted review as it is, for the request that replaced it or the task that resumes it to decide', async () => {
+    setupHappyPath()
+    const controller = new AbortController()
+    mockRunReviewTeam.mockImplementation(async () => {
+      controller.abort()
+      throw new DOMException('This operation was aborted', 'AbortError')
+    })
+
+    await runReview(trigger(), { logger: silentLogger, signal: controller.signal, review: REVIEW_RUN })
+    await new Promise(resolve => setTimeout(resolve, ABORT_SETTLE_MS))
+
+    expect(statusWrites()).toHaveLength(0)
+  })
+
+  it('records nothing for a job queued before reviews were recorded', async () => {
+    setupHappyPath()
+
+    await runReview(trigger(), { logger: silentLogger })
+
+    expect(mockCreatePullRequestReview).toHaveBeenCalledTimes(1)
+    expect(mockUpdateRunningReview).not.toHaveBeenCalled()
+    expect(mockCompleteRunningReview).not.toHaveBeenCalled()
+    expect(mockUpdateStoredPullRequest).not.toHaveBeenCalled()
+  })
+
+  it('still posts the review and logs when neither its PR, its progress nor its end can be saved', async () => {
+    setupHappyPath()
+    mockUpdateRunningReview.mockRejectedValue(new Error('db down'))
+    mockCompleteRunningReview.mockRejectedValue(new Error('db down'))
+    mockUpdateStoredPullRequest.mockRejectedValue(new Error('db down'))
+    mockRunReviewTeam.mockImplementation(async () => {
+      await new Promise(resolve => setTimeout(resolve, PROGRESS_WRITE_SETTLE_MS))
+
+      return reviewed()
+    })
+
+    const logger = { log: vi.fn(), warn: vi.fn(), error: vi.fn() }
+
+    await expect(runReview(trigger(), { logger, review: REVIEW_RUN })).resolves.toBeUndefined()
+
+    expect(mockCreatePullRequestReview).toHaveBeenCalledTimes(1)
+    expect(logger.error).toHaveBeenCalledTimes(3)
+    expect(logger.error).toHaveBeenCalledWith(
+      `[review] Failed to save the pull request of review ${REVIEW_RUN.id}:`,
+      expect.any(Error)
+    )
+    expect(logger.error).toHaveBeenCalledWith(
+      `[review] Failed to save the progress of review ${REVIEW_RUN.id}:`,
+      expect.any(Error)
+    )
+    expect(logger.error).toHaveBeenLastCalledWith(
+      `[review] Failed to save the end of review ${REVIEW_RUN.id}:`,
+      expect.any(Error)
+    )
   })
 })

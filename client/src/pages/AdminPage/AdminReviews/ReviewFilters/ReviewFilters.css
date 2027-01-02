@@ -1,0 +1,46 @@
+.review-filters {
+  display: flex;
+  flex: 1 1 20rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--sp2);
+}
+
+.review-filters__search {
+  position: relative;
+  flex: 1 1 12rem;
+  max-width: 17rem;
+}
+
+.review-filters__icon {
+  position: absolute;
+  top: 50%;
+  left: var(--sp3);
+  color: var(--text-secondary);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.input.review-filters__input {
+  width: 100%;
+  padding-left: var(--sp8);
+}
+
+.review-filters__repo {
+  flex: 0 1 11rem;
+}
+
+.review-filters__severity {
+  flex: 0 1 9rem;
+}
+
+@media (max-width: 768px) {
+  .review-filters__search {
+    max-width: none;
+  }
+
+  .review-filters__repo,
+  .review-filters__severity {
+    flex: 1 1 100%;
+  }
+}

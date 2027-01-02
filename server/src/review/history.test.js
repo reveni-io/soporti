@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 const mockListPullRequestReviews = vi.fn()
 const mockListReviewThreads = vi.fn()
@@ -15,6 +15,7 @@ vi.mock('../github/client.js', () => ({
 const { loadReviewHistory } = await import('./history.js')
 
 const silentLogger = { log: vi.fn(), warn: vi.fn(), error: vi.fn() }
+const READ_AT = new Date('2027-01-01T10:00:00Z')
 
 const PR_FILES = [{ filename: 'src/checkout.js' }, { filename: 'src/cart.js' }]
 
@@ -47,7 +48,7 @@ function thread(authors, overrides = {}) {
 
 function setup({ reviews = [], threads = [], comments = [], comparison = { status: 'ahead', files: [] } } = {}) {
   mockListPullRequestReviews.mockResolvedValue(reviews)
-  mockListReviewThreads.mockResolvedValue(threads)
+  mockListReviewThreads.mockResolvedValue({ threads })
   mockListIssueComments.mockResolvedValue(comments)
   mockCompareCommits.mockResolvedValue(comparison)
 }
@@ -72,6 +73,28 @@ describe('loadReviewHistory', () => {
       { commitId: 'first111', body: 'first summary' },
       { commitId: 'second33', body: 'second summary' },
     ])
+  })
+
+  describe('with a fixed clock', () => {
+    beforeEach(() => {
+      vi.useFakeTimers()
+      vi.setSystemTime(READ_AT)
+    })
+
+    afterEach(() => vi.useRealTimers())
+
+    it('hands back every thread it read with when the read started, so the review can save them', async () => {
+      const threads = [thread(['soporti-bot', 'dev']), thread(['alice'], { id: 'PRRT_2' })]
+      setup({ threads })
+      mockListReviewThreads.mockImplementation(async () => {
+        vi.setSystemTime(new Date('2027-01-01T10:00:03Z'))
+        return { threads }
+      })
+
+      const history = await loadReviewHistory(request(), { logger: silentLogger })
+
+      expect(history.reading).toEqual({ readAt: READ_AT, threads })
+    })
   })
 
   it('matches the reviewer login case-insensitively and ignoring the bot suffix', async () => {

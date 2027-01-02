@@ -1,11 +1,19 @@
 import { describe, it, expect } from 'vitest'
 import { detectMention } from './mention-trigger.js'
 
+const REVIEWER = 'soporti-bot'
+const PR_AUTHOR = 'pr-author'
+
 function issuePayload(overrides = {}) {
   return {
     action: 'created',
     repository: { full_name: 'acme-io/app' },
-    issue: { number: 7, pull_request: { url: 'https://api.github.com/repos/acme-io/app/pulls/7' } },
+    issue: {
+      number: 7,
+      title: 'Keep the cart scroll',
+      user: { login: PR_AUTHOR },
+      pull_request: { url: 'https://api.github.com/repos/acme-io/app/pulls/7' },
+    },
     comment: {
       id: 100,
       body: 'Hey @soporti-bot, does this match sc-1234?',
@@ -20,7 +28,7 @@ function reviewCommentPayload(overrides = {}) {
   return {
     action: 'created',
     repository: { full_name: 'acme-io/app' },
-    pull_request: { number: 7 },
+    pull_request: { number: 7, title: 'Round refunds down', user: { login: PR_AUTHOR } },
     comment: {
       id: 200,
       body: '@Soporti-Bot why is this rounded here?',
@@ -44,9 +52,11 @@ describe('detectMention', () => {
       channel: 'issue',
       repoFullName: 'acme-io/app',
       prNumber: 7,
+      title: 'Keep the cart scroll',
       commentId: 100,
       commentBody: 'Hey @soporti-bot, does this match sc-1234?',
       commentAuthor: 'dev',
+      requestedBy: 'dev',
       dedupeKey: 'acme-io/app#7@mention-100',
     })
   })
@@ -63,6 +73,7 @@ describe('detectMention', () => {
       channel: 'review_thread',
       repoFullName: 'acme-io/app',
       prNumber: 7,
+      title: 'Round refunds down',
       commentId: 200,
       path: 'src/refunds.js',
       line: 12,
@@ -129,8 +140,9 @@ describe('detectMention', () => {
       repoFullName: 'acme-io/app',
       prNumber: 7,
       headSha: 'HEAD',
+      requestedBy: 'dev',
       baseRef: '',
-      title: '',
+      title: 'Keep the cart scroll',
       body: '',
       authorLogin: '',
       draft: false,
@@ -138,6 +150,27 @@ describe('detectMention', () => {
       dedupeKey: 'acme-io/app#7@HEAD',
       supersedeKey: 'acme-io/app#7',
     })
+  })
+
+  it('names nobody as who asked when the author of the pull request asks a question or a review', () => {
+    const question = issuePayload()
+    question.comment.user = { login: PR_AUTHOR.toUpperCase() }
+    const command = issuePayload()
+    command.comment = { ...command.comment, body: `@${REVIEWER} review`, user: { login: PR_AUTHOR } }
+    const threadQuestion = reviewCommentPayload()
+    threadQuestion.comment.user = { login: PR_AUTHOR }
+
+    expect(detectMention({ eventName: 'issue_comment', payload: question, reviewerLogin: REVIEWER })).toMatchObject({
+      kind: 'mention',
+      requestedBy: null,
+    })
+    expect(detectMention({ eventName: 'issue_comment', payload: command, reviewerLogin: REVIEWER })).toMatchObject({
+      kind: 'mention_command',
+      requestedBy: null,
+    })
+    expect(
+      detectMention({ eventName: 'pull_request_review_comment', payload: threadQuestion, reviewerLogin: REVIEWER })
+    ).toMatchObject({ kind: 'mention', requestedBy: null, commentAuthor: PR_AUTHOR })
   })
 
   it('accepts the review command in a review thread, case-insensitively and with trailing text', () => {
@@ -152,9 +185,19 @@ describe('detectMention', () => {
       channel: 'review_thread',
       commentId: 200,
       prNumber: 7,
+      title: 'Round refunds down',
       dedupeKey: 'acme-io/app#7@HEAD',
       supersedeKey: 'acme-io/app#7',
     })
+  })
+
+  it('redacts secrets from the PR title it carries', () => {
+    const payload = issuePayload()
+    payload.issue.title = 'Rotate ghp_abcdefghijklmnopqrstuvwxyz0123'
+
+    expect(detectMention({ eventName: 'issue_comment', payload, reviewerLogin: 'soporti-bot' }).title).toBe(
+      'Rotate [redacted]'
+    )
   })
 
   it('accepts the review command from an organization member', () => {

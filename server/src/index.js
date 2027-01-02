@@ -64,7 +64,7 @@ registerLangfuseTracing()
 
 const app = express()
 
-const reviewQueue = setupReviewWebhook(app)
+const reviews = setupReviewWebhook(app)
 
 setupSecurity(app)
 
@@ -162,7 +162,7 @@ app.listen(config.port, async () => {
 })
 
 async function startBackgroundWork() {
-  reviewQueue.start()
+  reviews.start()
 
   try {
     await recoverInterruptedDrafts()
@@ -201,7 +201,7 @@ async function startBackgroundWork() {
 }
 
 async function shutdown() {
-  reviewQueue.stop()
+  reviews.stop()
   stopVideoRunner()
   stopSchedulePoller()
   stopFlowPoller()

@@ -1,1 +1,0 @@
-ALTER TABLE "flow_asks" ADD COLUMN "guard" jsonb;

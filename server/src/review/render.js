@@ -90,9 +90,7 @@ export function renderReviewBody({
   coverage,
   context,
 }) {
-  const inline = capFindings(findings.inline, MAX_LIST_ENTRIES)
-  const outside = capFindings(findings.outside, MAX_LIST_ENTRIES)
-  const nits = capFindings(findings.nits, MAX_NITS)
+  const { inline, outside, nits } = capReviewFindings(findings)
   const inlineTitle = isInlineInBody ? 'Actionable comments' : 'Inline comments'
 
   const sections = [
@@ -114,6 +112,14 @@ export function renderReviewBody({
   ]
 
   return redactSecrets(fitSections(sections))
+}
+
+export function capReviewFindings({ inline, outside, nits }) {
+  return {
+    inline: capFindings(inline, MAX_LIST_ENTRIES),
+    outside: capFindings(outside, MAX_LIST_ENTRIES),
+    nits: capFindings(nits, MAX_NITS),
+  }
 }
 
 export function renderWalkthrough({
@@ -459,7 +465,7 @@ function renderCappedList(entries) {
   return [...shown.map(entry => `- ${entry}`), renderMore(entries.length, shown.length)].filter(Boolean).join('\n')
 }
 
-function classifyMergeRisk(findings, coverage, passes) {
+export function classifyMergeRisk(findings, coverage, passes) {
   const { notReviewed } = coverage
   const [mostSevere] = sortBySeverity(findings)
   const failedChecks = describeSearchFailure(coverage) ?? describeFailedFinders(passes)
@@ -481,8 +487,12 @@ function describeMergeRisk(findings, coverage, passes, event) {
   return '🟢 Low · no blocking issues found'
 }
 
+export function effortLevel(effort) {
+  return Math.min(EFFORT_LABELS.length, Math.max(1, effort))
+}
+
 function describeEffort({ effort, reviewMinutes }) {
-  const level = Math.min(EFFORT_LABELS.length, Math.max(1, effort))
+  const level = effortLevel(effort)
 
   return `🎯 ${level} (${EFFORT_LABELS[level - 1]}) · ⏱️ ~${Math.max(1, reviewMinutes)} minutes`
 }

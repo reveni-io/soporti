@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { renderInlineComment, renderReviewBody, renderWalkthrough } from './render.js'
+import { effortLevel, renderInlineComment, renderReviewBody, renderWalkthrough } from './render.js'
 
 const GITHUB_COMMENT_LIMIT = 65_536
 
@@ -80,6 +80,17 @@ function review(overrides = {}) {
     ...overrides,
   }
 }
+
+describe('effortLevel', () => {
+  it.each([
+    [3, 3],
+    [9, 5],
+    [0, 1],
+    [-2, 1],
+  ])('puts an effort of %i on the 1 to 5 scale as %i', (effort, level) => {
+    expect(effortLevel(effort)).toBe(level)
+  })
+})
 
 describe('renderInlineComment', () => {
   it('renders the badges, the bold title, the body and a collapsed prompt for AI agents', () => {

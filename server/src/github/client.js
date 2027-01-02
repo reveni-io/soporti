@@ -7,26 +7,48 @@ import {
   MAX_PATCH_CHARS,
   MAX_PULL_REQUEST_FILES,
   MERGED_PULL_REQUESTS_PAGE_SIZE,
+  PR_STATE_OPEN,
 } from '../constants.js'
 import { getGithubToken } from './settings.js'
 import { parseRepo } from './sanitize.js'
 
-const REVIEW_THREADS_QUERY = `query ($owner: String!, $repo: String!, $number: Int!) {
+const REVIEW_THREADS_PER_PAGE = 100
+const COMMENTS_PER_REVIEW_THREAD = 100
+const GRAPHQL_OPEN_STATE = 'OPEN'
+const PR_STATE_CLOSED = 'closed'
+
+const REVIEW_THREADS_QUERY = `query ($owner: String!, $repo: String!, $number: Int!, $cursor: String) {
   repository(owner: $owner, name: $repo) {
     pullRequest(number: $number) {
-      reviewThreads(last: 100) {
+      state
+      mergedAt
+      closedAt
+      updatedAt
+      reviewThreads(first: ${REVIEW_THREADS_PER_PAGE}, after: $cursor) {
+        pageInfo {
+          hasNextPage
+          endCursor
+        }
         nodes {
           id
           isResolved
           isOutdated
+          resolvedBy { login }
           path
           line
           originalLine
-          comments(first: 50) {
+          comments(first: ${COMMENTS_PER_REVIEW_THREAD}) {
+            pageInfo {
+              hasNextPage
+            }
             nodes {
               fullDatabaseId
               author { login }
+              authorAssociation
               body
+              url
+              createdAt
+              updatedAt
             }
           }
         }
@@ -38,6 +60,36 @@ const REVIEW_THREADS_QUERY = `query ($owner: String!, $repo: String!, $number: I
 const RESOLVE_REVIEW_THREAD_MUTATION = `mutation ($threadId: ID!) {
   resolveReviewThread(input: { threadId: $threadId }) {
     thread { id }
+  }
+}`
+
+const SEARCH_PAGE_SIZE = 100
+const SEARCH_RESULTS_LIMIT = 1000
+
+const REVIEWED_PULL_REQUESTS_QUERY = `query ($query: String!, $cursor: String) {
+  search(query: $query, type: ISSUE, first: ${SEARCH_PAGE_SIZE}, after: $cursor) {
+    issueCount
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+    nodes {
+      ... on PullRequest {
+        number
+        title
+        state
+        createdAt
+        updatedAt
+        mergedAt
+        closedAt
+        additions
+        deletions
+        changedFiles
+        headRefName
+        headRefOid
+        repository { nameWithOwner }
+      }
+    }
   }
 }`
 
@@ -371,29 +423,85 @@ export async function listReviewComments(repoFullName, prNumber) {
   return paginate(page => octokit.pulls.listReviewComments({ owner, repo, pull_number: prNumber, per_page: 100, page }))
 }
 
+export async function listCommentsOfReview(repoFullName, prNumber, reviewId) {
+  const octokit = await getOctokit()
+  const { owner, repo } = parseRepo(repoFullName)
+  const review = { owner, repo, pull_number: prNumber, review_id: reviewId, per_page: 100 }
+
+  return paginate(page => octokit.pulls.listCommentsForReview({ ...review, page }))
+}
+
 export async function listPullRequestReviews(repoFullName, prNumber) {
   const octokit = await getOctokit()
   const { owner, repo } = parseRepo(repoFullName)
   return paginate(page => octokit.pulls.listReviews({ owner, repo, pull_number: prNumber, per_page: 100, page }))
 }
 
-export async function listReviewThreads(repoFullName, prNumber) {
-  const octokit = await getOctokit()
-  const { owner, repo } = parseRepo(repoFullName)
-  const data = await octokit.graphql(REVIEW_THREADS_QUERY, { owner, repo, number: prNumber })
+function summarizeThreadComment(comment) {
+  return {
+    databaseId: comment.fullDatabaseId ?? null,
+    author: comment.author?.login ?? '',
+    authorAssociation: comment.authorAssociation ?? null,
+    body: comment.body ?? '',
+    url: comment.url ?? null,
+    createdAt: comment.createdAt ?? null,
+    updatedAt: comment.updatedAt ?? null,
+  }
+}
 
-  return (data.repository?.pullRequest?.reviewThreads?.nodes ?? []).map(thread => ({
+function summarizeReviewThread(thread) {
+  return {
     id: thread.id,
     isResolved: Boolean(thread.isResolved),
     isOutdated: Boolean(thread.isOutdated),
+    resolvedBy: thread.resolvedBy?.login ?? null,
     path: thread.path,
     line: thread.line ?? thread.originalLine ?? null,
-    comments: (thread.comments?.nodes ?? []).map(comment => ({
-      databaseId: comment.fullDatabaseId ?? null,
-      author: comment.author?.login ?? '',
-      body: comment.body ?? '',
-    })),
-  }))
+    hasAllComments: thread.comments?.pageInfo?.hasNextPage === false,
+    comments: (thread.comments?.nodes ?? []).map(summarizeThreadComment),
+  }
+}
+
+function summarizeThreadsPullRequest(prNumber, pullRequest) {
+  return {
+    number: prNumber,
+    state: pullRequest.state === GRAPHQL_OPEN_STATE ? PR_STATE_OPEN : PR_STATE_CLOSED,
+    merged_at: pullRequest.mergedAt ?? null,
+    closed_at: pullRequest.closedAt ?? null,
+    updated_at: pullRequest.updatedAt,
+  }
+}
+
+async function readReviewThreadsPage(octokit, { owner, repo, prNumber, cursor }) {
+  const data = await octokit.graphql(REVIEW_THREADS_QUERY, { owner, repo, number: prNumber, cursor })
+  const pullRequest = data.repository?.pullRequest
+
+  if (!pullRequest) throw new Error(`Could not read the pull request ${owner}/${repo}#${prNumber}.`)
+
+  return pullRequest
+}
+
+export async function listReviewThreads(repoFullName, prNumber) {
+  const octokit = await getOctokit()
+  const { owner, repo } = parseRepo(repoFullName)
+  const threads = []
+  let cursor = null
+  let pullRequest
+
+  do {
+    pullRequest = await readReviewThreadsPage(octokit, { owner, repo, prNumber, cursor })
+
+    const { nodes, pageInfo } = pullRequest.reviewThreads
+
+    if (pageInfo.hasNextPage && !pageInfo.endCursor) {
+      throw new Error(`Could not read every review thread of ${repoFullName}#${prNumber}.`)
+    }
+
+    threads.push(...nodes.map(summarizeReviewThread))
+    cursor = pageInfo.hasNextPage ? pageInfo.endCursor : null
+  } while (cursor)
+
+  return { pullRequest: summarizeThreadsPullRequest(prNumber, pullRequest), threads }
 }
 
 export async function updateReviewComment(repoFullName, commentId, body) {
@@ -412,7 +520,12 @@ export async function compareCommits(repoFullName, baseSha, headSha) {
   const octokit = await getOctokit()
   const { owner, repo } = parseRepo(repoFullName)
   const { data } = await octokit.repos.compareCommitsWithBasehead({ owner, repo, basehead: `${baseSha}...${headSha}` })
-  return { status: data.status, files: data.files ?? [], mergeBaseSha: data.merge_base_commit?.sha ?? null }
+  return {
+    status: data.status,
+    aheadBy: data.ahead_by ?? 0,
+    files: data.files ?? [],
+    mergeBaseSha: data.merge_base_commit?.sha ?? null,
+  }
 }
 
 export async function listCheckRuns(repoFullName, ref) {
@@ -548,6 +661,51 @@ export async function countReviewsSince(owner, logins, since) {
   const data = await octokit.graphql(`query (${definitions}) {\n${fields.join('\n')}\n}`, variables)
 
   return new Map(logins.map((login, index) => [login, data[`r${index}`]?.issueCount ?? 0]))
+}
+
+function summarizeFoundPullRequest(node) {
+  return {
+    repoFullName: node.repository.nameWithOwner,
+    pullRequest: {
+      number: node.number,
+      title: node.title,
+      state: node.state === GRAPHQL_OPEN_STATE ? PR_STATE_OPEN : PR_STATE_CLOSED,
+      created_at: node.createdAt,
+      updated_at: node.updatedAt,
+      merged_at: node.mergedAt ?? null,
+      closed_at: node.closedAt ?? null,
+      additions: node.additions,
+      deletions: node.deletions,
+      changed_files: node.changedFiles,
+      head: { ref: node.headRefName, sha: node.headRefOid },
+    },
+  }
+}
+
+export async function searchReviewedPullRequests(login, { from, to }) {
+  const octokit = await getOctokit()
+  const updated = to ? `${from.toISOString()}..${to.toISOString()}` : `>=${from.toISOString()}`
+  const query = `is:pr reviewed-by:${login} updated:${updated} sort:updated-asc`
+  const found = []
+  let cursor = null
+
+  do {
+    const { search } = await octokit.graphql(REVIEWED_PULL_REQUESTS_QUERY, { query, cursor })
+
+    if (search.issueCount > SEARCH_RESULTS_LIMIT) return { total: search.issueCount, pullRequests: null }
+
+    found.push(...search.nodes.filter(node => node?.repository).map(summarizeFoundPullRequest))
+    cursor = search.pageInfo.hasNextPage ? search.pageInfo.endCursor : null
+  } while (cursor)
+
+  return { total: found.length, pullRequests: found }
+}
+
+export async function getRateLimits() {
+  const octokit = await getOctokit()
+  const { data } = await octokit.rateLimit.get()
+
+  return [data.resources.core, data.resources.graphql].map(({ remaining, reset }) => ({ remaining, reset }))
 }
 
 export async function canPushToRepository(repoFullName, login) {

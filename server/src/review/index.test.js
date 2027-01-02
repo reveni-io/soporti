@@ -33,11 +33,11 @@ vi.mock('../db/review-jobs.js', () => ({
   claimNextReviewJob: vi.fn(async () => {
     const job = storedJobs.shift()
 
-    return job ? { id: job.dedupeKey, job } : null
+    return job ? { id: job.dedupeKey, job, review: job.kind === 'mention' ? null : { id: 40, attempt: 1 } } : null
   }),
   requeueInterruptedReviewJobs: mockRequeueInterruptedReviewJobs,
   findReviewJobIds: vi.fn(async ids => new Set(ids)),
-  deleteReviewJob: vi.fn(async () => {}),
+  finishReviewJob: vi.fn(async () => {}),
 }))
 
 vi.mock('../github/client.js', () => ({
@@ -54,6 +54,17 @@ vi.mock('../config.js', () => ({
       pushDebounceMs: 1000,
     },
   },
+}))
+
+const mockStartThreadWatch = vi.fn()
+const mockStopThreadWatch = vi.fn()
+vi.mock('./thread-watch.js', () => ({ startThreadWatch: mockStartThreadWatch, stopThreadWatch: mockStopThreadWatch }))
+
+const mockStartReviewRecovery = vi.fn()
+const mockStopReviewRecovery = vi.fn()
+vi.mock('./review-recovery.js', () => ({
+  startReviewRecovery: mockStartReviewRecovery,
+  stopReviewRecovery: mockStopReviewRecovery,
 }))
 
 const mockGetWebhookSecret = vi.fn(async () => 'hook-secret')
@@ -138,7 +149,10 @@ describe('setupReviewWebhook', () => {
     await tick()
     expect(mockRunReview).toHaveBeenCalledTimes(1)
     expect(mockRunReview.mock.calls[0][0]).toMatchObject({ dedupeKey: 'acme-io/app#3@cafe123' })
-    expect(mockRunReview.mock.calls[0][1]).toMatchObject({ reviewerLogin: 'soporti-bot' })
+    expect(mockRunReview.mock.calls[0][1]).toMatchObject({
+      reviewerLogin: 'soporti-bot',
+      review: { id: 40, attempt: 1 },
+    })
     expect(mockRunReview.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal)
   })
 
@@ -253,6 +267,61 @@ describe('setupReviewWebhook', () => {
     expect(mockSaveReviewJob).toHaveBeenCalledWith(
       expect.objectContaining({ kind: 'synchronize', dedupeKey: 'acme-io/app#3@cafe123', delayMs: 1000 })
     )
+  })
+
+  it('starts watching the finding threads with the queue, with a login that waits for GitHub to resolve it', async () => {
+    let resolveLogin
+    mockGetAuthenticatedLogin.mockReturnValue(new Promise(resolve => (resolveLogin = resolve)))
+    mockGetWebhookSecret.mockResolvedValue(null)
+
+    const reviews = setupReviewWebhook(express(), { logger: silentLogger })
+    reviews.start()
+
+    expect(mockStartThreadWatch).toHaveBeenCalledTimes(1)
+    const [{ loadReviewerLogin, logger }] = mockStartThreadWatch.mock.calls[0]
+    const login = loadReviewerLogin()
+    resolveLogin('soporti-bot')
+
+    expect(logger).toBe(silentLogger)
+    await expect(login).resolves.toBe('soporti-bot')
+    await expect(loadReviewerLogin()).resolves.toBe('soporti-bot')
+    expect(mockGetAuthenticatedLogin).toHaveBeenCalledTimes(1)
+
+    reviews.stop()
+
+    expect(mockStopThreadWatch).toHaveBeenCalledTimes(1)
+  })
+
+  it('starts the recovery of the published reviews with the queue, with the same login, and stops it with it', async () => {
+    mockGetAuthenticatedLogin.mockResolvedValue('soporti-bot')
+    mockGetWebhookSecret.mockResolvedValue(null)
+
+    const reviews = setupReviewWebhook(express(), { logger: silentLogger })
+
+    expect(mockStartReviewRecovery).not.toHaveBeenCalled()
+
+    reviews.start()
+
+    expect(mockStartReviewRecovery).toHaveBeenCalledTimes(1)
+    const [{ loadReviewerLogin, logger }] = mockStartReviewRecovery.mock.calls[0]
+
+    expect(logger).toBe(silentLogger)
+    await expect(loadReviewerLogin()).resolves.toBe('soporti-bot')
+
+    reviews.stop()
+
+    expect(mockStopReviewRecovery).toHaveBeenCalledTimes(1)
+  })
+
+  it('hands the thread watch no login when GitHub cannot resolve it, and asks again on the next round', async () => {
+    mockGetAuthenticatedLogin.mockRejectedValueOnce(new Error('github down')).mockResolvedValue('soporti-bot')
+    mockGetWebhookSecret.mockResolvedValue(null)
+
+    setupReviewWebhook(express(), { logger: silentLogger }).start()
+    const [{ loadReviewerLogin }] = mockStartThreadWatch.mock.calls[0]
+
+    await expect(loadReviewerLogin()).resolves.toBeNull()
+    await expect(loadReviewerLogin()).resolves.toBe('soporti-bot')
   })
 
   it('posts the failure comment on a PR whose review restarts kept cutting short', async () => {

@@ -13,6 +13,7 @@ const mockCreateComment = vi.fn()
 const mockUpdateComment = vi.fn()
 const mockListComments = vi.fn()
 const mockListReviewComments = vi.fn()
+const mockListCommentsForReview = vi.fn()
 const mockUpdateReviewComment = vi.fn()
 const mockCreateReplyForReviewComment = vi.fn()
 const mockCreateForIssue = vi.fn()
@@ -27,6 +28,7 @@ const mockGetCombinedStatusForRef = vi.fn()
 const mockReposGet = vi.fn()
 const mockGetCollaboratorPermissionLevel = vi.fn()
 const mockGetContent = vi.fn()
+const mockRateLimitGet = vi.fn()
 
 const NO_SIGNAL = { signal: undefined }
 
@@ -44,6 +46,7 @@ vi.mock('@octokit/rest', () => ({
         listCommits: mockListCommits,
       }
       this.checks = { listForRef: mockListForRef }
+      this.rateLimit = { get: mockRateLimitGet }
       this.graphql = mockGraphql
       this.users = { getAuthenticated: mockGetAuthenticated }
       this.pulls = {
@@ -53,6 +56,7 @@ vi.mock('@octokit/rest', () => ({
         listFiles: mockListFiles,
         createReview: mockCreateReview,
         listReviewComments: mockListReviewComments,
+        listCommentsForReview: mockListCommentsForReview,
         updateReviewComment: mockUpdateReviewComment,
         listReviews: mockListReviews,
         createReplyForReviewComment: mockCreateReplyForReviewComment,
@@ -91,6 +95,7 @@ const {
   updateIssueComment,
   listIssueComments,
   listReviewComments,
+  listCommentsOfReview,
   listPullRequestReviews,
   listReviewThreads,
   updateReviewComment,
@@ -105,6 +110,8 @@ const {
   createReviewCommentReaction,
   listPathReviewers,
   countReviewsSince,
+  searchReviewedPullRequests,
+  getRateLimits,
   canPushToRepository,
   listCollaborators,
   getFileText,
@@ -814,6 +821,31 @@ describe('listReviewComments', () => {
   })
 })
 
+describe('listCommentsOfReview', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('fetches the comments of one review across pages', async () => {
+    const firstPage = Array.from({ length: 100 }, (_, i) => ({ id: i }))
+    mockListCommentsForReview
+      .mockResolvedValueOnce({ data: firstPage })
+      .mockResolvedValueOnce({ data: [{ id: 100, path: 'src/cart.js' }] })
+
+    const comments = await listCommentsOfReview('acme-io/app', 7, 4100)
+
+    expect(comments).toHaveLength(101)
+    expect(comments.at(-1)).toEqual({ id: 100, path: 'src/cart.js' })
+    expect(mockListCommentsForReview).toHaveBeenCalledTimes(2)
+    expect(mockListCommentsForReview).toHaveBeenLastCalledWith({
+      owner: 'acme-io',
+      repo: 'app',
+      pull_number: 7,
+      review_id: 4100,
+      per_page: 100,
+      page: 2,
+    })
+  })
+})
+
 describe('listPullRequestReviews', () => {
   beforeEach(() => vi.clearAllMocks())
 
@@ -838,76 +870,215 @@ describe('listPullRequestReviews', () => {
 describe('listReviewThreads', () => {
   beforeEach(() => vi.clearAllMocks())
 
-  it('returns each thread with its resolution state, location and comments', async () => {
-    mockGraphql.mockResolvedValue({
+  function threadNode(id, overrides = {}) {
+    return {
+      id,
+      isResolved: false,
+      isOutdated: false,
+      resolvedBy: null,
+      path: 'src/cart.js',
+      line: 12,
+      originalLine: 10,
+      comments: { pageInfo: { hasNextPage: false }, nodes: [] },
+      ...overrides,
+    }
+  }
+
+  function threadsPage(nodes, { hasNextPage = false, endCursor = null, state = 'OPEN', ...pr } = {}) {
+    return {
       repository: {
         pullRequest: {
-          reviewThreads: {
+          state,
+          mergedAt: null,
+          closedAt: null,
+          updatedAt: '2027-01-01T10:00:00Z',
+          ...pr,
+          reviewThreads: { pageInfo: { hasNextPage, endCursor }, nodes },
+        },
+      },
+    }
+  }
+
+  it('returns each thread with who resolved it, its location and every comment with its author association, link and dates', async () => {
+    mockGraphql.mockResolvedValue(
+      threadsPage([
+        threadNode('PRRT_a', {
+          isResolved: true,
+          resolvedBy: { login: 'dev' },
+          comments: {
+            pageInfo: { hasNextPage: false },
             nodes: [
               {
-                id: 'PRRT_a',
-                isResolved: true,
-                isOutdated: false,
-                path: 'src/a.js',
-                line: 12,
-                originalLine: 10,
-                comments: {
-                  nodes: [
-                    { fullDatabaseId: '4224005529', author: { login: 'soporti-bot' }, body: '**[major]** bug' },
-                    { fullDatabaseId: '4224005530', author: { login: 'dev' }, body: 'fixed' },
-                  ],
-                },
+                fullDatabaseId: '4224005529',
+                author: { login: 'soporti-bot' },
+                authorAssociation: 'NONE',
+                body: '**[major]** bug',
+                url: 'https://github.com/acme/shop/pull/7#discussion_r4224005529',
+                createdAt: '2027-01-01T09:00:00Z',
+                updatedAt: '2027-01-01T09:05:00Z',
               },
               {
-                id: 'PRRT_b',
-                isResolved: false,
-                isOutdated: true,
-                path: 'src/b.js',
-                line: null,
-                originalLine: 4,
-                comments: { nodes: [{ author: null, body: null }] },
+                fullDatabaseId: '4224005530',
+                author: { login: 'dev' },
+                authorAssociation: 'MEMBER',
+                body: 'fixed',
+                url: 'https://github.com/acme/shop/pull/7#discussion_r4224005530',
+                createdAt: '2027-01-01T09:30:00Z',
+                updatedAt: '2027-01-01T09:30:00Z',
               },
             ],
           },
-        },
-      },
-    })
+        }),
+        threadNode('PRRT_b', {
+          isOutdated: true,
+          path: 'src/b.js',
+          line: null,
+          originalLine: 4,
+          comments: { pageInfo: { hasNextPage: false }, nodes: [{ author: null, body: null }] },
+        }),
+      ])
+    )
 
-    const threads = await listReviewThreads('acme-io/app', 7)
+    const { threads } = await listReviewThreads('acme/shop', 7)
 
-    expect(mockGraphql).toHaveBeenCalledTimes(1)
-    expect(mockGraphql).toHaveBeenCalledWith(expect.stringContaining('reviewThreads'), {
-      owner: 'acme-io',
-      repo: 'app',
-      number: 7,
-    })
     expect(threads).toEqual([
       {
         id: 'PRRT_a',
         isResolved: true,
         isOutdated: false,
-        path: 'src/a.js',
+        resolvedBy: 'dev',
+        path: 'src/cart.js',
         line: 12,
+        hasAllComments: true,
         comments: [
-          { databaseId: '4224005529', author: 'soporti-bot', body: '**[major]** bug' },
-          { databaseId: '4224005530', author: 'dev', body: 'fixed' },
+          {
+            databaseId: '4224005529',
+            author: 'soporti-bot',
+            authorAssociation: 'NONE',
+            body: '**[major]** bug',
+            url: 'https://github.com/acme/shop/pull/7#discussion_r4224005529',
+            createdAt: '2027-01-01T09:00:00Z',
+            updatedAt: '2027-01-01T09:05:00Z',
+          },
+          {
+            databaseId: '4224005530',
+            author: 'dev',
+            authorAssociation: 'MEMBER',
+            body: 'fixed',
+            url: 'https://github.com/acme/shop/pull/7#discussion_r4224005530',
+            createdAt: '2027-01-01T09:30:00Z',
+            updatedAt: '2027-01-01T09:30:00Z',
+          },
         ],
       },
       {
         id: 'PRRT_b',
         isResolved: false,
         isOutdated: true,
+        resolvedBy: null,
         path: 'src/b.js',
         line: 4,
-        comments: [{ databaseId: null, author: '', body: '' }],
+        hasAllComments: true,
+        comments: [
+          {
+            databaseId: null,
+            author: '',
+            authorAssociation: null,
+            body: '',
+            url: null,
+            createdAt: null,
+            updatedAt: null,
+          },
+        ],
       },
     ])
   })
 
-  it('returns no threads when the PR cannot be found', async () => {
+  it('reads every page of a PR with more than 100 threads, oldest first, following the cursor GitHub returns', async () => {
+    const firstPage = Array.from({ length: 100 }, (_, index) => threadNode(`PRRT_${index}`))
+    mockGraphql
+      .mockResolvedValueOnce(threadsPage(firstPage, { hasNextPage: true, endCursor: 'cursor-100' }))
+      .mockResolvedValueOnce(threadsPage([threadNode('PRRT_100')]))
+
+    const { threads } = await listReviewThreads('acme/shop', 7)
+
+    expect(threads).toHaveLength(101)
+    expect(threads[0].id).toBe('PRRT_0')
+    expect(threads.at(-1).id).toBe('PRRT_100')
+    expect(mockGraphql).toHaveBeenCalledTimes(2)
+    expect(mockGraphql.mock.calls.map(([, variables]) => variables)).toEqual([
+      { owner: 'acme', repo: 'shop', number: 7, cursor: null },
+      { owner: 'acme', repo: 'shop', number: 7, cursor: 'cursor-100' },
+    ])
+    expect(mockGraphql.mock.calls[0][0]).toContain('reviewThreads(first: 100, after: $cursor)')
+  })
+
+  it('fails the read when a page says more threads follow but gives no cursor to reach them', async () => {
+    mockGraphql.mockResolvedValue(threadsPage([threadNode('PRRT_0')], { hasNextPage: true, endCursor: null }))
+
+    await expect(listReviewThreads('acme/shop', 7)).rejects.toThrow(
+      'Could not read every review thread of acme/shop#7.'
+    )
+    expect(mockGraphql).toHaveBeenCalledTimes(1)
+  })
+
+  it('fails the whole read when a later page fails, instead of returning the threads of the first one', async () => {
+    mockGraphql
+      .mockResolvedValueOnce(threadsPage([threadNode('PRRT_0')], { hasNextPage: true, endCursor: 'cursor-100' }))
+      .mockRejectedValueOnce(new Error('GraphQL rate limit'))
+
+    await expect(listReviewThreads('acme/shop', 7)).rejects.toThrow('GraphQL rate limit')
+  })
+
+  it('fails when the PR cannot be read, instead of reading it as a PR without threads', async () => {
     mockGraphql.mockResolvedValue({ repository: null })
 
-    expect(await listReviewThreads('acme-io/app', 7)).toEqual([])
+    await expect(listReviewThreads('acme/shop', 7)).rejects.toThrow('Could not read the pull request acme/shop#7.')
+  })
+
+  it('flags a thread whose comments did not all come back, so nobody takes a missing one for a deleted one', async () => {
+    mockGraphql.mockResolvedValue(
+      threadsPage([
+        threadNode('PRRT_long', { comments: { pageInfo: { hasNextPage: true }, nodes: [] } }),
+        threadNode('PRRT_unknown', { comments: null }),
+      ])
+    )
+
+    const { threads } = await listReviewThreads('acme/shop', 7)
+
+    expect(threads.map(({ id, hasAllComments }) => [id, hasAllComments])).toEqual([
+      ['PRRT_long', false],
+      ['PRRT_unknown', false],
+    ])
+  })
+
+  it('returns the state of the PR the same query read, as the REST API names it', async () => {
+    mockGraphql.mockResolvedValueOnce(threadsPage([])).mockResolvedValueOnce(
+      threadsPage([], {
+        state: 'MERGED',
+        mergedAt: '2027-01-01T11:00:00Z',
+        closedAt: '2027-01-01T11:00:00Z',
+        updatedAt: '2027-01-01T11:00:01Z',
+      })
+    )
+
+    const open = await listReviewThreads('acme/shop', 7)
+    const merged = await listReviewThreads('acme/shop', 8)
+
+    expect(open.pullRequest).toEqual({
+      number: 7,
+      state: 'open',
+      merged_at: null,
+      closed_at: null,
+      updated_at: '2027-01-01T10:00:00Z',
+    })
+    expect(merged.pullRequest).toEqual({
+      number: 8,
+      state: 'closed',
+      merged_at: '2027-01-01T11:00:00Z',
+      closed_at: '2027-01-01T11:00:00Z',
+      updated_at: '2027-01-01T11:00:01Z',
+    })
   })
 })
 
@@ -954,10 +1125,11 @@ describe('resolveReviewThread', () => {
 describe('compareCommits', () => {
   beforeEach(() => vi.clearAllMocks())
 
-  it('compares the two commits and returns the status and the changed files', async () => {
+  it('compares the two commits and returns the status, how many commits the head is ahead and the changed files', async () => {
     mockCompareCommitsWithBasehead.mockResolvedValue({
       data: {
         status: 'ahead',
+        ahead_by: 3,
         files: [{ filename: 'src/a.js', patch: '@@' }],
         commits: [],
         merge_base_commit: { sha: 'base000' },
@@ -968,6 +1140,7 @@ describe('compareCommits', () => {
 
     expect(comparison).toEqual({
       status: 'ahead',
+      aheadBy: 3,
       files: [{ filename: 'src/a.js', patch: '@@' }],
       mergeBaseSha: 'base000',
     })
@@ -983,6 +1156,7 @@ describe('compareCommits', () => {
 
     expect(await compareCommits('acme-io/app', 'aaa111', 'aaa111')).toEqual({
       status: 'identical',
+      aheadBy: 0,
       files: [],
       mergeBaseSha: null,
     })
@@ -1287,6 +1461,109 @@ describe('countReviewsSince', () => {
   it('does not query GitHub without people', async () => {
     expect(await countReviewsSince('acme-io', [], '2026-10-21')).toEqual(new Map())
     expect(mockGraphql).not.toHaveBeenCalled()
+  })
+})
+
+describe('searchReviewedPullRequests', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  function node(number, overrides = {}) {
+    return {
+      number,
+      title: `PR ${number}`,
+      state: 'MERGED',
+      createdAt: '2026-11-28T10:00:00Z',
+      updatedAt: '2026-12-03T10:00:00Z',
+      mergedAt: '2026-12-03T10:00:00Z',
+      closedAt: '2026-12-03T10:00:00Z',
+      additions: 10,
+      deletions: 2,
+      changedFiles: 3,
+      headRefName: 'fix/total',
+      headRefOid: 'deadbeef',
+      repository: { nameWithOwner: 'acme/shop' },
+      ...overrides,
+    }
+  }
+
+  function page(nodes, { issueCount = nodes.length, endCursor = null } = {}) {
+    return { search: { issueCount, pageInfo: { hasNextPage: Boolean(endCursor), endCursor }, nodes } }
+  }
+
+  it('finds the pull requests the login reviewed that were updated in the window, page by page, oldest first', async () => {
+    mockGraphql
+      .mockResolvedValueOnce(page([node(1)], { issueCount: 2, endCursor: 'c1' }))
+      .mockResolvedValueOnce(page([node(2, { state: 'OPEN', mergedAt: null, closedAt: null }), {}], { issueCount: 2 }))
+
+    const from = new Date('2026-12-01T00:00:00Z')
+    const to = new Date('2026-12-08T00:00:00Z')
+    const found = await searchReviewedPullRequests('soporti-bot', { from, to })
+
+    expect(mockGraphql).toHaveBeenCalledTimes(2)
+    expect(mockGraphql.mock.calls[0][1]).toEqual({
+      query:
+        'is:pr reviewed-by:soporti-bot updated:2026-12-01T00:00:00.000Z..2026-12-08T00:00:00.000Z sort:updated-asc',
+      cursor: null,
+    })
+    expect(mockGraphql.mock.calls[1][1].cursor).toBe('c1')
+    expect(found.total).toBe(2)
+    expect(found.pullRequests).toEqual([
+      {
+        repoFullName: 'acme/shop',
+        pullRequest: {
+          number: 1,
+          title: 'PR 1',
+          state: 'closed',
+          created_at: '2026-11-28T10:00:00Z',
+          updated_at: '2026-12-03T10:00:00Z',
+          merged_at: '2026-12-03T10:00:00Z',
+          closed_at: '2026-12-03T10:00:00Z',
+          additions: 10,
+          deletions: 2,
+          changed_files: 3,
+          head: { ref: 'fix/total', sha: 'deadbeef' },
+        },
+      },
+      expect.objectContaining({ pullRequest: expect.objectContaining({ number: 2, state: 'open', merged_at: null }) }),
+    ])
+  })
+
+  it('leaves the end of the last window open', async () => {
+    mockGraphql.mockResolvedValueOnce(page([]))
+
+    await searchReviewedPullRequests('soporti-bot', { from: new Date('2026-12-29T00:00:00Z'), to: null })
+
+    expect(mockGraphql.mock.calls[0][1].query).toBe(
+      'is:pr reviewed-by:soporti-bot updated:>=2026-12-29T00:00:00.000Z sort:updated-asc'
+    )
+  })
+
+  it('returns no pull requests when the window has more than github serves, so it can be split', async () => {
+    mockGraphql.mockResolvedValueOnce(page([node(1)], { issueCount: 1001, endCursor: 'c1' }))
+
+    const found = await searchReviewedPullRequests('soporti-bot', { from: new Date('2026-12-01T00:00:00Z'), to: null })
+
+    expect(found).toEqual({ total: 1001, pullRequests: null })
+    expect(mockGraphql).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('getRateLimits', () => {
+  it('returns what is left of the rest and graphql limits and when each renews', async () => {
+    mockRateLimitGet.mockResolvedValue({
+      data: {
+        resources: {
+          core: { limit: 5000, used: 4200, remaining: 800, reset: 1798800000 },
+          graphql: { limit: 5000, used: 10, remaining: 4990, reset: 1798801000 },
+          search: { limit: 30, used: 0, remaining: 30, reset: 1798800060 },
+        },
+      },
+    })
+
+    expect(await getRateLimits()).toEqual([
+      { remaining: 800, reset: 1798800000 },
+      { remaining: 4990, reset: 1798801000 },
+    ])
   })
 })
 

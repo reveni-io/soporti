@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { REVIEW_TURN_LIMIT_ERROR } from '../constants.js'
 
 const mockRunReviewAgent = vi.fn()
 const mockBuildDiffTools = vi.fn()
@@ -486,6 +487,73 @@ describe('runReviewTeam', () => {
     }
   })
 
+  it('tells the progress every pass it plans and what it looks at, then when each starts, ends and what it proposed', async () => {
+    const standards = { documents: [{ path: 'REVIEW.md', content: 'No comments.' }], notInlined: [] }
+    const files = [file('src/a.js', 1000), file('src/b.js', 1000)]
+    const planned = []
+    const ended = []
+    const progress = {
+      planPasses: vi.fn(passes => planned.push(...passes)),
+      startPass: vi.fn(position => result => ended.push({ ...planned[position], ...result })),
+      addUsage: vi.fn(),
+    }
+
+    respondByLens({
+      overview: overviewOutput(),
+      correctness: { findings: [finding({ path: 'src/a.js' }), finding({ path: 'src/b.js' })], note: '' },
+      security: new Error('model unavailable'),
+      standards: ({ task }) => {
+        const issue = finding({ path: 'src/a.js', category: 'standards' })
+
+        return { findings: task.includes('"src/a.js"') ? [issue] : [], note: '' }
+      },
+    })
+
+    await runReviewTeam(teamOptions({ files, standards, progress }))
+
+    expect(progress.planPasses).toHaveBeenCalledTimes(1)
+    expect(progress.startPass.mock.calls.map(([position]) => position).sort()).toEqual([0, 1, 2, 3, 4, 5])
+    expect(planned).toEqual([
+      { lens: 'overview', part: null, parts: null, paths: null },
+      { lens: 'correctness', part: 1, parts: 2, paths: ['src/a.js'] },
+      { lens: 'correctness', part: 2, parts: 2, paths: ['src/b.js'] },
+      { lens: 'security', part: null, parts: null, paths: null },
+      { lens: 'standards', part: null, parts: null, paths: ['src/a.js'] },
+      { lens: 'standards', part: null, parts: null, paths: ['src/b.js'] },
+    ])
+    expect(ended).toHaveLength(6)
+    expect(ended).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ lens: 'overview', status: 'completed', proposed: null }),
+        expect.objectContaining({ lens: 'correctness', part: 1, status: 'completed', proposed: 2 }),
+        expect.objectContaining({ lens: 'correctness', part: 2, status: 'completed', proposed: 2 }),
+        expect.objectContaining({ lens: 'security', status: 'failed', proposed: null }),
+        expect.objectContaining({ lens: 'standards', paths: ['src/a.js'], status: 'completed', proposed: 1 }),
+        expect.objectContaining({ lens: 'standards', paths: ['src/b.js'], status: 'completed', proposed: 0 }),
+      ])
+    )
+  })
+
+  it('hands the model and the tokens every pass reports to the progress', async () => {
+    const reported = {
+      modelId: 'claude-haiku-5-5',
+      usage: { requests: 1, inputTokens: 900, outputTokens: 40, cachedInputTokens: 700, cacheWriteTokens: 0 },
+    }
+    const progress = { planPasses: vi.fn(), startPass: vi.fn(() => vi.fn()), addUsage: vi.fn() }
+
+    mockRunReviewAgent.mockImplementation(async options => {
+      options.onAnswerStart()
+      options.onUsage(reported)
+
+      return agentResult(answerFor(passOf([options]), passOf([options]) === 'overview' ? overviewOutput() : {}))
+    })
+
+    await runReviewTeam(teamOptions({ progress }))
+
+    expect(progress.addUsage).toHaveBeenCalledTimes(3)
+    expect(progress.addUsage.mock.calls).toEqual(Array(3).fill([reported]))
+  })
+
   it('shards the correctness pass of a big PR into contiguous groups of files, ignoring generated ones', async () => {
     const files = [
       file('src/a.js', 1000),
@@ -664,7 +732,7 @@ describe('runReviewTeam', () => {
 
   it('fails the review with the first finder error when every finder fails', async () => {
     const turnLimit = Object.assign(new Error('The run hit the turn limit of 42 turns.'), {
-      code: 'REVIEW_TURN_LIMIT',
+      code: REVIEW_TURN_LIMIT_ERROR,
       maxTurns: 42,
     })
     respondByLens({ overview: overviewOutput(), correctness: turnLimit, security: new Error('model unavailable') })

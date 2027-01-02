@@ -85,4 +85,22 @@ describe('PaginatedTable', () => {
     expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled()
   })
+
+  it('disables both buttons while other rows load', () => {
+    render(
+      <PaginatedTable
+        headers={['Change', 'Version']}
+        rows={ROWS}
+        page={2}
+        pageSize={2}
+        total={6}
+        onPage={vi.fn()}
+        empty=""
+        isBusy
+      />
+    )
+
+    expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled()
+  })
 })

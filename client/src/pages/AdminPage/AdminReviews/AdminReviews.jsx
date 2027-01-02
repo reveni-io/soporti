@@ -1,0 +1,72 @@
+import { Link } from 'react-router-dom'
+import { ROUTES } from '../../../router/constants.js'
+import ReviewActivity from './ReviewActivity/ReviewActivity.jsx'
+import ReviewedPullRequests from './ReviewedPullRequests/ReviewedPullRequests.jsx'
+import { useReviewList } from './hooks/useReviewList/useReviewList.js'
+import { useServerClock } from './hooks/useServerClock/useServerClock.js'
+import './AdminReviews.css'
+
+export default function AdminReviews({ token, onLogout }) {
+  const {
+    data,
+    loading,
+    error,
+    filters,
+    search,
+    setSearch,
+    selectTab,
+    selectRepo,
+    selectSeverity,
+    setPage,
+    isUpdating,
+    isFiltered,
+    hasActivity,
+  } = useReviewList({ token, onLogout })
+  const { now } = useServerClock(data?.clockOffsetMs ?? 0, { isLive: hasActivity })
+
+  if (loading) return <p className="admin__muted">Loading...</p>
+  if (!data) return <p className="alert alert--error">{error}</p>
+
+  const { activity, list } = data
+
+  return (
+    <div className="admin-reviews">
+      {error && (
+        <p className="alert alert--error" role="alert">
+          {error}
+        </p>
+      )}
+      {!activity.webhookConfigured && <WebhookMissing />}
+      {(activity.webhookConfigured || hasActivity) && <ReviewActivity activity={activity} now={now} />}
+      <ReviewedPullRequests
+        list={list}
+        activity={activity}
+        now={now}
+        filters={filters}
+        shownTab={data.filters.tab}
+        search={search}
+        isUpdating={isUpdating}
+        isFiltered={isFiltered}
+        onSelectTab={selectTab}
+        onSearch={setSearch}
+        onSelectRepo={selectRepo}
+        onSelectSeverity={selectSeverity}
+        onPage={setPage}
+      />
+    </div>
+  )
+}
+
+function WebhookMissing() {
+  return (
+    <section className="card admin-reviews__notice">
+      <h2 className="admin-reviews__notice-title">Reviews are off</h2>
+      <p className="admin-reviews__muted">
+        Soporti hears about pull requests through a GitHub webhook, and there is no secret for it yet.
+      </p>
+      <Link className="btn btn--primary admin-reviews__notice-action" to={ROUTES.ADMIN_GITHUB}>
+        Set up GitHub
+      </Link>
+    </section>
+  )
+}
