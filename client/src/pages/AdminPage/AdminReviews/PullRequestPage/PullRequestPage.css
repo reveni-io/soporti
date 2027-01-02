@@ -3,3 +3,26 @@
   flex-direction: column;
   gap: var(--sp6);
 }
+
+.pull-request-page__columns {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--sp6);
+}
+
+.pull-request-page__main {
+  display: flex;
+  flex: 999 1 var(--admin-panel-wide-min-width);
+  flex-direction: column;
+  gap: var(--sp6);
+  min-width: 0;
+}
+
+.pull-request-page__side {
+  display: flex;
+  flex: 1 1 var(--admin-panel-min-width);
+  flex-direction: column;
+  gap: var(--sp4);
+  min-width: 0;
+}

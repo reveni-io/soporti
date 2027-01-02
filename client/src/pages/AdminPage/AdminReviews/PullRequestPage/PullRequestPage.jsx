@@ -1,9 +1,13 @@
 import { useParams } from 'react-router-dom'
 import MissingNotice from '../MissingNotice/MissingNotice.jsx'
+import PullRequestAbout from '../PullRequestAbout/PullRequestAbout.jsx'
 import PullRequestFindings from '../PullRequestFindings/PullRequestFindings.jsx'
 import PullRequestHeader from '../PullRequestHeader/PullRequestHeader.jsx'
+import PullRequestReviews from '../PullRequestReviews/PullRequestReviews.jsx'
+import TextOnlyFindings from '../TextOnlyFindings/TextOnlyFindings.jsx'
 import { usePullRequestPage } from '../hooks/usePullRequestPage/usePullRequestPage.js'
 import { useSubpageLabel } from '../hooks/useSubpageLabel/useSubpageLabel.js'
+import { countRecoveredTextFindings } from '../pull-request-text.js'
 import { pullRequestName } from '../review-text.js'
 import './PullRequestPage.css'
 
@@ -32,7 +36,7 @@ export default function PullRequestPage({ token, onLogout, onLabel }) {
     )
   }
 
-  const { pullRequest, findings } = data.page
+  const { pullRequest, findings, textOnlyFindings, reviews } = data.page
 
   return (
     <div className="pull-request-page">
@@ -42,7 +46,20 @@ export default function PullRequestPage({ token, onLogout, onLabel }) {
           {error}
         </p>
       )}
-      {findings.length > 0 && <PullRequestFindings findings={findings} pullRequest={pullRequest} now={now} />}
+      <div className="pull-request-page__columns">
+        <div className="pull-request-page__main">
+          {findings.length > 0 && <PullRequestFindings findings={findings} pullRequest={pullRequest} now={now} />}
+          <TextOnlyFindings
+            findings={textOnlyFindings}
+            recoveredCount={countRecoveredTextFindings(reviews)}
+            hasThreaded={findings.length > 0}
+          />
+        </div>
+        <div className="pull-request-page__side">
+          <PullRequestReviews pullRequest={pullRequest} reviews={reviews} now={now} />
+          <PullRequestAbout pullRequest={pullRequest} />
+        </div>
+      </div>
     </div>
   )
 }
