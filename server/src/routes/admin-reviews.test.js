@@ -11,14 +11,17 @@ const getWebhookSecret = vi.fn()
 const cancelReviewJob = vi.fn()
 const moveReviewJobUp = vi.fn()
 const saveReviewJob = vi.fn()
+const getLangfuseConfig = vi.fn()
 
 vi.mock('../db/pr-review-list.js', () => ({ listReviewActivity, listReviewedPullRequests, findReview }))
 vi.mock('../db/pr-review-pull-request.js', () => ({ findPullRequest, findReviewedPullRequest }))
 vi.mock('../db/review-jobs.js', () => ({ cancelReviewJob, moveReviewJobUp, saveReviewJob }))
 vi.mock('../github/settings.js', () => ({ getWebhookSecret }))
+vi.mock('../langfuse/settings.js', async importOriginal => ({ ...(await importOriginal()), getLangfuseConfig }))
 vi.mock('../config.js', () => ({ default: { review: { concurrency: 1 } } }))
 
 const { default: adminReviewsRouter } = await import('./admin-reviews.js')
+const { _resetLangfuseProjectForTests } = await import('../langfuse/project.js')
 
 const ADMIN = { id: 1, email: 'ada@example.com', name: 'Ada Lovelace', role: 'admin' }
 
@@ -44,6 +47,8 @@ beforeEach(() => {
   getWebhookSecret.mockResolvedValue('secret')
   listReviewActivity.mockResolvedValue({ running: [], waiting: [], lastFinishedAt: null })
   listReviewedPullRequests.mockResolvedValue(LIST)
+  getLangfuseConfig.mockResolvedValue({ publicKey: null, secretKey: null, host: null, metadataOnly: false })
+  _resetLangfuseProjectForTests()
 })
 
 afterEach(() => {
@@ -152,16 +157,82 @@ describe('GET /api/admin/reviews', () => {
 })
 
 describe('GET /api/admin/reviews/:id', () => {
+  const STARTED_AT = '2026-12-31T10:03:00.000Z'
+  const LANGFUSE = { publicKey: 'pk-lf-acme', secretKey: 'sk-lf-acme', host: 'https://cloud.langfuse.com' }
+
+  function review(overrides = {}) {
+    return { id: 40, status: 'running', startedAt: STARTED_AT, repoFullName: 'acme/shop', prNumber: 1284, ...overrides }
+  }
+
   it('returns the review with the server time', async () => {
-    const review = { id: 40, status: 'running', passes: [], steps: [] }
-    findReview.mockResolvedValue(review)
+    findReview.mockResolvedValue(review({ passes: [], steps: [] }))
 
     const res = await request(app).get('/api/admin/reviews/40')
 
     expect(res.status).toBe(200)
-    expect(res.body).toEqual({ now: NOW.toISOString(), review })
+    expect(res.body).toEqual({ now: NOW.toISOString(), review: review({ passes: [], steps: [], langfuseUrl: null }) })
     expect(findReview).toHaveBeenCalledTimes(1)
     expect(findReview).toHaveBeenCalledWith(40)
+  })
+
+  it('links to the Langfuse session of the pull request, and never sends the Langfuse keys', async () => {
+    getLangfuseConfig.mockResolvedValue({ ...LANGFUSE, metadataOnly: false })
+    global.fetch = vi
+      .fn()
+      .mockResolvedValue({ ok: true, status: 200, json: async () => ({ data: [{ id: 'proj-1' }] }) })
+    findReview.mockResolvedValue(review({ status: 'done' }))
+
+    const res = await request(app).get('/api/admin/reviews/40')
+
+    expect(res.status).toBe(200)
+    expect(res.body.review.langfuseUrl).toBe('https://cloud.langfuse.com/project/proj-1/sessions/acme%2Fshop%231284')
+    expect(JSON.stringify(res.body)).not.toContain(LANGFUSE.publicKey)
+    expect(JSON.stringify(res.body)).not.toContain(LANGFUSE.secretKey)
+  })
+
+  it.each([
+    ['is not configured', () => {}],
+    [
+      'does not answer',
+      () => {
+        getLangfuseConfig.mockResolvedValue({ ...LANGFUSE, metadataOnly: false })
+        global.fetch = vi.fn().mockRejectedValue(new TypeError('fetch failed'))
+      },
+    ],
+  ])('returns the same review without a Langfuse link when Langfuse %s', async (_label, setUp) => {
+    setUp()
+    findReview.mockResolvedValue(review({ status: 'done' }))
+
+    const res = await request(app).get('/api/admin/reviews/40')
+
+    expect(res.status).toBe(200)
+    expect(res.body.review).toEqual(review({ status: 'done', langfuseUrl: null }))
+  })
+
+  it.each([
+    ['is still waiting its turn', { status: 'queued', startedAt: null }],
+    ['was cancelled before it started', { status: 'cancelled', startedAt: null }],
+  ])('has no Langfuse link for a review that %s', async (_label, fields) => {
+    getLangfuseConfig.mockResolvedValue({ ...LANGFUSE, metadataOnly: false })
+    global.fetch = vi.fn()
+    findReview.mockResolvedValue(review(fields))
+
+    const res = await request(app).get('/api/admin/reviews/40')
+
+    expect(res.body.review.langfuseUrl).toBeNull()
+    expect(global.fetch).not.toHaveBeenCalled()
+  })
+
+  it('links a review recovered from GitHub, which has no start time, to its Langfuse session', async () => {
+    getLangfuseConfig.mockResolvedValue({ ...LANGFUSE, metadataOnly: false })
+    global.fetch = vi
+      .fn()
+      .mockResolvedValue({ ok: true, status: 200, json: async () => ({ data: [{ id: 'proj-1' }] }) })
+    findReview.mockResolvedValue(review({ status: 'done', startedAt: null }))
+
+    const res = await request(app).get('/api/admin/reviews/40')
+
+    expect(res.body.review.langfuseUrl).toBe('https://cloud.langfuse.com/project/proj-1/sessions/acme%2Fshop%231284')
   })
 
   it('answers 404 for a review that does not exist and 400 for an id that is not a number', async () => {

@@ -4,6 +4,7 @@ import { findReview, listReviewActivity, listReviewedPullRequests } from '../db/
 import { findPullRequest, findReviewedPullRequest } from '../db/pr-review-pull-request.js'
 import { cancelReviewJob, moveReviewJobUp, saveReviewJob } from '../db/review-jobs.js'
 import { getWebhookSecret } from '../github/settings.js'
+import { getLangfuseSessionUrl } from '../langfuse/project.js'
 import { refuseWhileImpersonating } from '../middleware/auth.js'
 import { buildSoportiTrigger } from '../review/trigger.js'
 import {
@@ -17,6 +18,7 @@ import {
   REVIEW_REFUSED_POSTING,
   REVIEW_REFUSED_STARTED,
   REVIEW_SEVERITIES,
+  REVIEW_STATUS_DONE,
 } from '../constants.js'
 
 const ID_RE = /^\d{1,9}$/
@@ -142,6 +144,12 @@ router.get('/:owner/:repo/:number', async (req, res) => {
   }
 })
 
+function findLangfuseUrl({ status, startedAt, repoFullName, prNumber }) {
+  if (!startedAt && status !== REVIEW_STATUS_DONE) return null
+
+  return getLangfuseSessionUrl(`${repoFullName}#${prNumber}`)
+}
+
 router.get('/:id', async (req, res) => {
   if (!ID_RE.test(req.params.id)) return res.status(400).json({ error: 'Invalid review ID.' })
 
@@ -150,7 +158,7 @@ router.get('/:id', async (req, res) => {
 
     if (!review) return res.status(404).json({ error: 'Review not found.' })
 
-    res.json({ now: serverNow(), review })
+    res.json({ now: serverNow(), review: { ...review, langfuseUrl: await findLangfuseUrl(review) } })
   } catch (err) {
     console.error('Failed to load the review:', err)
     res.status(500).json({ error: 'Failed to load the review.' })
