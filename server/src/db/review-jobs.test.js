@@ -75,6 +75,10 @@ const PUSH = {
 }
 const MENTION = { kind: 'mention', dedupeKey: 'acme/app#7@mention-5' }
 const NEW_REVIEW_RESULTS = [[{ id: 30 }], [{ id: 40 }], []]
+const EARLIER = new Date('2026-12-31T09:58:00Z')
+const RUNNING_JOB = { id: 9, status: 'running' }
+const WAITING_JOB = { id: 9, status: 'queued' }
+const WAITING_REVIEW = { status: 'queued', step: null }
 
 function callsOf(op, table) {
   return calls.filter(call => call.op === op && (!table || call.table === table))
@@ -473,8 +477,6 @@ describe('dropWaitingReviewJobs', () => {
 })
 
 describe('cancelReviewJob', () => {
-  const RUNNING_JOB = { id: 9, status: 'running' }
-
   it('cancels a running review in the name of the admin and takes its job out of the queue, so its run stops', async () => {
     queue = [[RUNNING_JOB], [{ status: 'running', step: 'finding' }]]
 
@@ -548,10 +550,6 @@ describe('cancelReviewJob', () => {
 })
 
 describe('moveReviewJobUp', () => {
-  const EARLIER = new Date('2026-12-31T09:58:00Z')
-  const WAITING_JOB = { id: 9, status: 'queued' }
-  const WAITING_REVIEW = { status: 'queued', step: null }
-
   it('starts the review before every other waiting job, questions included, and records who moved it up', async () => {
     queue = [[WAITING_JOB], [WAITING_REVIEW], [{ notBefore: EARLIER }]]
 

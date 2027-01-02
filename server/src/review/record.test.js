@@ -396,6 +396,7 @@ describe('createReviewRecord', () => {
     await vi.advanceTimersByTimeAsync(5000)
 
     expect(mockUpdateRunningReview).toHaveBeenCalledTimes(before)
+    expect(mockUpdateRunningReview.mock.calls.at(-1)).toEqual([RUN, expect.objectContaining({ step: 'posting' })])
   })
 
   it('says the review no longer runs when it was cancelled before it could start posting', async () => {

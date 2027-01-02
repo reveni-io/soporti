@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import express from 'express'
 import request from 'supertest'
 
+const REVIEW_ACTIONS = ['/api/admin/reviews/40/cancel', '/api/admin/reviews/40/move-up']
+
 const countAdmins = vi.fn()
 const setAdminCredentials = vi.fn()
 const createUserWithPassword = vi.fn()
@@ -688,8 +690,6 @@ describe('/api/admin/reviews', () => {
     expect(reviewsRouteReached).toHaveBeenCalledTimes(1)
   })
 
-  const REVIEW_ACTIONS = ['/api/admin/reviews/40/cancel', '/api/admin/reviews/40/move-up']
-
   it.each(REVIEW_ACTIONS)('rejects a non-admin POST %s with 403 before the reviews routes', async path => {
     currentDbRole = 'user'
 
@@ -705,6 +705,7 @@ describe('/api/admin/reviews', () => {
 
     expect(res.status).toBe(200)
     expect(reviewsRouteReached).toHaveBeenCalledTimes(1)
+    expect(reviewsRouteReached.mock.calls[0][0].params).toEqual({ id: '40' })
   })
 })
 
