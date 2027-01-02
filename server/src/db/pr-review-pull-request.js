@@ -169,6 +169,8 @@ function describeReview(review, findings) {
     kind,
     requestedBy: whoAsked(review),
     requestedAt,
+    movedUpBy: review.movedUpBy,
+    cancelledBy: review.cancelledBy,
     startedAt,
     finishedAt,
     step,

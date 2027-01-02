@@ -369,6 +369,58 @@ describe('createReviewRecord', () => {
     expect(lastWrite()).toMatchObject({ status: 'cancelled', reason: 'pr_closed', finishedAt: START })
   })
 
+  it('saves the posting step once the progress before it has landed, and says the review still runs', async () => {
+    mockUpdateRunningReview.mockResolvedValue(true)
+    const record = createReviewRecord(RUN)
+
+    record.step('checking')
+    await vi.advanceTimersByTimeAsync(0)
+    record.checkDone()
+
+    expect(await record.startPosting()).toBe(true)
+
+    const steps = writes().map(fields => fields.step)
+
+    expect(steps).toEqual(['checking', 'posting', 'posting'])
+    expect(lastWrite().steps.map(entry => entry.name)).toEqual(['checking', 'posting'])
+  })
+
+  it('writes no progress after the posting step, so nothing can put an earlier step back', async () => {
+    mockUpdateRunningReview.mockResolvedValue(true)
+    const record = createReviewRecord(RUN)
+
+    record.step('checking')
+    await record.startPosting()
+    const before = mockUpdateRunningReview.mock.calls.length
+    record.addUsage({ modelId: MODEL_ID, usage: usage(10, 5) })
+    await vi.advanceTimersByTimeAsync(5000)
+
+    expect(mockUpdateRunningReview).toHaveBeenCalledTimes(before)
+    expect(mockUpdateRunningReview.mock.calls.at(-1)).toEqual([RUN, expect.objectContaining({ step: 'posting' })])
+  })
+
+  it('says the review no longer runs when it was cancelled before it could start posting', async () => {
+    mockUpdateRunningReview.mockResolvedValue(false)
+
+    expect(await createReviewRecord(RUN).startPosting()).toBe(false)
+  })
+
+  it('keeps posting and logs when the posting step cannot be saved', async () => {
+    const logger = { error: vi.fn() }
+    mockUpdateRunningReview.mockRejectedValue(new Error('db down'))
+
+    expect(await createReviewRecord(RUN, { logger }).startPosting()).toBe(true)
+    expect(logger.error).toHaveBeenCalledWith(
+      '[review] Failed to save the posting step of review 40:',
+      expect.any(Error)
+    )
+  })
+
+  it('posts a job queued before reviews were recorded without writing anything', async () => {
+    expect(await createReviewRecord(null).startPosting()).toBe(true)
+    expect(mockUpdateRunningReview).not.toHaveBeenCalled()
+  })
+
   it('stops writing once abandoned and never touches the state', async () => {
     const record = createReviewRecord(RUN)
 
@@ -415,10 +467,17 @@ describe('createReviewRecord', () => {
 
     mockUpdateRunningReview.mockRejectedValue(new Error('db down'))
 
-    await expect(createReviewRecord(RUN, { logger }).fail(new Error('boom'))).resolves.toBeUndefined()
+    await expect(createReviewRecord(RUN, { logger }).fail(new Error('boom'))).resolves.toBe(true)
 
     expect(logger.error).toHaveBeenCalledTimes(1)
     expect(logger.error).toHaveBeenCalledWith(`[review] Failed to save the end of review ${RUN.id}:`, expect.any(Error))
+  })
+
+  it('says whether a failed review was still running, so a cancelled one is not reported as failed', async () => {
+    mockUpdateRunningReview.mockResolvedValueOnce(true).mockResolvedValueOnce(false)
+
+    expect(await createReviewRecord(RUN).fail(new Error('boom'))).toBe(true)
+    expect(await createReviewRecord(RUN).fail(new Error('boom'))).toBe(false)
   })
 
   it('saves the findings it is handed for the running attempt', async () => {

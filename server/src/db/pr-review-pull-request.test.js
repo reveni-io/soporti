@@ -67,6 +67,8 @@ function review(id, fields = {}) {
     kind: 'review_requested',
     requestedBy: 'priya',
     requestedAt: ASKED,
+    movedUpBy: null,
+    cancelledBy: null,
     startedAt: STARTED,
     finishedAt: POSTED,
     step: 'posting',
@@ -332,6 +334,8 @@ describe('findReviewedPullRequest', () => {
       kind: 'mention_command',
       requestedBy: 'jun',
       requestedAt: ASKED,
+      movedUpBy: null,
+      cancelledBy: null,
       startedAt: STARTED,
       finishedAt: POSTED,
       step: 'posting',
@@ -345,5 +349,17 @@ describe('findReviewedPullRequest', () => {
     })
     expect(reviews[1]).toMatchObject({ recovered: true, requestedBy: null, found: 4, checkedFixes: 0, textFindings: 3 })
     expect(findings.find(entry => entry.id === 1).postedAt).toEqual(recoveredAt)
+  })
+
+  it('tells who moved a review up and who cancelled it', async () => {
+    respondWith({
+      reviews: [
+        review(42, { status: 'cancelled', reason: 'by_admin', movedUpBy: 'Lee Chen', cancelledBy: 'Ada Lovelace' }),
+      ],
+    })
+
+    const { reviews } = await findReviewedPullRequest(ADDRESS)
+
+    expect(reviews[0]).toMatchObject({ reason: 'by_admin', movedUpBy: 'Lee Chen', cancelledBy: 'Ada Lovelace' })
   })
 })

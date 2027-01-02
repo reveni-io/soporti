@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import express from 'express'
 import request from 'supertest'
 
+const REVIEW_ACTIONS = ['/api/admin/reviews/40/cancel', '/api/admin/reviews/40/move-up']
+
 const countAdmins = vi.fn()
 const setAdminCredentials = vi.fn()
 const createUserWithPassword = vi.fn()
@@ -362,6 +364,8 @@ vi.mock('./admin-reviews.js', async () => {
   reviewsRouter.get('/activity', reviewsRouteReached)
   reviewsRouter.get('/', reviewsRouteReached)
   reviewsRouter.get('/:id', reviewsRouteReached)
+  reviewsRouter.post('/:id/cancel', reviewsRouteReached)
+  reviewsRouter.post('/:id/move-up', reviewsRouteReached)
   return { default: reviewsRouter }
 })
 
@@ -684,6 +688,24 @@ describe('/api/admin/reviews', () => {
     expect(res.status).toBe(200)
     expect(res.body).toEqual({ reached: true })
     expect(reviewsRouteReached).toHaveBeenCalledTimes(1)
+  })
+
+  it.each(REVIEW_ACTIONS)('rejects a non-admin POST %s with 403 before the reviews routes', async path => {
+    currentDbRole = 'user'
+
+    const res = await request(app).post(path)
+
+    expect(res.status).toBe(403)
+    expect(res.body).toEqual({ error: 'Admin access required.' })
+    expect(reviewsRouteReached).not.toHaveBeenCalled()
+  })
+
+  it.each(REVIEW_ACTIONS)('lets an admin POST %s reach the reviews routes', async path => {
+    const res = await request(app).post(path)
+
+    expect(res.status).toBe(200)
+    expect(reviewsRouteReached).toHaveBeenCalledTimes(1)
+    expect(reviewsRouteReached.mock.calls[0][0].params).toEqual({ id: '40' })
   })
 })
 

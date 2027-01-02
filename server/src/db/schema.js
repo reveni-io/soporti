@@ -1017,6 +1017,8 @@ export const prReviews = pgTable(
     kind: text('kind'),
     requestedBy: text('requested_by'),
     requestedAt: timestamp('requested_at', { withTimezone: true }).notNull().defaultNow(),
+    movedUpBy: text('moved_up_by'),
+    cancelledBy: text('cancelled_by'),
     startedAt: timestamp('started_at', { withTimezone: true }),
     finishedAt: timestamp('finished_at', { withTimezone: true }),
     attempt: integer('attempt').notNull().default(0),

@@ -75,6 +75,10 @@ const PUSH = {
 }
 const MENTION = { kind: 'mention', dedupeKey: 'acme/app#7@mention-5' }
 const NEW_REVIEW_RESULTS = [[{ id: 30 }], [{ id: 40 }], []]
+const EARLIER = new Date('2026-12-31T09:58:00Z')
+const RUNNING_JOB = { id: 9, status: 'running' }
+const WAITING_JOB = { id: 9, status: 'queued' }
+const WAITING_REVIEW = { status: 'queued', step: null }
 
 function callsOf(op, table) {
   return calls.filter(call => call.op === op && (!table || call.table === table))
@@ -208,7 +212,7 @@ describe('saveReviewJob', () => {
     expect(callsOf('update')).toHaveLength(0)
   })
 
-  it('replaces a twin that is still waiting out its delay and reuses its review for the new request', async () => {
+  it('replaces a twin that is still waiting out its delay and reuses its review for the new request, at the end of the queue', async () => {
     queue = [
       [{ id: 4, dedupeKey: 'acme/app#7@b2', status: 'queued', notBefore: LATER, reviewId: 12 }],
       [],
@@ -229,6 +233,7 @@ describe('saveReviewJob', () => {
       requestedBy: 'lee',
       requestedAt: NOW,
       updatedAt: NOW,
+      movedUpBy: null,
     })
     expect(boundValues(callsOf('update', prReviews)[0])).toEqual([12, 'queued'])
     expect(callsOf('update', reviewJobs)[0].steps.set).toEqual({ reviewId: 12 })
@@ -468,5 +473,146 @@ describe('dropWaitingReviewJobs', () => {
 
     expect(await db.dropWaitingReviewJobs('acme/app#7')).toBe(0)
     expect(callsOf('update')).toHaveLength(0)
+  })
+})
+
+describe('cancelReviewJob', () => {
+  it('cancels a running review in the name of the admin and takes its job out of the queue, so its run stops', async () => {
+    queue = [[RUNNING_JOB], [{ status: 'running', step: 'finding' }]]
+
+    expect(await db.cancelReviewJob(40, 'Ada Lovelace')).toEqual({ cancelled: true })
+
+    const [job, review] = callsOf('select')
+    const [cancelled] = callsOf('update', prReviews)
+    const [deleted] = callsOf('delete', reviewJobs)
+
+    expect(job.table).toBe(reviewJobs)
+    expect(job.steps.for).toBe('update')
+    expect(boundValues(job)).toEqual([40])
+    expect(review.table).toBe(prReviews)
+    expect(review.steps.for).toBe('update')
+    expect(cancelled.steps.set).toEqual({
+      status: 'cancelled',
+      reason: 'by_admin',
+      cancelledBy: 'Ada Lovelace',
+      finishedAt: NOW,
+      updatedAt: NOW,
+    })
+    expect(boundValues(cancelled)).toEqual([40])
+    expect(callsOf('delete')).toHaveLength(1)
+    expect(boundValues(deleted)).toEqual([9])
+  })
+
+  it('cancels a waiting review and drops its job, so the next one in line takes its place', async () => {
+    queue = [[{ id: 10, status: 'queued' }], [{ status: 'queued', step: null }]]
+
+    expect(await db.cancelReviewJob(41, 'Ada Lovelace')).toEqual({ cancelled: true })
+    expect(callsOf('update', prReviews)[0].steps.set).toMatchObject({ status: 'cancelled', reason: 'by_admin' })
+    expect(boundValues(callsOf('delete', reviewJobs)[0])).toEqual([10])
+  })
+
+  it('cancels a waiting review that Soporti had started before a restart, whatever step it had reached', async () => {
+    queue = [[{ id: 10, status: 'queued' }], [{ status: 'queued', step: 'posting' }]]
+
+    expect(await db.cancelReviewJob(41, 'Ada Lovelace')).toEqual({ cancelled: true })
+  })
+
+  it('cancels a review left unfinished without a job, deleting nothing', async () => {
+    queue = [[], [{ status: 'queued', step: null }]]
+
+    expect(await db.cancelReviewJob(41, 'Ada Lovelace')).toEqual({ cancelled: true })
+    expect(callsOf('update', prReviews)).toHaveLength(1)
+    expect(callsOf('delete')).toHaveLength(0)
+  })
+
+  it('refuses a review that already started posting, which then ends as done', async () => {
+    queue = [[RUNNING_JOB], [{ status: 'running', step: 'posting' }]]
+
+    expect(await db.cancelReviewJob(40, 'Ada Lovelace')).toEqual({ cancelled: false, refused: 'posting' })
+    expect(callsOf('update')).toHaveLength(0)
+    expect(callsOf('delete')).toHaveLength(0)
+  })
+
+  it.each(['done', 'failed', 'cancelled'])('refuses a review that is already %s', async status => {
+    queue = [[RUNNING_JOB], [{ status, step: 'posting' }]]
+
+    expect(await db.cancelReviewJob(40, 'Ada Lovelace')).toEqual({ cancelled: false, refused: 'finished' })
+    expect(callsOf('update')).toHaveLength(0)
+    expect(callsOf('delete')).toHaveLength(0)
+  })
+
+  it('answers that a review that does not exist was not found', async () => {
+    queue = [[], []]
+
+    expect(await db.cancelReviewJob(99, 'Ada Lovelace')).toEqual({ cancelled: false, refused: 'not_found' })
+    expect(callsOf('update')).toHaveLength(0)
+  })
+})
+
+describe('moveReviewJobUp', () => {
+  it('starts the review before every other waiting job, questions included, and records who moved it up', async () => {
+    queue = [[WAITING_JOB], [WAITING_REVIEW], [{ notBefore: EARLIER }]]
+
+    expect(await db.moveReviewJobUp(41, 'Ada Lovelace')).toEqual({ moved: true })
+
+    const earliest = callsOf('select')[2]
+    const [moved] = callsOf('update', reviewJobs)
+    const [review] = callsOf('update', prReviews)
+
+    expect(earliest.table).toBe(reviewJobs)
+    expect(boundValues(earliest)).toEqual(['queued'])
+    expect(moved.steps.set).toEqual({ notBefore: new Date(EARLIER.getTime() - 1) })
+    expect(boundValues(moved)).toEqual([9])
+    expect(review.steps.set).toEqual({ movedUpBy: 'Ada Lovelace', updatedAt: NOW })
+    expect(boundValues(review)).toEqual([41])
+  })
+
+  it('starts as soon as there is room even when every waiting job, its own push delay included, starts later', async () => {
+    queue = [[WAITING_JOB], [WAITING_REVIEW], [{ notBefore: LATER }]]
+
+    await db.moveReviewJobUp(41, 'Ada Lovelace')
+
+    expect(callsOf('update', reviewJobs)[0].steps.set).toEqual({ notBefore: new Date(NOW.getTime() - 1) })
+  })
+
+  it('puts the last one moved up first when two are moved up', async () => {
+    queue = [[WAITING_JOB], [WAITING_REVIEW], [{ notBefore: EARLIER }]]
+    await db.moveReviewJobUp(41, 'Ada Lovelace')
+    const firstMove = callsOf('update', reviewJobs)[0].steps.set.notBefore
+
+    queue = [[{ id: 10, status: 'queued' }], [WAITING_REVIEW], [{ notBefore: firstMove }]]
+    await db.moveReviewJobUp(42, 'Lee Chen')
+    const secondMove = callsOf('update', reviewJobs)[1].steps.set.notBefore
+
+    expect(secondMove < firstMove).toBe(true)
+  })
+
+  it('takes one lock for every move up before reading the queue, so two at once do not tie', async () => {
+    queue = [[WAITING_JOB], [WAITING_REVIEW], [{ notBefore: EARLIER }]]
+
+    await db.moveReviewJobUp(41, 'Ada Lovelace')
+
+    expect(calls[0].op).toBe('execute')
+    expect(lockedKeys()).toEqual([[72_043, 'move-up']])
+  })
+
+  it('refuses a review that has already started', async () => {
+    queue = [[{ id: 9, status: 'running' }], [{ status: 'running', step: 'code' }]]
+
+    expect(await db.moveReviewJobUp(41, 'Ada Lovelace')).toEqual({ moved: false, refused: 'started' })
+    expect(callsOf('update')).toHaveLength(0)
+  })
+
+  it('refuses a review that is no longer waiting', async () => {
+    queue = [[], [{ status: 'cancelled', step: null }]]
+
+    expect(await db.moveReviewJobUp(41, 'Ada Lovelace')).toEqual({ moved: false, refused: 'finished' })
+    expect(callsOf('update')).toHaveLength(0)
+  })
+
+  it('answers that a review that does not exist was not found', async () => {
+    queue = [[], []]
+
+    expect(await db.moveReviewJobUp(99, 'Ada Lovelace')).toEqual({ moved: false, refused: 'not_found' })
   })
 })

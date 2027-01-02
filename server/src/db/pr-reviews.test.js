@@ -82,7 +82,7 @@ afterEach(() => {
 })
 
 describe('recordReviewRequest', () => {
-  it('reuses one waiting review and cancels any other left behind, so none stays queued without a job', async () => {
+  it('reuses one waiting review, no longer moved up, and cancels any other left behind, so none stays queued without a job', async () => {
     results = [[], [{ id: 12 }]]
 
     const id = await recordReviewRequest(handle, REQUEST, { waitingReviewIds: [12, 13], runningReviewIds: [11] })
@@ -97,6 +97,7 @@ describe('recordReviewRequest', () => {
       requestedBy: 'priya',
       requestedAt: NOW,
       updatedAt: NOW,
+      movedUpBy: null,
     })
   })
 
@@ -123,6 +124,16 @@ describe('updateRunningReview', () => {
 
     expect(update.steps.set).toEqual({ status: 'done', finishedAt: NOW, updatedAt: NOW })
     expect(boundValues(update)).toEqual([40, 'running', 2])
+  })
+
+  it('tells whether the review was still running on that attempt, so posting can stop when it was cancelled', async () => {
+    results = [[{ id: 40 }], []]
+
+    const running = await updateRunningReview({ id: 40, attempt: 2 }, { step: 'posting' })
+    const cancelled = await updateRunningReview({ id: 40, attempt: 2 }, { step: 'posting' })
+
+    expect(running).toBe(true)
+    expect(cancelled).toBe(false)
   })
 })
 

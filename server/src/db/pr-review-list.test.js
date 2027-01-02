@@ -149,6 +149,18 @@ describe('listReviewActivity', () => {
     expect(activity.waiting[1].startsAt).toEqual(new Date('2026-12-31T10:05:00Z'))
   })
 
+  it('says who moved a waiting review up, and nobody for a job that was not moved', async () => {
+    const movedUp = { ...RUNNING_REVIEW, jobId: 10, jobStatus: 'queued', startedAt: null, movedUpBy: 'Ada Lovelace' }
+    respondWith([movedUp, MENTION])
+
+    const { waiting } = await listReviewActivity()
+
+    expect(waiting.map(job => [job.jobId, job.movedUpBy])).toEqual([
+      [10, 'Ada Lovelace'],
+      [8, null],
+    ])
+  })
+
   it('describes a running review with its step, its passes done and who asked for it', async () => {
     respondWith([RUNNING_REVIEW])
 
@@ -317,6 +329,12 @@ describe('listReviewedPullRequests', () => {
     ])
 
     expect(shown).toMatchObject({ id: 1, approved: true })
+  })
+
+  it('says who cancelled the review it shows', async () => {
+    const shown = await shownReview([review(1, 'cancelled', { reason: 'by_admin', cancelledBy: 'Ada Lovelace' })])
+
+    expect(shown).toMatchObject({ status: 'cancelled', reason: 'by_admin', cancelledBy: 'Ada Lovelace' })
   })
 
   it('shows the latest cancelled review only when no review ever finished', async () => {
@@ -525,6 +543,14 @@ describe('findReview', () => {
 
   it('returns null when there is no review with that id', async () => {
     expect(await findReview(99)).toBeNull()
+  })
+
+  it('says who moved the review up and who cancelled it', async () => {
+    respond = () => [{ ...ROW, status: 'cancelled', reason: 'by_admin', movedUpBy: 'Lee Chen', cancelledBy: 'Ada' }]
+
+    const review = await findReview(40)
+
+    expect(review).toMatchObject({ reason: 'by_admin', movedUpBy: 'Lee Chen', cancelledBy: 'Ada' })
   })
 
   it('names nobody as who asked for a review that a push started', async () => {

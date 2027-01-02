@@ -2211,6 +2211,54 @@ describe('runReview record', () => {
     expect(mockUpdateStoredPullRequest).not.toHaveBeenCalled()
   })
 
+  it('posts nothing, fails nothing and takes the eyes off when the review was cancelled just before posting', async () => {
+    setupHappyPath()
+    mockUpdateRunningReview.mockResolvedValue(false)
+    const logger = { log: vi.fn(), warn: vi.fn(), error: vi.fn() }
+
+    await runReview(trigger(), { logger, review: REVIEW_RUN })
+
+    expect(mockListIssueComments).not.toHaveBeenCalled()
+    expect(mockCreateIssueComment).not.toHaveBeenCalled()
+    expect(mockCreatePullRequestReview).not.toHaveBeenCalled()
+    expect(mockCompleteRunningReview).not.toHaveBeenCalled()
+    expect(statusWrites()).toEqual([])
+    expect(mockDeleteIssueReaction).toHaveBeenCalledTimes(1)
+    expect(mockDeleteIssueReaction).toHaveBeenCalledWith('acme-io/app', 7, 9001)
+    expect(logger.log).toHaveBeenCalledWith(
+      '[review] Stopped acme-io/app#7@deadbeef: it was cancelled or a newer request replaced it; posting nothing'
+    )
+    expect(logger.error).not.toHaveBeenCalled()
+  })
+
+  it('posts no failure comment when the review was cancelled before it failed', async () => {
+    setupHappyPath()
+    mockUpdateRunningReview.mockResolvedValue(false)
+    mockRunReviewTeam.mockRejectedValue(new Error('model overloaded'))
+
+    await runReview(trigger(), { logger: silentLogger, review: REVIEW_RUN })
+
+    expect(mockCreateIssueComment).not.toHaveBeenCalled()
+    expect(mockCreatePullRequestReview).not.toHaveBeenCalled()
+    expect(mockDeleteIssueReaction).toHaveBeenCalledWith('acme-io/app', 7, 9001)
+  })
+
+  it('saves the posting step before anything reaches GitHub, then ends as done', async () => {
+    setupHappyPath()
+    mockUpdateRunningReview.mockResolvedValue(true)
+
+    await runReview(trigger(), { logger: silentLogger, review: REVIEW_RUN })
+
+    const postingWrites = mockUpdateRunningReview.mock.calls
+      .map(([, fields], index) => ({ fields, order: mockUpdateRunningReview.mock.invocationCallOrder[index] }))
+      .filter(({ fields }) => fields.step === 'posting')
+
+    expect(postingWrites.length).toBeGreaterThan(0)
+    expect(postingWrites.at(-1).order).toBeLessThan(mockCreateIssueComment.mock.invocationCallOrder[0])
+    expect(mockCreatePullRequestReview).toHaveBeenCalledTimes(1)
+    expect(finalWrite()).toMatchObject({ status: 'done' })
+  })
+
   it('still posts the review and logs when neither its PR, its progress nor its end can be saved', async () => {
     setupHappyPath()
     mockUpdateRunningReview.mockRejectedValue(new Error('db down'))
@@ -2227,9 +2275,13 @@ describe('runReview record', () => {
     await expect(runReview(trigger(), { logger, review: REVIEW_RUN })).resolves.toBeUndefined()
 
     expect(mockCreatePullRequestReview).toHaveBeenCalledTimes(1)
-    expect(logger.error).toHaveBeenCalledTimes(3)
+    expect(logger.error).toHaveBeenCalledTimes(5)
     expect(logger.error).toHaveBeenCalledWith(
       `[review] Failed to save the pull request of review ${REVIEW_RUN.id}:`,
+      expect.any(Error)
+    )
+    expect(logger.error).toHaveBeenCalledWith(
+      `[review] Failed to save the posting step of review ${REVIEW_RUN.id}:`,
       expect.any(Error)
     )
     expect(logger.error).toHaveBeenCalledWith(
