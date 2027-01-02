@@ -156,6 +156,20 @@ describe('ReviewActivity', () => {
     expect(rows[1]).toHaveTextContent('2Bump the checkout SDKacme/web#88starts in 1 min')
   })
 
+  it('names who asked for a waiting review', () => {
+    const asked = { ...WAITING[0], requestedBy: 'lee-chen' }
+
+    render(
+      <MemoryRouter>
+        <ReviewActivity activity={activityWith({ running: [runningReviewFixture], waiting: [asked] })} now={NOW} />
+      </MemoryRouter>
+    )
+
+    const row = within(screen.getByRole('list', { name: 'Waiting' })).getByRole('listitem')
+
+    expect(row).toHaveTextContent('acme/shop#1291asked by lee-chen 2 min ago')
+  })
+
   it('says when nothing is running or waiting, and when the last review finished', () => {
     render(
       <MemoryRouter>

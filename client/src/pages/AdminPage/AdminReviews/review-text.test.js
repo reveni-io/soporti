@@ -68,6 +68,12 @@ describe('describeQueueTime', () => {
     expect(describeQueueTime(asked, NOW)).toBe('asked 2 min ago')
     expect(describeQueueTime(delayed, NOW)).toBe('starts in 1 min')
   })
+
+  it('names who asked for a waiting review', () => {
+    const asked = { requestedAt: '2027-01-01T11:58:00Z', startsAt: '2027-01-01T11:58:00Z', requestedBy: 'lee-chen' }
+
+    expect(describeQueueTime(asked, NOW)).toBe('asked by lee-chen 2 min ago')
+  })
 })
 
 describe('describePlaces', () => {

@@ -173,8 +173,16 @@ function describeWait(job, now) {
   return start ? capitalize(start) : describePlace(job.position)
 }
 
+function describeAsked(job, now) {
+  const ago = describeAgo(job.requestedAt, now)
+
+  if (!job.requestedBy) return `asked ${ago}`
+
+  return `asked by ${job.requestedBy} ${ago}`
+}
+
 export function describeQueueTime(job, now) {
-  return describeStart(job, now) ?? `asked ${describeAgo(job.requestedAt, now)}`
+  return describeStart(job, now) ?? describeAsked(job, now)
 }
 
 export function describePlaces(concurrency) {
