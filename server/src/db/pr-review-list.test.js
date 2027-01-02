@@ -45,7 +45,10 @@ const handle = {
   selectDistinct: fields => makeChain('selectDistinct', fields),
 }
 
+const findNeedsAttention = vi.fn()
+
 vi.mock('./index.js', () => ({ getDb: () => handle }))
+vi.mock('./pr-review-attention.js', () => ({ findNeedsAttention }))
 
 const { findReview, listReviewActivity, listReviewedPullRequests } = await import('./pr-review-list.js')
 
@@ -72,6 +75,8 @@ function renderedFields(call) {
 beforeEach(() => {
   calls = []
   respond = () => []
+  findNeedsAttention.mockReset()
+  findNeedsAttention.mockResolvedValue(new Map())
 })
 
 describe('listReviewActivity', () => {
@@ -491,12 +496,100 @@ describe('listReviewedPullRequests', () => {
   })
 
   it('skips the reviews query when the page is empty', async () => {
-    respondWith({ pullRequests: [], counts: { open: 0, closed: 0, all: 0 } })
+    respondWith({ pullRequests: [], counts: { open: 0, attention: 0, closed: 0, all: 0 } })
 
     const result = await listReviewedPullRequests({ tab: 'open', query: 'nothing', repo: '', page: 1, pageSize: 20 })
 
     expect(selectsOf('pullRequestId')).toHaveLength(0)
-    expect(result).toEqual({ pullRequests: [], counts: { open: 0, closed: 0, all: 0 }, total: 0, repos: ['acme/shop'] })
+    expect(result).toEqual({
+      pullRequests: [],
+      counts: { open: 0, attention: 0, closed: 0, all: 0 },
+      total: 0,
+      repos: ['acme/shop'],
+    })
+  })
+
+  describe('needs attention', () => {
+    const NOW = new Date('2027-01-10T12:00:00Z')
+    const ATTENTION = {
+      noticeAt: new Date('2027-01-10T11:00:00Z'),
+      findings: 1,
+      bySeverity: { critical: 0, major: 1, minor: 0, nit: 0 },
+      waitingSince: new Date('2027-01-09T10:00:00Z'),
+      findingId: 31,
+      hasFailed: false,
+    }
+    const ANSWERED = { ...PULL_REQUEST, id: 6, prNumber: 1285 }
+
+    it('lists only the pull requests that need attention right now, each with its notice and the others with none', async () => {
+      findNeedsAttention.mockResolvedValue(new Map([[5, ATTENTION]]))
+      respondWith({ pullRequests: [PULL_REQUEST, ANSWERED] })
+
+      const result = await listReviewedPullRequests({
+        tab: 'attention',
+        query: '',
+        repo: '',
+        page: 1,
+        pageSize: 20,
+        now: NOW,
+      })
+
+      const [page] = selectsOf('hasCommitsSinceReview')
+      const where = render(page.steps.where)
+
+      expect(findNeedsAttention).toHaveBeenCalledTimes(1)
+      expect(findNeedsAttention).toHaveBeenCalledWith(NOW)
+      expect(where.sql).toBe('"reviewed_pull_requests"."id" in ($1)')
+      expect(where.params).toEqual([5])
+      expect(result.pullRequests.map(pr => pr.attention)).toEqual([ATTENTION, null])
+    })
+
+    it('counts every pull request that needs attention in its tab whatever the filters, and pages through the ones that match', async () => {
+      findNeedsAttention.mockResolvedValue(
+        new Map([
+          [5, ATTENTION],
+          [8, ATTENTION],
+          [9, ATTENTION],
+        ])
+      )
+      respondWith({ counts: { open: 1, attention: 1, closed: 0, all: 1 } })
+
+      const result = await listReviewedPullRequests({
+        tab: 'attention',
+        query: 'cart',
+        repo: '',
+        page: 1,
+        pageSize: 20,
+        now: NOW,
+      })
+
+      const [counts] = selectsOf('open')
+
+      expect(result).toMatchObject({ counts: { open: 1, attention: 3, closed: 0, all: 1 }, total: 1 })
+      expect(render(counts.fields.attention)).toMatchObject({
+        sql: '(count(*) filter (where "reviewed_pull_requests"."id" in ($1, $2, $3)))::int',
+        params: [5, 8, 9],
+      })
+      expect(render(counts.steps.where).params).toEqual(['%cart%'])
+    })
+
+    it('shows an empty tab when nothing needs attention', async () => {
+      respondWith({ pullRequests: [], counts: { open: 3, attention: 0, closed: 0, all: 3 } })
+
+      const result = await listReviewedPullRequests({
+        tab: 'attention',
+        query: '',
+        repo: '',
+        page: 1,
+        pageSize: 20,
+        now: NOW,
+      })
+
+      const [page] = selectsOf('hasCommitsSinceReview')
+
+      expect(render(page.steps.where).sql).toBe('false')
+      expect(result).toMatchObject({ counts: { attention: 0 }, total: 0 })
+    })
   })
 })
 

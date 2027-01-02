@@ -12,8 +12,10 @@ const cancelReviewJob = vi.fn()
 const moveReviewJobUp = vi.fn()
 const saveReviewJob = vi.fn()
 const getLangfuseConfig = vi.fn()
+const findNeedsAttention = vi.fn()
 
 vi.mock('../db/pr-review-list.js', () => ({ listReviewActivity, listReviewedPullRequests, findReview }))
+vi.mock('../db/pr-review-attention.js', () => ({ findNeedsAttention }))
 vi.mock('../db/pr-review-pull-request.js', () => ({ findPullRequest, findReviewedPullRequest }))
 vi.mock('../db/review-jobs.js', () => ({ cancelReviewJob, moveReviewJobUp, saveReviewJob }))
 vi.mock('../github/settings.js', () => ({ getWebhookSecret }))
@@ -110,6 +112,7 @@ describe('GET /api/admin/reviews', () => {
       repo: '',
       severity: '',
       pageSize: 20,
+      now: NOW,
     })
   })
 
@@ -128,11 +131,20 @@ describe('GET /api/admin/reviews', () => {
       repo: 'acme/shop',
       severity: 'major',
       pageSize: 20,
+      now: NOW,
     })
   })
 
+  it('lists the pull requests that need attention', async () => {
+    const res = await request(app).get('/api/admin/reviews').query({ tab: 'attention' })
+
+    expect(res.status).toBe(200)
+    expect(listReviewedPullRequests).toHaveBeenCalledTimes(1)
+    expect(listReviewedPullRequests).toHaveBeenCalledWith(expect.objectContaining({ tab: 'attention', now: NOW }))
+  })
+
   it.each([
-    [{ tab: 'attention' }, 'tab must be one of open, closed, all.'],
+    [{ tab: 'merged' }, 'tab must be one of open, attention, closed, all.'],
     [{ page: '0' }, 'page must be a positive whole number.'],
     [{ page: 'two' }, 'page must be a positive whole number.'],
     [{ q: 'x'.repeat(201) }, 'q must be a string of at most 200 characters.'],
@@ -153,6 +165,33 @@ describe('GET /api/admin/reviews', () => {
 
     expect(res.status).toBe(500)
     expect(res.body).toEqual({ error: 'Failed to load the pull requests.' })
+  })
+})
+
+describe('GET /api/admin/reviews/attention', () => {
+  it('counts the pull requests that need attention right now', async () => {
+    findNeedsAttention.mockResolvedValue(
+      new Map([
+        [5, {}],
+        [8, {}],
+      ])
+    )
+
+    const res = await request(app).get('/api/admin/reviews/attention')
+
+    expect(res.status).toBe(200)
+    expect(res.body).toEqual({ count: 2 })
+    expect(findNeedsAttention).toHaveBeenCalledTimes(1)
+    expect(findNeedsAttention).toHaveBeenCalledWith(NOW)
+  })
+
+  it('answers 500 with a generic message when they cannot be counted', async () => {
+    findNeedsAttention.mockRejectedValue(new Error('relation does not exist'))
+
+    const res = await request(app).get('/api/admin/reviews/attention')
+
+    expect(res.status).toBe(500)
+    expect(res.body).toEqual({ error: 'Failed to count the pull requests that need attention.' })
   })
 })
 
