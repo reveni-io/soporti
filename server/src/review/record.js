@@ -49,14 +49,31 @@ function describeUsage(usage) {
 }
 
 export function createReviewRecord(review, { repoFullName = null, logger = console } = {}) {
-  const state = { step: null, stepStartedMs: null, steps: [], passes: [], checksDone: 0, checksTotal: 0 }
+  const state = {
+    step: null,
+    stepStartedMs: null,
+    steps: [],
+    passes: [],
+    checksDone: 0,
+    checksTotal: 0,
+    notReviewed: null,
+  }
   const spent = { model: null, usage: null }
   const stored = { pullRequestId: null }
 
   function snapshot() {
-    const { step, steps, passes, checksDone, checksTotal } = state
+    const { step, steps, passes, checksDone, checksTotal, notReviewed } = state
 
-    return { step, steps, passes, checksDone, checksTotal, model: spent.model, ...describeUsage(spent.usage) }
+    return {
+      step,
+      steps,
+      passes,
+      checksDone,
+      checksTotal,
+      notReviewed,
+      model: spent.model,
+      ...describeUsage(spent.usage),
+    }
   }
 
   async function trySaving(what, write) {
@@ -128,9 +145,14 @@ export function createReviewRecord(review, { repoFullName = null, logger = conso
 
     updatePass(position, { status: REVIEW_PASS_RUNNING, startedAt: toIso(startedMs) })
 
-    return function endPass({ status, proposed }) {
-      updatePass(position, { status, proposed, durationMs: Date.now() - startedMs })
+    return function endPass({ status, proposed, wrappedUp }) {
+      updatePass(position, { status, proposed, wrappedUp, durationMs: Date.now() - startedMs })
     }
+  }
+
+  function unreviewed(paths) {
+    state.notReviewed = paths.map(redactSecrets)
+    changed()
   }
 
   function planChecks(total) {
@@ -215,6 +237,7 @@ export function createReviewRecord(review, { repoFullName = null, logger = conso
     threads,
     planPasses,
     startPass,
+    unreviewed,
     planChecks,
     checkDone,
     addUsage,

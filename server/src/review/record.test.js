@@ -113,21 +113,37 @@ describe('createReviewRecord', () => {
     const endShard = record.startPass(1)
 
     await vi.advanceTimersByTimeAsync(52_000)
-    endOverview({ status: 'completed', proposed: null })
+    endOverview({ status: 'completed', proposed: null, wrappedUp: false })
     await vi.advanceTimersByTimeAsync(PROGRESS_INTERVAL_MS)
 
     expect(mockUpdateRunningReview).toHaveBeenCalledTimes(2)
     expect(lastWrite().passes).toEqual([
-      { ...overview, status: 'completed', startedAt: START_ISO, durationMs: 52_000, proposed: null },
+      { ...overview, status: 'completed', startedAt: START_ISO, durationMs: 52_000, proposed: null, wrappedUp: false },
       { ...shard, status: 'running', startedAt: START_ISO, durationMs: null, proposed: null },
       { ...security, ...waiting },
     ])
 
-    endShard({ status: 'completed', proposed: 3 })
+    endShard({ status: 'completed', proposed: 3, wrappedUp: true })
     await vi.advanceTimersByTimeAsync(PROGRESS_INTERVAL_MS)
 
     expect(mockUpdateRunningReview).toHaveBeenCalledTimes(3)
-    expect(lastWrite().passes[1]).toMatchObject({ status: 'completed', durationMs: 53_000, proposed: 3 })
+    expect(lastWrite().passes[1]).toMatchObject({
+      status: 'completed',
+      durationMs: 53_000,
+      proposed: 3,
+      wrappedUp: true,
+    })
+  })
+
+  it('records the changed files no pass reviewed, without a secret in their paths', async () => {
+    const record = createReviewRecord(RUN)
+    const secretPath = 'config/ghp_abcdefghijklmnopqrstuvwxyz0123456789.js'
+
+    record.unreviewed(['src/routes/orders.js', secretPath])
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(mockUpdateRunningReview).toHaveBeenCalledTimes(1)
+    expect(lastWrite().notReviewed).toEqual(['src/routes/orders.js', 'config/[redacted].js'])
   })
 
   it('counts the checks planned and the ones done', async () => {
@@ -176,6 +192,7 @@ describe('createReviewRecord', () => {
       passes: [],
       checksDone: 1,
       checksTotal: 0,
+      notReviewed: null,
       model: null,
       ...NO_TOKENS,
       headSha: HEAD_SHA,

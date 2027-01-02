@@ -149,8 +149,8 @@ describe('runReviewTeam', () => {
     expect(runPasses()).toEqual(['overview', 'correctness', 'security'])
     expect(team.overview).toEqual(overviewOutput({ verdict: 'approve' }))
     expect(team.candidates).toEqual([
-      { ...finding(), lens: 'correctness' },
-      { ...finding({ category: 'security', line: 20 }), lens: 'security' },
+      { ...finding(), lens: 'correctness', passPosition: 1 },
+      { ...finding({ category: 'security', line: 20 }), lens: 'security', passPosition: 2 },
     ])
     expect(team.passes).toEqual([
       { lens: 'overview', status: 'completed', wrappedUp: false, note: null },
@@ -289,7 +289,7 @@ describe('runReviewTeam', () => {
 
     const team = await runReviewTeam(options)
 
-    expect(team.candidates).toEqual([{ ...issue, lens: 'standards' }])
+    expect(team.candidates).toEqual([{ ...issue, lens: 'standards', passPosition: 5 }])
     expect(team.passes.slice(3).map(({ path, status }) => [path, status])).toEqual([
       ['a.js', 'completed'],
       ['b.js', 'failed'],
@@ -320,7 +320,7 @@ describe('runReviewTeam', () => {
     const team = await runReviewTeam(options)
 
     expect(callFor('standards').standards.notInlined).toEqual([{ path: 'ops/SKILL.md' }])
-    expect(team.candidates).toEqual([{ ...issue, lens: 'standards' }])
+    expect(team.candidates).toEqual([{ ...issue, lens: 'standards', passPosition: 3 }])
     expect(team.passes.at(-1)).toEqual({
       lens: 'standards',
       path: 'a.js',
@@ -445,7 +445,7 @@ describe('runReviewTeam', () => {
 
     expect(team.overview).toBeNull()
     expect(team.passes[0]).toEqual({ lens: 'overview', status: 'failed', wrappedUp: false, note: null })
-    expect(team.candidates).toEqual([{ ...finding(), lens: 'correctness' }])
+    expect(team.candidates).toEqual([{ ...finding(), lens: 'correctness', passPosition: 1 }])
     expect(options.logger.warn).toHaveBeenCalledWith(
       '[review] The overview pass failed on acme-io/app#7 (The overview agent returned no overview.); continuing without it'
     )
@@ -662,7 +662,7 @@ describe('runReviewTeam', () => {
 
     const team = await runReviewTeam(options)
 
-    expect(team.candidates).toEqual([{ ...finding(), lens: 'correctness' }])
+    expect(team.candidates).toEqual([{ ...finding(), lens: 'correctness', passPosition: 1 }])
     expect(team.passes).toEqual([
       { lens: 'overview', status: 'completed', wrappedUp: false, note: null },
       { lens: 'correctness', status: 'completed', wrappedUp: false, note: 'One bug.' },
@@ -674,7 +674,12 @@ describe('runReviewTeam', () => {
   })
 
   it('keeps the findings and the files read by a pass that wrapped up at the turn limit, and flags it', async () => {
-    const options = teamOptions()
+    const ended = []
+    const progress = {
+      planPasses: vi.fn(),
+      startPass: vi.fn(position => result => ended.push({ position, ...result })),
+    }
+    const options = teamOptions({ progress })
     mockRunReviewAgent.mockImplementation(async agentOptions => {
       if (passOf([agentOptions]) === 'overview') return agentResult(overviewAnswer())
       if (passOf([agentOptions]) === 'security') return agentResult(finderAnswer({ note: 'No holes.' }))
@@ -685,12 +690,17 @@ describe('runReviewTeam', () => {
 
     const team = await runReviewTeam(options)
 
-    expect(team.candidates).toEqual([{ ...finding(), lens: 'correctness' }])
+    expect(team.candidates).toEqual([{ ...finding(), lens: 'correctness', passPosition: 1 }])
     expect(team.reviewedPaths).toEqual(new Set(['src/checkout.js', 'src/totals.js']))
     expect(team.passes).toEqual([
       { lens: 'overview', status: 'completed', wrappedUp: false, note: null },
       { lens: 'correctness', status: 'completed', wrappedUp: true, note: 'Stopped early.' },
       { lens: 'security', status: 'completed', wrappedUp: false, note: 'No holes.' },
+    ])
+    expect(ended.sort((a, b) => a.position - b.position)).toEqual([
+      { position: 0, status: 'completed', proposed: null, wrappedUp: false },
+      { position: 1, status: 'completed', proposed: 1, wrappedUp: true },
+      { position: 2, status: 'completed', proposed: 0, wrappedUp: false },
     ])
     expect(options.logger.warn).toHaveBeenCalledTimes(1)
     expect(options.logger.warn).toHaveBeenCalledWith(
@@ -710,7 +720,7 @@ describe('runReviewTeam', () => {
 
     const team = await runReviewTeam(teamOptions({ files, standards, sharedContext: { text: 'PR', inlinedPaths: [] } }))
 
-    expect(team.candidates).toEqual([{ ...issue, lens: 'standards' }])
+    expect(team.candidates).toEqual([{ ...issue, lens: 'standards', passPosition: 3 }])
     expect(team.passes.at(-1)).toMatchObject({ path: 'a.js', status: 'completed', wrappedUp: true })
     expect(team.reviewedPaths.size).toBe(0)
   })
@@ -750,7 +760,7 @@ describe('runReviewTeam', () => {
 
     expect(team.overview).toBeNull()
     expect(team.passes[0]).toEqual({ lens: 'overview', status: 'failed', wrappedUp: false, note: null })
-    expect(team.candidates).toEqual([{ ...finding(), lens: 'correctness' }])
+    expect(team.candidates).toEqual([{ ...finding(), lens: 'correctness', passPosition: 1 }])
   })
 
   it('counts a file as reviewed when it was inlined or any completed pass read all of it', async () => {

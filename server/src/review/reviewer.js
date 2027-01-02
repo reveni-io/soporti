@@ -112,7 +112,9 @@ export async function runReview(trigger, { logger = console, reviewerLogin = nul
     record.step(REVIEW_STEP_FINDING)
 
     const team = await runReviewTeam({ ...scope, toolkit, standards, spec, history, ciStatus })
+    const notReviewed = findUnreviewedFiles(changedFiles, team.reviewedPaths)
 
+    record.unreviewed(notReviewed)
     signal?.throwIfAborted()
 
     record.step(REVIEW_STEP_CHECKING)
@@ -125,7 +127,7 @@ export async function runReview(trigger, { logger = console, reviewerLogin = nul
     const coverage = {
       files: changedFiles,
       reviewedPaths: team.reviewedPaths,
-      notReviewed: findUnreviewedFiles(changedFiles, team.reviewedPaths),
+      notReviewed,
       failedStandardsSearches: standards.failedSearches ?? [],
     }
     const placed = placeFindings(findings, files)
