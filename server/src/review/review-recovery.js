@@ -108,25 +108,28 @@ async function isSkipped({ progress }, key, err) {
   return progress.failures[key] >= MAX_FAILURES
 }
 
+function settle(progress, key) {
+  delete progress.failures[key]
+  progress.deferred = progress.deferred.filter(deferred => deferred !== key)
+}
+
 async function recoverOne(run, key, loadPull) {
   const { progress, reviewerLogin, logger } = run
   const options = { reviewerLogin, since: RECOVERY_SINCE, until: new Date(progress.cutoff), logger }
 
   await waitForGithub(run)
 
-  progress.deferred = progress.deferred.filter(deferred => deferred !== key)
-
   try {
     const counts = await recoverPullRequest(await loadPull(), options)
 
-    delete progress.failures[key]
+    settle(progress, key)
 
     if (counts.deferred) progress.deferred.push(key)
     else addCounts(progress, counts)
   } catch (err) {
     if (run.signal.aborted || !(await isSkipped(run, key, err))) throw err
 
-    delete progress.failures[key]
+    settle(progress, key)
     progress.counts.skippedPullRequests += 1
     logger.error(`[review] Skipped ${key} in the recovery of the published reviews:`, err)
   }
