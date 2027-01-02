@@ -7,6 +7,7 @@ import {
   REVIEW_ANSWER_UNANSWERED,
 } from '../../../../../constants.js'
 import { countAnswered, countByAnswer } from '../../finding-text.js'
+import { useNarrowScreen } from '../useNarrowScreen/useNarrowScreen.js'
 
 const TAB_ALL = 'all'
 const TABS = [
@@ -39,9 +40,16 @@ function describeTitle(findings, byAnswer) {
   return `${countAnswered(byAnswer)} of ${findings.length} ${noun} answered`
 }
 
-export function usePullRequestFindings(findings) {
+function firstOpenIds(findings, isNarrowScreen) {
+  if (isNarrowScreen) return new Set()
+
+  return new Set(findings.slice(0, 1).map(finding => finding.id))
+}
+
+export function usePullRequestFindings(findings, { onShowFinding }) {
+  const { isNarrowScreen } = useNarrowScreen()
   const [tab, setTab] = useState(TAB_ALL)
-  const [openIds, setOpenIds] = useState(() => new Set(findings.slice(0, 1).map(finding => finding.id)))
+  const [openIds, setOpenIds] = useState(() => firstOpenIds(findings, isNarrowScreen))
   const byAnswer = countByAnswer(findings)
   const tabs = TABS.map(option => ({ ...option, count: findingsIn(findings, option).length }))
   const shown = findingsIn(
@@ -49,7 +57,12 @@ export function usePullRequestFindings(findings) {
     TABS.find(option => option.value === tab)
   )
 
-  function toggleFinding(id) {
+  function openFinding(id) {
+    if (isNarrowScreen) {
+      onShowFinding(id)
+      return
+    }
+
     setOpenIds(ids => toggled(ids, id))
   }
 
@@ -61,6 +74,7 @@ export function usePullRequestFindings(findings) {
     title: describeTitle(findings, byAnswer),
     shown,
     openIds,
-    toggleFinding,
+    openFinding,
+    isNarrowScreen,
   }
 }

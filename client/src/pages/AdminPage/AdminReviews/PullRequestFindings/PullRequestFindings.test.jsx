@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { formatClock } from '../review-time.js'
@@ -50,6 +50,14 @@ const FINDINGS = [
   finding(4, { state: 'fixed', replies: [reply('Done in 5e0d7c3.', 'fixed')] }),
   finding(5, { severity: 'nit', state: 'closed_unanswered', replies: [reply('Looking into it.')] }),
 ]
+
+function stubNarrowScreen() {
+  vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: true, addEventListener() {}, removeEventListener() {} })
+}
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
 
 function findingButton(title) {
   return screen.getByRole('button', { name: title })
@@ -187,5 +195,45 @@ describe('PullRequestFindings', () => {
 
     expect(opened).toHaveTextContent(FIRST_BODY)
     expect(findingButton('Finding number 2')).not.toHaveAttribute('aria-controls')
+  })
+
+  it('on a phone, opens no finding in place and asks to show the one picked on its own screen', async () => {
+    stubNarrowScreen()
+
+    const onShowFinding = vi.fn()
+
+    render(
+      <PullRequestFindings findings={FINDINGS} pullRequest={PULL_REQUEST} now={NOW} onShowFinding={onShowFinding} />
+    )
+
+    expect(screen.queryByText(FIRST_BODY)).not.toBeInTheDocument()
+    expect(findingButton(FIRST_TITLE)).not.toHaveAttribute('aria-expanded')
+
+    await userEvent.click(findingButton('Finding number 2'))
+
+    expect(onShowFinding).toHaveBeenCalledTimes(1)
+    expect(onShowFinding).toHaveBeenCalledWith(2)
+    expect(screen.queryByText('The list renders after the scroll is restored.')).not.toBeInTheDocument()
+  })
+
+  it('puts the focus back on the finding the reader came back from', () => {
+    stubNarrowScreen()
+
+    const onReturned = vi.fn()
+
+    render(
+      <PullRequestFindings
+        findings={FINDINGS}
+        pullRequest={PULL_REQUEST}
+        now={NOW}
+        returnId={3}
+        onShowFinding={vi.fn()}
+        onReturned={onReturned}
+      />
+    )
+
+    expect(findingButton('Finding number 3')).toHaveFocus()
+    expect(onReturned).toHaveBeenCalledTimes(1)
+    expect(onReturned).toHaveBeenCalledWith()
   })
 })

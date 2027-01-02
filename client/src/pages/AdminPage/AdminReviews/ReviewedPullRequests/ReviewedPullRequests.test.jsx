@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
 import { noFindingsFixture } from '../__fixtures__/review-list.js'
 import ReviewedPullRequests from './ReviewedPullRequests.jsx'
 
@@ -52,7 +53,7 @@ function rowOf(name) {
 }
 
 describe('ReviewedPullRequests', () => {
-  it('shows each pull request with its link, where it is and the state of its review', () => {
+  it('shows each pull request with a link to its page, where it is and the state of its review', () => {
     const pullRequests = [
       pullRequest(1, { review: review(31, { status: 'running' }) }),
       pullRequest(2, { review: review(32, { status: 'queued' }) }),
@@ -82,25 +83,27 @@ describe('ReviewedPullRequests', () => {
     }
 
     render(
-      <ReviewedPullRequests
-        list={listWith(pullRequests)}
-        activity={activity}
-        now={NOW}
-        filters={filtersOn('all')}
-        shownTab="all"
-        search=""
-        isFiltered={false}
-        isUpdating={false}
-        onSelectTab={vi.fn()}
-        onSearch={vi.fn()}
-        onSelectRepo={vi.fn()}
-        onPage={vi.fn()}
-      />
+      <MemoryRouter>
+        <ReviewedPullRequests
+          list={listWith(pullRequests)}
+          activity={activity}
+          now={NOW}
+          filters={filtersOn('all')}
+          shownTab="all"
+          search=""
+          isFiltered={false}
+          isUpdating={false}
+          onSelectTab={vi.fn()}
+          onSearch={vi.fn()}
+          onSelectRepo={vi.fn()}
+          onPage={vi.fn()}
+        />
+      </MemoryRouter>
     )
 
     expect(screen.getByRole('link', { name: 'Change number 1' })).toHaveAttribute(
       'href',
-      'https://github.com/acme/shop/pull/1201'
+      '/admin/reviews/acme/shop/1201'
     )
     expect(rowOf('Change number 1')).toHaveTextContent('acme/shop#1201opened yesterday')
     expect(rowOf('Change number 1')).toHaveTextContent('Reviewing2 of 5 findings checked')
@@ -128,21 +131,23 @@ describe('ReviewedPullRequests', () => {
     })
 
     render(
-      <ReviewedPullRequests
-        list={listWith([answered, closedUnanswered])}
-        activity={NO_ACTIVITY}
-        now={NOW}
-        filters={filtersOn('open')}
-        shownTab="open"
-        search=""
-        isFiltered={false}
-        isUpdating={false}
-        onSelectTab={vi.fn()}
-        onSearch={vi.fn()}
-        onSelectRepo={vi.fn()}
-        onSelectSeverity={vi.fn()}
-        onPage={vi.fn()}
-      />
+      <MemoryRouter>
+        <ReviewedPullRequests
+          list={listWith([answered, closedUnanswered])}
+          activity={NO_ACTIVITY}
+          now={NOW}
+          filters={filtersOn('open')}
+          shownTab="open"
+          search=""
+          isFiltered={false}
+          isUpdating={false}
+          onSelectTab={vi.fn()}
+          onSearch={vi.fn()}
+          onSelectRepo={vi.fn()}
+          onSelectSeverity={vi.fn()}
+          onPage={vi.fn()}
+        />
+      </MemoryRouter>
     )
 
     const first = rowOf('Change number 1')
@@ -172,21 +177,23 @@ describe('ReviewedPullRequests', () => {
     const firstRun = pullRequest(3, { reviewsDone: 0, review: review(33, { status: 'running' }) })
 
     render(
-      <ReviewedPullRequests
-        list={listWith([clean, onlyInText, firstRun])}
-        activity={NO_ACTIVITY}
-        now={NOW}
-        filters={filtersOn('open')}
-        shownTab="open"
-        search=""
-        isFiltered={false}
-        isUpdating={false}
-        onSelectTab={vi.fn()}
-        onSearch={vi.fn()}
-        onSelectRepo={vi.fn()}
-        onSelectSeverity={vi.fn()}
-        onPage={vi.fn()}
-      />
+      <MemoryRouter>
+        <ReviewedPullRequests
+          list={listWith([clean, onlyInText, firstRun])}
+          activity={NO_ACTIVITY}
+          now={NOW}
+          filters={filtersOn('open')}
+          shownTab="open"
+          search=""
+          isFiltered={false}
+          isUpdating={false}
+          onSelectTab={vi.fn()}
+          onSearch={vi.fn()}
+          onSelectRepo={vi.fn()}
+          onSelectSeverity={vi.fn()}
+          onPage={vi.fn()}
+        />
+      </MemoryRouter>
     )
 
     const [, findings, answers] = within(rowOf('Change number 1')).getAllByRole('cell').slice(1)
@@ -200,21 +207,23 @@ describe('ReviewedPullRequests', () => {
 
   it('explains the colors of the answers below the rows, in words', () => {
     render(
-      <ReviewedPullRequests
-        list={listWith([pullRequest(1, { review: review(31, { finishedAt: '2027-01-01T11:00:00Z' }) })])}
-        activity={NO_ACTIVITY}
-        now={NOW}
-        filters={filtersOn('open')}
-        shownTab="open"
-        search=""
-        isFiltered={false}
-        isUpdating={false}
-        onSelectTab={vi.fn()}
-        onSearch={vi.fn()}
-        onSelectRepo={vi.fn()}
-        onSelectSeverity={vi.fn()}
-        onPage={vi.fn()}
-      />
+      <MemoryRouter>
+        <ReviewedPullRequests
+          list={listWith([pullRequest(1, { review: review(31, { finishedAt: '2027-01-01T11:00:00Z' }) })])}
+          activity={NO_ACTIVITY}
+          now={NOW}
+          filters={filtersOn('open')}
+          shownTab="open"
+          search=""
+          isFiltered={false}
+          isUpdating={false}
+          onSelectTab={vi.fn()}
+          onSearch={vi.fn()}
+          onSelectRepo={vi.fn()}
+          onSelectSeverity={vi.fn()}
+          onPage={vi.fn()}
+        />
+      </MemoryRouter>
     )
 
     const key = screen.getByRole('list', { name: 'What the colors of the answers mean' })
@@ -230,21 +239,23 @@ describe('ReviewedPullRequests', () => {
     const onSelectSeverity = vi.fn()
 
     render(
-      <ReviewedPullRequests
-        list={listWith([pullRequest(1, { review: review(31, { finishedAt: '2027-01-01T11:00:00Z' }) })])}
-        activity={NO_ACTIVITY}
-        now={NOW}
-        filters={filtersOn('open', { severity: 'major' })}
-        shownTab="open"
-        search=""
-        isFiltered
-        isUpdating={false}
-        onSelectTab={vi.fn()}
-        onSearch={vi.fn()}
-        onSelectRepo={vi.fn()}
-        onSelectSeverity={onSelectSeverity}
-        onPage={vi.fn()}
-      />
+      <MemoryRouter>
+        <ReviewedPullRequests
+          list={listWith([pullRequest(1, { review: review(31, { finishedAt: '2027-01-01T11:00:00Z' }) })])}
+          activity={NO_ACTIVITY}
+          now={NOW}
+          filters={filtersOn('open', { severity: 'major' })}
+          shownTab="open"
+          search=""
+          isFiltered
+          isUpdating={false}
+          onSelectTab={vi.fn()}
+          onSearch={vi.fn()}
+          onSelectRepo={vi.fn()}
+          onSelectSeverity={onSelectSeverity}
+          onPage={vi.fn()}
+        />
+      </MemoryRouter>
     )
 
     const severity = screen.getByRole('combobox', { name: 'Severity' })
@@ -261,20 +272,22 @@ describe('ReviewedPullRequests', () => {
     const onSelectTab = vi.fn()
 
     render(
-      <ReviewedPullRequests
-        list={listWith([pullRequest(1, { review: review(31, { finishedAt: '2027-01-01T11:00:00Z' }) })])}
-        activity={NO_ACTIVITY}
-        now={NOW}
-        filters={filtersOn('open')}
-        shownTab="open"
-        search=""
-        isFiltered={false}
-        isUpdating={false}
-        onSelectTab={onSelectTab}
-        onSearch={vi.fn()}
-        onSelectRepo={vi.fn()}
-        onPage={vi.fn()}
-      />
+      <MemoryRouter>
+        <ReviewedPullRequests
+          list={listWith([pullRequest(1, { review: review(31, { finishedAt: '2027-01-01T11:00:00Z' }) })])}
+          activity={NO_ACTIVITY}
+          now={NOW}
+          filters={filtersOn('open')}
+          shownTab="open"
+          search=""
+          isFiltered={false}
+          isUpdating={false}
+          onSelectTab={onSelectTab}
+          onSearch={vi.fn()}
+          onSelectRepo={vi.fn()}
+          onPage={vi.fn()}
+        />
+      </MemoryRouter>
     )
 
     const tabs = screen.getByRole('group', { name: 'Which pull requests' })
@@ -290,23 +303,25 @@ describe('ReviewedPullRequests', () => {
 
   it('keeps the current rows on screen, marked as busy and without paging, while another tab or page loads', () => {
     render(
-      <ReviewedPullRequests
-        list={listWith([pullRequest(1, { review: review(31, { finishedAt: '2027-01-01T11:00:00Z' }) })], {
-          total: 45,
-          page: 2,
-        })}
-        activity={NO_ACTIVITY}
-        now={NOW}
-        filters={filtersOn('closed')}
-        shownTab="closed"
-        search=""
-        isFiltered={false}
-        isUpdating
-        onSelectTab={vi.fn()}
-        onSearch={vi.fn()}
-        onSelectRepo={vi.fn()}
-        onPage={vi.fn()}
-      />
+      <MemoryRouter>
+        <ReviewedPullRequests
+          list={listWith([pullRequest(1, { review: review(31, { finishedAt: '2027-01-01T11:00:00Z' }) })], {
+            total: 45,
+            page: 2,
+          })}
+          activity={NO_ACTIVITY}
+          now={NOW}
+          filters={filtersOn('closed')}
+          shownTab="closed"
+          search=""
+          isFiltered={false}
+          isUpdating
+          onSelectTab={vi.fn()}
+          onSearch={vi.fn()}
+          onSelectRepo={vi.fn()}
+          onPage={vi.fn()}
+        />
+      </MemoryRouter>
     )
 
     expect(screen.getByRole('table').closest('[aria-busy]')).toHaveAttribute('aria-busy', 'true')
@@ -320,20 +335,22 @@ describe('ReviewedPullRequests', () => {
     const pullRequests = [pullRequest(1, { review: review(31, { finishedAt: '2027-01-01T11:00:00Z' }) })]
 
     render(
-      <ReviewedPullRequests
-        list={listWith(pullRequests, { total: 45 })}
-        activity={NO_ACTIVITY}
-        now={NOW}
-        filters={filtersOn('open')}
-        shownTab="open"
-        search=""
-        isFiltered={false}
-        isUpdating={false}
-        onSelectTab={vi.fn()}
-        onSearch={vi.fn()}
-        onSelectRepo={vi.fn()}
-        onPage={onPage}
-      />
+      <MemoryRouter>
+        <ReviewedPullRequests
+          list={listWith(pullRequests, { total: 45 })}
+          activity={NO_ACTIVITY}
+          now={NOW}
+          filters={filtersOn('open')}
+          shownTab="open"
+          search=""
+          isFiltered={false}
+          isUpdating={false}
+          onSelectTab={vi.fn()}
+          onSearch={vi.fn()}
+          onSelectRepo={vi.fn()}
+          onPage={onPage}
+        />
+      </MemoryRouter>
     )
 
     await userEvent.click(screen.getByRole('button', { name: 'Next' }))
@@ -344,20 +361,22 @@ describe('ReviewedPullRequests', () => {
 
   it('says when the tab has no pull request', () => {
     render(
-      <ReviewedPullRequests
-        list={listWith([], { counts: { open: 0, closed: 4, all: 4 } })}
-        activity={NO_ACTIVITY}
-        now={NOW}
-        filters={filtersOn('open')}
-        shownTab="open"
-        search=""
-        isFiltered={false}
-        isUpdating={false}
-        onSelectTab={vi.fn()}
-        onSearch={vi.fn()}
-        onSelectRepo={vi.fn()}
-        onPage={vi.fn()}
-      />
+      <MemoryRouter>
+        <ReviewedPullRequests
+          list={listWith([], { counts: { open: 0, closed: 4, all: 4 } })}
+          activity={NO_ACTIVITY}
+          now={NOW}
+          filters={filtersOn('open')}
+          shownTab="open"
+          search=""
+          isFiltered={false}
+          isUpdating={false}
+          onSelectTab={vi.fn()}
+          onSearch={vi.fn()}
+          onSelectRepo={vi.fn()}
+          onPage={vi.fn()}
+        />
+      </MemoryRouter>
     )
 
     expect(screen.getByText('No open pull request has been reviewed.')).toBeInTheDocument()
@@ -365,20 +384,22 @@ describe('ReviewedPullRequests', () => {
 
   it('keeps the empty sentence of the tab still shown while the picked one loads', () => {
     render(
-      <ReviewedPullRequests
-        list={listWith([], { counts: { open: 0, closed: 4, all: 4 } })}
-        activity={NO_ACTIVITY}
-        now={NOW}
-        filters={filtersOn('closed')}
-        shownTab="open"
-        search=""
-        isFiltered={false}
-        isUpdating
-        onSelectTab={vi.fn()}
-        onSearch={vi.fn()}
-        onSelectRepo={vi.fn()}
-        onPage={vi.fn()}
-      />
+      <MemoryRouter>
+        <ReviewedPullRequests
+          list={listWith([], { counts: { open: 0, closed: 4, all: 4 } })}
+          activity={NO_ACTIVITY}
+          now={NOW}
+          filters={filtersOn('closed')}
+          shownTab="open"
+          search=""
+          isFiltered={false}
+          isUpdating
+          onSelectTab={vi.fn()}
+          onSearch={vi.fn()}
+          onSelectRepo={vi.fn()}
+          onPage={vi.fn()}
+        />
+      </MemoryRouter>
     )
 
     expect(screen.getByText('No open pull request has been reviewed.')).toBeInTheDocument()
@@ -387,20 +408,22 @@ describe('ReviewedPullRequests', () => {
 
   it('explains how to get a first review when there are none at all', () => {
     render(
-      <ReviewedPullRequests
-        list={listWith([], { counts: { open: 0, closed: 0, all: 0 } })}
-        activity={NO_ACTIVITY}
-        now={NOW}
-        filters={filtersOn('open')}
-        shownTab="open"
-        search=""
-        isFiltered={false}
-        isUpdating={false}
-        onSelectTab={vi.fn()}
-        onSearch={vi.fn()}
-        onSelectRepo={vi.fn()}
-        onPage={vi.fn()}
-      />
+      <MemoryRouter>
+        <ReviewedPullRequests
+          list={listWith([], { counts: { open: 0, closed: 0, all: 0 } })}
+          activity={NO_ACTIVITY}
+          now={NOW}
+          filters={filtersOn('open')}
+          shownTab="open"
+          search=""
+          isFiltered={false}
+          isUpdating={false}
+          onSelectTab={vi.fn()}
+          onSearch={vi.fn()}
+          onSelectRepo={vi.fn()}
+          onPage={vi.fn()}
+        />
+      </MemoryRouter>
     )
 
     expect(screen.getByRole('heading', { name: 'No reviews yet' })).toBeInTheDocument()
@@ -412,20 +435,22 @@ describe('ReviewedPullRequests', () => {
 
   it('says nothing matches the search, and keeps the filters on screen, when no row matches', () => {
     render(
-      <ReviewedPullRequests
-        list={listWith([], { counts: { open: 0, closed: 0, all: 0 } })}
-        activity={NO_ACTIVITY}
-        now={NOW}
-        filters={filtersOn('open', { query: 'nothing like this' })}
-        shownTab="open"
-        search="nothing like this"
-        isUpdating={false}
-        isFiltered
-        onSelectTab={vi.fn()}
-        onSearch={vi.fn()}
-        onSelectRepo={vi.fn()}
-        onPage={vi.fn()}
-      />
+      <MemoryRouter>
+        <ReviewedPullRequests
+          list={listWith([], { counts: { open: 0, closed: 0, all: 0 } })}
+          activity={NO_ACTIVITY}
+          now={NOW}
+          filters={filtersOn('open', { query: 'nothing like this' })}
+          shownTab="open"
+          search="nothing like this"
+          isUpdating={false}
+          isFiltered
+          onSelectTab={vi.fn()}
+          onSearch={vi.fn()}
+          onSelectRepo={vi.fn()}
+          onPage={vi.fn()}
+        />
+      </MemoryRouter>
     )
 
     expect(screen.getByText('No pull request matches. Try another word or clear the filters.')).toBeInTheDocument()

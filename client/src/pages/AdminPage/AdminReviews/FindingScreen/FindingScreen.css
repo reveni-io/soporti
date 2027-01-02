@@ -1,0 +1,91 @@
+.finding-screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp5);
+  scroll-margin-top: calc(var(--topbar-height) + var(--safe-top) + var(--sp4));
+}
+
+.finding-screen__bar {
+  display: flex;
+  align-items: center;
+  gap: var(--sp3);
+}
+
+.finding-screen__back {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: var(--fs-md);
+  cursor: pointer;
+}
+
+.finding-screen__back:hover {
+  color: var(--text-primary);
+}
+
+.finding-screen__position {
+  color: var(--text-secondary);
+  font-size: var(--fs-md);
+}
+
+.finding-screen__head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp2);
+}
+
+.finding-screen__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp2) var(--sp3);
+  max-width: var(--admin-text-width);
+  margin: 0;
+}
+
+.finding-screen__state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp2);
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+
+.finding-screen__title {
+  max-width: var(--admin-text-width);
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: var(--fs-3xl);
+  font-weight: 700;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.finding-screen__title:focus {
+  outline: none;
+}
+
+.finding-screen__where {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--sp2);
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--fs-sm);
+}
+
+.finding-screen__mono {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 768px) {
+  .finding-screen__position {
+    color: var(--text-primary);
+    font-size: var(--fs-lg);
+    font-weight: 600;
+  }
+}
