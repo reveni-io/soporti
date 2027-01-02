@@ -3,10 +3,6 @@ import { FLOW_QUIET_RUNS_POLL_MS, FLOW_RUN_RUNNING, FLOW_RUNS_POLL_MS } from '..
 import { listFlowRuns } from '../../../../../services/services.js'
 import { usePolledResource } from '../../../../../hooks/usePolledResource/usePolledResource.js'
 
-function watchesForNewRuns() {
-  return true
-}
-
 function pollMsFor(data) {
   if (!data) return FLOW_RUNS_POLL_MS
 
@@ -18,7 +14,7 @@ export function useFlowRuns(token, flowId, onLogout) {
   const { data, loading, error, reload } = usePolledResource(fetchRuns, {
     token,
     intervalMs: pollMsFor,
-    shouldPoll: watchesForNewRuns,
+    shouldPoll: () => true,
     onLogout,
   })
 

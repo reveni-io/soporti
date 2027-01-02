@@ -102,6 +102,9 @@ const SHORTCUT_OPTIONS = [
 const DAY_REPEATS = new Set([SCHEDULE_WEEKLY, SCHEDULE_MONTHLY])
 const REPEAT_OPTIONS = Object.entries(FLOW_REPEATS).map(([value, name]) => ({ value, name }))
 
+const RUN_THE_FLOW_LABEL = 'Run the flow'
+const WAIT_FOR_LABEL = 'Wait for'
+
 const WHO_HELP = 'The email they sign in to Soporti with. Leave it empty to answer yourself.'
 
 const TICKET_FIELDS = [ID_DATA, URL_DATA, FLOW_SUBJECT_FIELD, FLOW_CUSTOMER_FIELD, FLOW_BODY_FIELD]
@@ -153,7 +156,7 @@ const BLOCK_FIELDS = {
     { key: 'view', label: 'View', kind: FLOW_VIEW_FIELD },
     {
       key: 'mode',
-      label: 'Run the flow',
+      label: RUN_THE_FLOW_LABEL,
       kind: FLOW_PICK_FIELD,
       options: MODE_OPTIONS,
       help: 'Once per ticket: later replies in that ticket don’t start it again.',
@@ -168,7 +171,7 @@ const BLOCK_FIELDS = {
     },
     {
       key: 'mode',
-      label: 'Run the flow',
+      label: RUN_THE_FLOW_LABEL,
       kind: FLOW_PICK_FIELD,
       options: GMAIL_MODE_OPTIONS,
       help: 'Once per conversation: later emails in it don’t start the flow again.',
@@ -220,7 +223,7 @@ const BLOCK_FIELDS = {
   [FLOW_WAIT_BLOCK]: [
     {
       key: 'time',
-      label: 'Wait for',
+      label: WAIT_FOR_LABEL,
       kind: FLOW_PICK_FIELD,
       options: FLOW_WAIT_TIMES,
       help: `The run waits here, then goes on. Soporti checks every ${FLOW_CHECK_MINUTES} minutes, so it can go on a few minutes later.`,
@@ -308,7 +311,7 @@ function pauseFields(textLabel, lateHelp) {
   return [
     { key: 'who', label: 'Who answers', kind: FLOW_TEXT_FIELD, help: WHO_HELP },
     { key: 'text', label: textLabel, kind: FLOW_AREA_FIELD },
-    { key: 'wait', label: 'Wait for', kind: FLOW_PICK_FIELD, options: WAIT_OPTIONS, help: lateHelp },
+    { key: 'wait', label: WAIT_FOR_LABEL, kind: FLOW_PICK_FIELD, options: WAIT_OPTIONS, help: lateHelp },
   ]
 }
 

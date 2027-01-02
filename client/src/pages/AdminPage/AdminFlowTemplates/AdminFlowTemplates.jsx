@@ -26,8 +26,8 @@ export default function AdminFlowTemplates({ token, onLogout }) {
     <AdminSection title={TITLE}>
       <p className="admin__muted">
         Share one of your flows and everyone sees a copy of it under “Start from one that works” in Flows. Each person
-        starts their own flow from it and picks their own Zendesk view, bot, guard, Shortcut team and who answers.
-        Changing your flow later does not change the copy.
+        starts their own flow from it and picks their own Zendesk view, Slack channel, bot, guard, Shortcut team and who
+        answers. Changing your flow later does not change the copy.
       </p>
       {remover.error && <p className="alert alert--error">{remover.error}</p>}
       <SharedTemplates templates={shared.templates} isBusy={remover.saving} onDelete={handleDelete} />

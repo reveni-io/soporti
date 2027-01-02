@@ -8,6 +8,7 @@ import { ROUTES } from '../../../router/constants.js'
 import { FLOW_AGAIN_PORT, FLOW_ASK_APPROVAL, FLOW_ASK_QUESTION, FLOW_YES_PORT } from '../../../constants.js'
 
 const SPACES_RE = /\s+/g
+const ASK_URL_RE = /\/api\/flow-asks\/5$/
 const ANSWER_URL_RE = /\/api\/flow-asks\/5\/answer$/
 const ANSWER_BUTTON_RE = /answer/i
 
@@ -74,6 +75,8 @@ describe('FlowAsk', () => {
 
     expect(screen.getByRole('heading', { name: 'Send this reply?' })).toBeInTheDocument()
     expect(postedBodies()).toEqual([{ answer: FLOW_YES_PORT, text: 'Done within 30 days.' }])
+    expect(global.fetch).toHaveBeenCalledTimes(2)
+    expect(global.fetch.mock.calls[0][0]).toMatch(ASK_URL_RE)
     expect(global.fetch.mock.calls.at(-1)[0]).toMatch(ANSWER_URL_RE)
     expect(global.fetch.mock.calls.at(-1)[1].headers.Authorization).toBe('Bearer tok')
     expect(await screen.findByRole('status')).toHaveTextContent('You said yes. The flow goes on through Yes.')

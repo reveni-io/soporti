@@ -159,7 +159,7 @@ describe('flow templates', () => {
       { guard: null, text: '@b.answer' },
       { how: FLOW_SHORTCUT_BUG, team: null, text: 'x' },
       { who: '', text: 'Send it?' },
-      { channel: 'support', text: 'Done' },
+      { channel: '', text: 'Done' },
       { repeats: SCHEDULE_WEEKDAYS, at: '09:00', timezone: '' },
     ])
     expect(added.graph.lines).toEqual(graph.lines)
