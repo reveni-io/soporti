@@ -1,15 +1,23 @@
 import { and, asc, desc, eq, ilike, inArray, ne, or, sql } from 'drizzle-orm'
 import { getDb } from './index.js'
-import { prReviews, reviewJobs, reviewedPullRequests } from './schema.js'
+import { prReviewFindings, prReviews, reviewJobs, reviewedPullRequests } from './schema.js'
+import { FINDING_ANSWER_STATE } from './pr-review-threads.js'
 import { redactSecrets } from '../review/output-guard.js'
 import { toContainsPattern } from '../sessions/conversation-search.js'
 import {
   PR_STATE_OPEN,
+  REVIEW_ANSWER_CLOSED_UNANSWERED,
+  REVIEW_ANSWER_DECLINED,
+  REVIEW_ANSWER_FIXED,
+  REVIEW_ANSWER_UNANSWERED,
+  REVIEW_FINDING_THREAD,
   REVIEW_JOB_RUNNING,
   REVIEW_KIND_MENTION,
   REVIEW_KIND_SYNCHRONIZE,
   REVIEW_PASS_COMPLETED,
   REVIEW_PASS_FAILED,
+  REVIEW_PUBLISHED_PLACEMENTS,
+  REVIEW_SEVERITIES,
   REVIEW_STATUS_CANCELLED,
   REVIEW_STATUS_DONE,
   REVIEW_STATUS_FAILED,
@@ -23,6 +31,13 @@ const UNFINISHED_STATUSES = [REVIEW_STATUS_QUEUED, REVIEW_STATUS_RUNNING]
 const FINISHED_STATUSES = [REVIEW_STATUS_DONE, REVIEW_STATUS_FAILED]
 const DONE_PASS_STATUSES = new Set([REVIEW_PASS_COMPLETED, REVIEW_PASS_FAILED])
 const NUMBER_QUERY_RE = /^#?(\d{1,9})$/
+const ANSWER_STATES = [
+  REVIEW_ANSWER_FIXED,
+  REVIEW_ANSWER_DECLINED,
+  REVIEW_ANSWER_CLOSED_UNANSWERED,
+  REVIEW_ANSWER_UNANSWERED,
+]
+const IS_THREAD = eq(prReviewFindings.placement, REVIEW_FINDING_THREAD)
 
 const SHOWN_REVIEW_RANKS = {
   [REVIEW_STATUS_QUEUED]: 0,
@@ -57,7 +72,7 @@ const ACTIVITY_COLUMNS = {
   changedFiles: reviewedPullRequests.changedFiles,
 }
 
-const PULL_REQUEST_COLUMNS = {
+export const PULL_REQUEST_COLUMNS = {
   id: reviewedPullRequests.id,
   repoFullName: reviewedPullRequests.repoFullName,
   prNumber: reviewedPullRequests.prNumber,
@@ -78,9 +93,19 @@ const REVIEW_SUMMARY_COLUMNS = {
   approved: prReviews.approved,
   requestedAt: prReviews.requestedAt,
   finishedAt: prReviews.finishedAt,
+  textFindings: prReviews.textFindings,
 }
 
-const REVIEW_COLUMNS = {
+const FINDING_COUNT_COLUMNS = {
+  pullRequestId: prReviews.pullRequestId,
+  severity: prReviewFindings.finalSeverity,
+  inText: countWhere(ne(prReviewFindings.placement, REVIEW_FINDING_THREAD)),
+  ...Object.fromEntries(
+    ANSWER_STATES.map(state => [state, countWhere(and(IS_THREAD, eq(FINDING_ANSWER_STATE, state)))])
+  ),
+}
+
+export const REVIEW_REQUEST_COLUMNS = {
   id: prReviews.id,
   status: prReviews.status,
   reason: prReviews.reason,
@@ -89,6 +114,10 @@ const REVIEW_COLUMNS = {
   requestedAt: prReviews.requestedAt,
   startedAt: prReviews.startedAt,
   finishedAt: prReviews.finishedAt,
+}
+
+const REVIEW_COLUMNS = {
+  ...REVIEW_REQUEST_COLUMNS,
   restarts: prReviews.restarts,
   step: prReviews.step,
   steps: prReviews.steps,
@@ -108,11 +137,15 @@ const REVIEW_COLUMNS = {
   prHeadSha: reviewedPullRequests.headSha,
 }
 
+function countWhere(condition) {
+  return sql`(count(*) filter (where ${condition}))::int`
+}
+
 function countDonePasses(passes) {
   return passes.filter(pass => DONE_PASS_STATUSES.has(pass.status)).length
 }
 
-function whoAsked(row) {
+export function whoAsked(row) {
   if (row.kind === REVIEW_KIND_MENTION) return row.mentionRequestedBy ?? null
   if (row.kind === REVIEW_KIND_SYNCHRONIZE) return null
 
@@ -180,13 +213,20 @@ function matchesNumber(query) {
   return match ? eq(reviewedPullRequests.prNumber, Number(match[1])) : undefined
 }
 
-function matchesFilters({ query, repo }) {
+function hasThreadedFinding(severity) {
+  const threaded = and(IS_THREAD, eq(prReviewFindings.finalSeverity, severity))
+
+  return sql`${reviewedPullRequests.id} in (select ${prReviews.pullRequestId} from ${prReviewFindings} inner join ${prReviews} on ${prReviews.id} = ${prReviewFindings.reviewId} where ${threaded})`
+}
+
+function matchesFilters({ query, repo, severity }) {
   const byRepo = repo ? eq(reviewedPullRequests.repoFullName, repo) : undefined
   const byQuery = query
     ? or(ilike(reviewedPullRequests.title, toContainsPattern(query)), matchesNumber(query))
     : undefined
+  const bySeverity = severity ? hasThreadedFinding(severity) : undefined
 
-  return and(byRepo, byQuery)
+  return and(byRepo, byQuery, bySeverity)
 }
 
 function isOpen() {
@@ -257,6 +297,44 @@ async function listReviewsOf(pullRequests) {
   return getDb().select(REVIEW_SUMMARY_COLUMNS).from(prReviews).where(inArray(prReviews.pullRequestId, ids))
 }
 
+function countFindingsOf(pullRequests) {
+  if (pullRequests.length === 0) return []
+
+  const ids = pullRequests.map(pr => pr.id)
+  const published = inArray(prReviewFindings.placement, REVIEW_PUBLISHED_PLACEMENTS)
+
+  return getDb()
+    .select(FINDING_COUNT_COLUMNS)
+    .from(prReviewFindings)
+    .innerJoin(prReviews, eq(prReviews.id, prReviewFindings.reviewId))
+    .where(and(inArray(prReviews.pullRequestId, ids), published))
+    .groupBy(prReviews.pullRequestId, prReviewFindings.finalSeverity)
+}
+
+function sumOf(rows, count) {
+  return rows.reduce((sum, row) => sum + count(row), 0)
+}
+
+function countThreaded(row) {
+  return sumOf(ANSWER_STATES, state => row[state])
+}
+
+function countSeverity(rows, severity) {
+  const ofSeverity = rows.filter(row => row.severity === severity)
+
+  return sumOf(ofSeverity, countThreaded)
+}
+
+function describeFindingCounts(rows, reviews) {
+  const recoveredInText = sumOf(reviews, review => review.textFindings ?? 0)
+
+  return {
+    bySeverity: Object.fromEntries(REVIEW_SEVERITIES.map(severity => [severity, countSeverity(rows, severity)])),
+    byAnswer: Object.fromEntries(ANSWER_STATES.map(state => [state, sumOf(rows, row => row[state])])),
+    inText: sumOf(rows, row => row.inText) + recoveredInText,
+  }
+}
+
 function rankOf(review) {
   return SHOWN_REVIEW_RANKS[review.status] ?? LOWEST_RANK
 }
@@ -280,8 +358,9 @@ function describeReviewSummary(review) {
   return { id, status, reason, approved, requestedAt, finishedAt }
 }
 
-function describePullRequest(pr, reviews) {
+function describePullRequest(pr, { reviews, findingCounts }) {
   const own = reviews.filter(review => review.pullRequestId === pr.id)
+  const ownCounts = findingCounts.filter(row => row.pullRequestId === pr.id)
 
   return {
     id: pr.id,
@@ -296,20 +375,21 @@ function describePullRequest(pr, reviews) {
     hasCommitsSinceReview: pr.hasCommitsSinceReview,
     reviewsDone: own.filter(review => review.status === REVIEW_STATUS_DONE).length,
     review: describeReviewSummary(pickShownReview(own)),
+    findings: describeFindingCounts(ownCounts, own),
   }
 }
 
-export async function listReviewedPullRequests({ tab, query, repo, page, pageSize }) {
-  const filters = matchesFilters({ query, repo })
+export async function listReviewedPullRequests({ tab, query, repo, severity, page, pageSize }) {
+  const filters = matchesFilters({ query, repo, severity })
   const [counts, pullRequests, repos] = await Promise.all([
     countByTab(filters),
     listPage({ tab, filters, page, pageSize }),
     listRepos(),
   ])
-  const reviews = await listReviewsOf(pullRequests)
+  const [reviews, findingCounts] = await Promise.all([listReviewsOf(pullRequests), countFindingsOf(pullRequests)])
 
   return {
-    pullRequests: pullRequests.map(pr => describePullRequest(pr, reviews)),
+    pullRequests: pullRequests.map(pr => describePullRequest(pr, { reviews, findingCounts })),
     counts,
     total: counts[tab],
     repos,

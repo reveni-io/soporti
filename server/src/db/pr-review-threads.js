@@ -2,15 +2,19 @@ import { and, eq, inArray, isNotNull, isNull, lt, ne, notInArray, or, sql } from
 import { getDb } from './index.js'
 import { prReviewFindingReplies, prReviewFindings, prReviews, reviewedPullRequests } from './schema.js'
 import { upsertFindingReplies } from './pr-review-finding-replies.js'
-import { PR_STATE_OPEN, REVIEW_ANSWER_DECLINED, REVIEW_ANSWER_FIXED } from '../constants.js'
+import {
+  PR_STATE_OPEN,
+  REVIEW_ANSWER_CLOSED_UNANSWERED,
+  REVIEW_ANSWER_DECLINED,
+  REVIEW_ANSWER_FIXED,
+  REVIEW_ANSWER_UNANSWERED,
+} from '../constants.js'
 
-const FINDING_CLOSED_UNANSWERED = 'closed_unanswered'
-const FINDING_UNANSWERED = 'unanswered'
 const ANSWERS = [REVIEW_ANSWER_FIXED, REVIEW_ANSWER_DECLINED]
 
 const LAST_ANSWER = sql`(select ${prReviewFindingReplies.decision} from ${prReviewFindingReplies} where ${prReviewFindingReplies.findingId} = ${prReviewFindings.id} and ${prReviewFindingReplies.deletedAt} is null and ${inArray(prReviewFindingReplies.decision, ANSWERS)} order by ${prReviewFindingReplies.githubCreatedAt} desc, ${prReviewFindingReplies.id} desc limit 1)`
-const NO_ANSWER_STATE = sql`case when ${prReviewFindings.threadResolvedAt} is not null then ${FINDING_CLOSED_UNANSWERED} else ${FINDING_UNANSWERED} end`
-const FINDING_ANSWER_STATE = sql`case when ${prReviewFindings.fixedCheckedAt} is not null then ${REVIEW_ANSWER_FIXED} else coalesce(${LAST_ANSWER}, ${NO_ANSWER_STATE}) end`
+const NO_ANSWER_STATE = sql`case when ${prReviewFindings.threadResolvedAt} is not null then ${REVIEW_ANSWER_CLOSED_UNANSWERED} else ${REVIEW_ANSWER_UNANSWERED} end`
+export const FINDING_ANSWER_STATE = sql`case when ${prReviewFindings.fixedCheckedAt} is not null then ${REVIEW_ANSWER_FIXED} else coalesce(${LAST_ANSWER}, ${NO_ANSWER_STATE}) end`
 
 const IS_OPEN_AND_UNANSWERED = and(
   eq(reviewedPullRequests.state, PR_STATE_OPEN),

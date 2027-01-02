@@ -401,6 +401,14 @@ export const REVIEW_DROP_DUPLICATE = 'duplicate'
 export const REVIEW_DROP_OVER_LIMIT = 'over_limit'
 export const REVIEW_ANSWER_FIXED = 'fixed'
 export const REVIEW_ANSWER_DECLINED = 'declined'
+export const REVIEW_ANSWER_CLOSED_UNANSWERED = 'closed_unanswered'
+export const REVIEW_ANSWER_UNANSWERED = 'unanswered'
+export const REVIEW_PUBLISHED_PLACEMENTS = [
+  REVIEW_FINDING_THREAD,
+  REVIEW_FINDING_OUTSIDE_DIFF,
+  REVIEW_FINDING_NITPICK,
+  REVIEW_FINDING_INLINE_IN_BODY,
+]
 
 export const HUBSPOT_API_VERSION = '2026-09'
 export const HUBSPOT_MAX_FILTER_GROUPS = 5
