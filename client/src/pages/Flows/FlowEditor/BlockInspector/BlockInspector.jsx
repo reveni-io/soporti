@@ -5,13 +5,12 @@ import BlockField from '../BlockField/BlockField.jsx'
 import ChipGroup from '../BlockField/ChipGroup/ChipGroup.jsx'
 import { countTimes } from '../../flow-graph.js'
 import { useBlockInspectorView } from '../hooks/useBlockInspectorView/useBlockInspectorView.js'
-import { FLOW_BLOCK_TITLE_MAX_LENGTH } from '../../../../constants.js'
+import { FLOW_BLOCK_TITLE_MAX_LENGTH, FLOW_WAITING_FOR_YOU } from '../../../../constants.js'
 import './BlockInspector.css'
 
 const TILE_ICON_SIZE = 18
 const BLOCK_LABEL = 'Block'
 const LAST_TEST = 'Last test'
-const WAITING_FOR_YOU = 'Waiting for you'
 const GOES_TO = 'Goes to'
 const CAN_GO_BACK = 'It can go back'
 
@@ -120,9 +119,9 @@ export default function BlockInspector({
 
 function TestAsk({ test, token, onLogout }) {
   return (
-    <aside className="block-inspector" aria-label={WAITING_FOR_YOU}>
+    <aside className="block-inspector" aria-label={FLOW_WAITING_FOR_YOU}>
       <div>
-        <p className="block-inspector__muted">{WAITING_FOR_YOU}</p>
+        <p className="block-inspector__muted">{FLOW_WAITING_FOR_YOU}</p>
         <h2 className="block-inspector__heading">{askHeadline(test.ask)}</h2>
       </div>
       <AnswerForm

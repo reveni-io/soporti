@@ -160,6 +160,7 @@ export const FLOW_RUN_LABELS = {
 
 export const FLOW_ASK_APPROVAL = 'approval'
 export const FLOW_ASK_QUESTION = 'question'
+export const FLOW_WAITING_FOR_YOU = 'Waiting for you'
 
 export const FLOW_VIEW_EDITOR = 'editor'
 export const FLOW_VIEW_RUNS = 'runs'

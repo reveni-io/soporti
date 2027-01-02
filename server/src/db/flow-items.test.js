@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
+const ITEM_KEY = 'ticket:48213'
+
 let inserted = []
 let deleted = []
 let returned = []
@@ -37,8 +39,6 @@ vi.mock('./index.js', () => {
 })
 
 const { claimFlowItem, releaseFlowItem } = await import('./flow-items.js')
-
-const ITEM_KEY = 'ticket:48213'
 
 beforeEach(() => {
   inserted = []

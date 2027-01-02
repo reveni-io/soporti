@@ -84,5 +84,6 @@ describe('AnswerForm', () => {
     expect(onLogout).toHaveBeenCalledWith()
     expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(global.fetch.mock.calls[0][0]).toMatch(QUESTION_ANSWER_URL_RE)
+    expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toMatchObject({ text: 'Yes' })
   })
 })

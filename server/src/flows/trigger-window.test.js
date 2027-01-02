@@ -3,7 +3,7 @@ import { ZENDESK_LOOK_BACK_MS } from '../constants.js'
 import { windowStart } from './trigger-window.js'
 
 describe('windowStart', () => {
-  it('looks back from the checkpoint, but never before the flow started watching nor after the checkpoint', () => {
+  it('looks back from the checkpoint but not to before the flow started watching, and always covers what came since the checkpoint', () => {
     const since = new Date('2026-12-21T09:00:00Z')
     const watchedLongAgo = { watchedSince: new Date('2026-12-20T09:00:00Z'), lookBackMs: ZENDESK_LOOK_BACK_MS }
     const watchedLately = { watchedSince: new Date('2026-12-21T08:56:00Z'), lookBackMs: ZENDESK_LOOK_BACK_MS }
