@@ -1,6 +1,12 @@
 import Icon from '../../../../common/Icon/Icon.jsx'
 import MarkdownContent from '../../../../common/Message/MarkdownContent/MarkdownContent.jsx'
-import { describeCheckItem, describeChecksTitle, describeSilentThread, suggestedLines } from '../finding-text.js'
+import {
+  describeCheckItem,
+  describeChecksTitle,
+  describeSilentThread,
+  orderConversation,
+  suggestedLines,
+} from '../finding-text.js'
 import { shortSha, threadUrl } from '../review-text.js'
 import { formatDayAndClock } from '../review-time.js'
 import './FindingDetail.css'
@@ -84,17 +90,28 @@ function Conversation({ finding, now }) {
     <section className="finding-detail__section">
       <h4 className="finding-detail__title">Conversation</h4>
       {silence && <p className="finding-detail__muted">{silence}</p>}
-      {finding.replies.map(reply => (
-        <Talk key={reply.id} author={reply.author} when={formatDayAndClock(reply.createdAt, now)}>
-          <MarkdownContent content={reply.body} />
-        </Talk>
+      {orderConversation(finding).map(talk => (
+        <ConversationTalk key={talk.key} talk={talk} now={now} />
       ))}
-      {finding.fixedCheckedSha && (
-        <Talk author={SOPORTI_NAME} when={formatDayAndClock(finding.fixedCheckedAt, now)}>
-          <p>Addressed in commit {shortSha(finding.fixedCheckedSha)}. Thread closed.</p>
-        </Talk>
-      )}
     </section>
+  )
+}
+
+function ConversationTalk({ talk, now }) {
+  const when = formatDayAndClock(talk.at, now)
+
+  if (talk.sha) {
+    return (
+      <Talk author={SOPORTI_NAME} when={when}>
+        <p>Addressed in commit {shortSha(talk.sha)}. Thread closed.</p>
+      </Talk>
+    )
+  }
+
+  return (
+    <Talk author={talk.author} when={when}>
+      <MarkdownContent content={talk.body} />
+    </Talk>
   )
 }
 

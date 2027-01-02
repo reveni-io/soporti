@@ -13,6 +13,7 @@ import {
   describeSeverityCounts,
   describeSilentThread,
   hasNoFindings,
+  orderConversation,
   suggestedLines,
 } from './finding-text.js'
 import { formatClock } from './review-time.js'
@@ -180,6 +181,38 @@ describe('describeCheckItem', () => {
       evidence: 'Same.',
       outcome: 'Found it repeats another finding.',
     })
+  })
+})
+
+describe('orderConversation', () => {
+  it('puts the fix Soporti checked among the replies by when each happened', () => {
+    const finding = {
+      replies: [
+        { id: 1, author: 'marcus-w', body: 'Fixed in the last commit.', createdAt: '2027-01-02T09:00:00Z' },
+        { id: 2, author: 'dana-reed', body: 'Thanks for the catch.', createdAt: '2027-01-02T09:30:00Z' },
+      ],
+      fixedCheckedSha: '8c1f2ab94e0d',
+      fixedCheckedAt: '2027-01-02T09:17:00Z',
+    }
+
+    expect(orderConversation(finding)).toEqual([
+      { key: 'reply-1', author: 'marcus-w', at: '2027-01-02T09:00:00Z', body: 'Fixed in the last commit.' },
+      { key: 'fix-check', author: null, at: '2027-01-02T09:17:00Z', sha: '8c1f2ab94e0d' },
+      { key: 'reply-2', author: 'dana-reed', at: '2027-01-02T09:30:00Z', body: 'Thanks for the catch.' },
+    ])
+  })
+
+  it('keeps only the replies when Soporti checked no fix, and the check last when its time is unknown', () => {
+    const reply = { id: 1, author: 'marcus-w', body: 'Done.', createdAt: '2027-01-02T09:00:00Z' }
+
+    expect(orderConversation({ replies: [reply], fixedCheckedSha: null, fixedCheckedAt: null })).toEqual([
+      { key: 'reply-1', author: 'marcus-w', at: reply.createdAt, body: 'Done.' },
+    ])
+    expect(
+      orderConversation({ replies: [reply], fixedCheckedSha: '8c1f2ab94e0d', fixedCheckedAt: null }).map(
+        talk => talk.key
+      )
+    ).toEqual(['reply-1', 'fix-check'])
   })
 })
 

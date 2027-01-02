@@ -6,6 +6,7 @@ import FindingDetail from './FindingDetail.jsx'
 const NOW = new Date(2027, 0, 2, 12)
 const REPLIED_AT = new Date(2027, 0, 1, 10, 31)
 const CHECKED_AT = new Date(2027, 0, 2, 9, 17)
+const LATER_AT = new Date(2027, 0, 2, 10, 5)
 const PULL_REQUEST = { repoFullName: 'acme/shop', prNumber: 1284 }
 const CHECKED_SHA = '8c1f2ab94e0d7c3b21a6'
 
@@ -148,6 +149,31 @@ describe('FindingDetail', () => {
     expect(screen.getByRole('link', { name: 'Open the thread on GitHub' })).toHaveAttribute(
       'href',
       'https://github.com/acme/shop/pull/1284#discussion_r9001'
+    )
+  })
+
+  it('shows a reply that came after the fix was checked below the note of the check', () => {
+    render(
+      <FindingDetail
+        id="detail"
+        finding={finding({
+          state: 'fixed',
+          fixedCheckedSha: CHECKED_SHA,
+          fixedCheckedAt: CHECKED_AT,
+          replies: [reply({ id: 3, author: 'dana-reed', body: 'Thanks, it reads well now.', createdAt: LATER_AT })],
+        })}
+        pullRequest={PULL_REQUEST}
+        now={NOW}
+      />
+    )
+
+    const conversation = screen.getByRole('heading', { level: 4, name: 'Conversation' }).parentElement
+
+    expect(conversation).toHaveTextContent(
+      [
+        `SSoporti today at ${formatClock(CHECKED_AT)}Addressed in commit 8c1f2ab. Thread closed.`,
+        `Ddana-reed today at ${formatClock(LATER_AT)}Thanks, it reads well now.`,
+      ].join('')
     )
   })
 })

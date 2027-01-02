@@ -137,6 +137,24 @@ export function describeCheckItem({ focus, verdict, checked, evidence }) {
   return { focus: FOCUS_LABELS[focus] ?? null, evidence, outcome }
 }
 
+function timeOf(value) {
+  if (!value) return Infinity
+
+  return new Date(value).getTime()
+}
+
+export function orderConversation(finding) {
+  const talks = finding.replies.map(reply => {
+    return { key: `reply-${reply.id}`, author: reply.author, at: reply.createdAt, body: reply.body }
+  })
+
+  if (!finding.fixedCheckedSha) return talks
+
+  const fixNote = { key: 'fix-check', author: null, at: finding.fixedCheckedAt, sha: finding.fixedCheckedSha }
+
+  return [...talks, fixNote].sort((first, second) => timeOf(first.at) - timeOf(second.at))
+}
+
 export function describeSilentThread(finding) {
   if (finding.replies.length > 0) return null
 
