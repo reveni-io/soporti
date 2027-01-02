@@ -12,13 +12,17 @@ export function useAttentionCount({ token, onLogout, reloadKey }) {
     latestRef.current += 1
     const request = latestRef.current
 
+    function isCurrent() {
+      return active && request === latestRef.current
+    }
+
     async function load() {
       try {
         const data = await getReviewAttention(token)
-        if (!active || request !== latestRef.current) return
-        setCount(data.count)
+        if (isCurrent()) setCount(data.count)
       } catch (err) {
         if (active && isUnauthorized(err)) onLogout?.()
+        if (isCurrent()) setCount(null)
       }
     }
     load()

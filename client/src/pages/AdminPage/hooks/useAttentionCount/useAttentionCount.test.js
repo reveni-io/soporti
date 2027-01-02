@@ -71,6 +71,25 @@ describe('useAttentionCount', () => {
     expect(global.fetch.mock.calls[0][1].headers.Authorization).toBe('Bearer tok')
   })
 
+  it('drops the number of the previous section when the count of the next one fails', async () => {
+    global.fetch = vi
+      .fn()
+      .mockResolvedValueOnce(respond({ count: 4 }))
+      .mockResolvedValueOnce(respond({ error: 'Failed to count.' }, 500))
+
+    const { result, rerender } = renderHook(props => useAttentionCount(props), {
+      initialProps: { token: 'tok', reloadKey: 'stats' },
+    })
+
+    await waitFor(() => expect(result.current.count).toBe(4))
+
+    rerender({ token: 'tok', reloadKey: 'users' })
+
+    await waitFor(() => expect(result.current.count).toBeNull())
+    expect(global.fetch).toHaveBeenCalledTimes(2)
+    expect(global.fetch.mock.calls[1][0].replace(API_PREFIX_RE, '/api')).toBe('/api/admin/reviews/attention')
+  })
+
   it('logs out when the session expired', async () => {
     const onLogout = vi.fn()
 
