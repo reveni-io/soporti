@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import {
   cancelReview,
+  dismissReviewNotice,
   isConflict,
   isUnauthorized,
   moveReviewUp,
@@ -56,5 +57,12 @@ export function useReviewActions({ token, onLogout, reload }) {
     return perform(() => requestReview(token, pr), `${pullRequestName(pr)} will be reviewed again.`)
   }
 
-  return { isSending, notice, cancel, moveUp, retry }
+  function dismiss(pr) {
+    return perform(
+      () => dismissReviewNotice(token, pr, pr.attention.noticeAt),
+      `The notice of ${pullRequestName(pr)} was dismissed.`
+    )
+  }
+
+  return { isSending, notice, cancel, moveUp, retry, dismiss }
 }

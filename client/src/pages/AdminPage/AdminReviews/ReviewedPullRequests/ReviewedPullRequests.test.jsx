@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
@@ -7,7 +7,8 @@ import ReviewedPullRequests from './ReviewedPullRequests.jsx'
 
 const NOW = new Date('2027-01-01T12:00:00Z')
 const NO_ACTIVITY = { running: [], waiting: [] }
-const COUNTS = { open: 2, closed: 1, all: 3 }
+const COUNTS = { open: 2, attention: 1, closed: 1, all: 3 }
+const NO_SEVERITY = { critical: 0, major: 0, minor: 0, nit: 0 }
 const REPOS = ['acme/shop', 'acme/web']
 
 function filtersOn(tab, fields = {}) {
@@ -51,6 +52,22 @@ function listWith(pullRequests, fields = {}) {
 function rowOf(name) {
   return screen.getByRole('link', { name }).closest('tr')
 }
+
+function attentionOf(fields) {
+  return {
+    noticeAt: '2027-01-01T11:00:00Z',
+    findings: 0,
+    bySeverity: NO_SEVERITY,
+    waitingSince: null,
+    findingId: null,
+    hasFailed: true,
+    ...fields,
+  }
+}
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
 
 describe('ReviewedPullRequests', () => {
   it('shows each pull request with a link to its page, where it is and the state of its review', () => {
@@ -292,6 +309,11 @@ describe('ReviewedPullRequests', () => {
 
     const tabs = screen.getByRole('group', { name: 'Which pull requests' })
 
+    expect(
+      within(tabs)
+        .getAllByRole('button')
+        .map(button => button.textContent)
+    ).toEqual(['Open 2', 'Needs attention 1', 'Merged and closed 1', 'All 3'])
     expect(within(tabs).getByRole('button', { name: 'Open 2' })).toHaveAttribute('aria-pressed', 'true')
     expect(within(tabs).getByRole('button', { name: 'All 3' })).toHaveAttribute('aria-pressed', 'false')
 
@@ -299,6 +321,150 @@ describe('ReviewedPullRequests', () => {
 
     expect(onSelectTab).toHaveBeenCalledTimes(1)
     expect(onSelectTab).toHaveBeenCalledWith('closed')
+  })
+
+  it('picks the tab from a list with the count of each on a narrow screen', async () => {
+    const onSelectTab = vi.fn()
+
+    vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: true, addEventListener() {}, removeEventListener() {} })
+
+    render(
+      <MemoryRouter>
+        <ReviewedPullRequests
+          list={listWith([pullRequest(1, { review: review(31, { finishedAt: '2027-01-01T11:00:00Z' }) })])}
+          activity={NO_ACTIVITY}
+          now={NOW}
+          filters={filtersOn('open')}
+          shownTab="open"
+          search=""
+          isFiltered={false}
+          isUpdating={false}
+          onSelectTab={onSelectTab}
+          onSearch={vi.fn()}
+          onSelectRepo={vi.fn()}
+          onPage={vi.fn()}
+        />
+      </MemoryRouter>
+    )
+
+    const picker = screen.getByRole('combobox', { name: 'Which pull requests' })
+
+    expect(
+      within(picker)
+        .getAllByRole('option')
+        .map(option => option.textContent)
+    ).toEqual(['Open, 2', 'Needs attention, 1', 'Merged and closed, 1', 'All, 3'])
+    expect(picker).toHaveValue('open')
+
+    await userEvent.selectOptions(picker, 'Needs attention, 1')
+
+    expect(onSelectTab).toHaveBeenCalledTimes(1)
+    expect(onSelectTab).toHaveBeenCalledWith('attention')
+  })
+
+  it('tells why a pull request needs attention under its name and moves a failed review there from its review', async () => {
+    const failed = { status: 'failed', reason: 'github_unavailable', finishedAt: '2027-01-01T11:20:00Z' }
+    const findings = pullRequest(1, {
+      review: review(31, { finishedAt: '2026-12-31T12:00:00Z' }),
+      attention: attentionOf({
+        findings: 1,
+        bySeverity: { ...NO_SEVERITY, major: 1 },
+        waitingSince: '2026-12-31T12:00:00Z',
+        findingId: 91,
+        hasFailed: false,
+      }),
+    })
+    const failure = pullRequest(2, { review: review(32, failed), attention: attentionOf() })
+    const both = pullRequest(3, {
+      review: review(33, failed),
+      attention: attentionOf({
+        findings: 2,
+        bySeverity: { ...NO_SEVERITY, minor: 2 },
+        waitingSince: '2026-12-30T12:00:00Z',
+        findingId: 95,
+      }),
+    })
+    const onDismiss = vi.fn()
+
+    render(
+      <MemoryRouter>
+        <ReviewedPullRequests
+          list={listWith([findings, failure, both])}
+          activity={NO_ACTIVITY}
+          now={NOW}
+          filters={filtersOn('attention')}
+          shownTab="attention"
+          search=""
+          isFiltered={false}
+          isUpdating={false}
+          isSending={false}
+          onRetry={vi.fn()}
+          onDismiss={onDismiss}
+          onSelectTab={vi.fn()}
+          onSearch={vi.fn()}
+          onSelectRepo={vi.fn()}
+          onPage={vi.fn()}
+        />
+      </MemoryRouter>
+    )
+
+    const [findingsCell] = within(rowOf('Change number 1')).getAllByRole('cell')
+    const [failureCell, failureReview] = within(rowOf('Change number 2')).getAllByRole('cell')
+    const [bothCell, bothReview] = within(rowOf('Change number 3')).getAllByRole('cell')
+
+    expect(findingsCell).toHaveTextContent('A major finding has no answer since yesterday')
+    expect(within(findingsCell).getByRole('link', { name: 'See the finding of acme/shop#1201' })).toHaveAttribute(
+      'href',
+      '/admin/reviews/acme/shop/1201?finding=91'
+    )
+    expect(failureCell).toHaveTextContent('GitHub did not answer')
+    expect(within(failureCell).getByRole('button', { name: 'Try acme/shop#1202 again' })).toBeInTheDocument()
+    expect(failureReview).toHaveTextContent('Failed40 min ago')
+    expect(failureReview).not.toHaveTextContent('GitHub did not answer')
+    expect(within(failureReview).queryByRole('button')).not.toBeInTheDocument()
+    expect(bothCell).toHaveTextContent('2 minor findings have no answer for 2 days')
+    expect(bothReview).toHaveTextContent('GitHub did not answer')
+    expect(within(bothReview).getByRole('button', { name: 'Try acme/shop#1203 again' })).toBeInTheDocument()
+
+    const dismiss = screen.getByRole('button', { name: 'Dismiss the notice of acme/shop#1202' })
+
+    await userEvent.click(dismiss)
+
+    expect(dismiss.closest('a')).toBeNull()
+    expect(onDismiss).toHaveBeenCalledTimes(1)
+    expect(onDismiss).toHaveBeenCalledWith(failure)
+  })
+
+  it('says all is answered when no pull request needs attention', () => {
+    render(
+      <MemoryRouter>
+        <ReviewedPullRequests
+          list={listWith([], { counts: { ...COUNTS, attention: 0 } })}
+          activity={NO_ACTIVITY}
+          now={NOW}
+          filters={filtersOn('attention')}
+          shownTab="attention"
+          search=""
+          isFiltered={false}
+          isUpdating={false}
+          onSelectTab={vi.fn()}
+          onSearch={vi.fn()}
+          onSelectRepo={vi.fn()}
+          onPage={vi.fn()}
+        />
+      </MemoryRouter>
+    )
+
+    expect(
+      screen.getByText(
+        (_, element) => {
+          return (
+            element.textContent === 'All answered. No finding has waited more than a day, and no review has failed.'
+          )
+        },
+        { selector: 'p' }
+      )
+    ).toBeInTheDocument()
   })
 
   it('keeps the current rows on screen, marked as busy and without paging, while another tab or page loads', () => {

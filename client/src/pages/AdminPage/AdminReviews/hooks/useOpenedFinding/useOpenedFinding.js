@@ -1,10 +1,9 @@
 import { useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-
-const FINDING_PARAM = 'finding'
+import { REVIEW_FINDING_PARAM } from '../../../../../constants.js'
 
 function openedIn(findings, searchParams) {
-  const id = Number(searchParams.get(FINDING_PARAM))
+  const id = Number(searchParams.get(REVIEW_FINDING_PARAM))
   const index = findings.findIndex(finding => finding.id === id)
 
   if (index === -1) return null
@@ -27,7 +26,7 @@ export function useOpenedFinding(findings) {
   }
 
   function openFinding(id) {
-    setSearchParams({ [FINDING_PARAM]: String(id) }, { state: { fromPullRequest: true } })
+    setSearchParams({ [REVIEW_FINDING_PARAM]: String(id) }, { state: { fromPullRequest: true } })
   }
 
   function closeFinding() {

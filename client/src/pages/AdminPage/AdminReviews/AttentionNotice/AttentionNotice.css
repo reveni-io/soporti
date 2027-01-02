@@ -1,0 +1,18 @@
+.attention-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp2);
+  margin: var(--sp1) 0 0;
+  font-size: var(--fs-md);
+  color: var(--warning-text);
+}
+
+.attention-notice__icon {
+  flex-shrink: 0;
+  margin-top: var(--sp-half);
+}
+
+.attention-notice__action {
+  margin-left: var(--sp2);
+  white-space: nowrap;
+}

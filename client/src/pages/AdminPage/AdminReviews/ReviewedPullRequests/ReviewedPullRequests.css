@@ -148,6 +148,10 @@
 }
 
 @media (max-width: 768px) {
+  .reviewed-prs__tabs {
+    flex: 1 1 100%;
+  }
+
   .reviewed-prs__table .admin__table thead {
     display: none;
   }

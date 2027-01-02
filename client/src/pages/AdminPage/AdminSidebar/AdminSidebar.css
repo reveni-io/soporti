@@ -238,6 +238,25 @@
   color: var(--sidebar-text-muted);
 }
 
+.admin-sidebar__meta--alert {
+  min-width: var(--sp5);
+  padding: 0 var(--sp1);
+  border-radius: var(--radius-pill);
+  background: var(--orange-500);
+  font-weight: 500;
+  text-align: center;
+  color: var(--green-deep);
+}
+
+.admin-sidebar__meta-text {
+  position: absolute;
+  width: var(--hairline);
+  height: var(--hairline);
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .admin-sidebar__empty {
   padding: var(--sp2) var(--sp3);
   font-size: var(--fs-md);

@@ -402,9 +402,11 @@ export const LEGAL_REPLY_SENT_EVENT = 'soporti:legal-reply-sent'
 export const PERCENT = 100
 
 export const REVIEWED_PR_TAB_OPEN = 'open'
+export const REVIEWED_PR_TAB_ATTENTION = 'attention'
 export const REVIEWED_PR_TAB_CLOSED = 'closed'
 export const REVIEWED_PR_TAB_ALL = 'all'
 export const REVIEWED_PR_SEARCH_MAX_LENGTH = 200
+export const REVIEW_FINDING_PARAM = 'finding'
 
 export const REVIEW_POLL_INTERVAL_MS = 5000
 

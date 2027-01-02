@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, generatePath } from 'react-router-dom'
 import AdminLayout from './AdminLayout.jsx'
@@ -62,6 +62,10 @@ const SETUP_STATUS = { llm: true, github: true, sentry: true, notion: false }
 
 function setupStatusResponse(status) {
   return { ok: true, status: 200, json: async () => ({ status }) }
+}
+
+function respondWith(body) {
+  return { ok: true, status: 200, json: async () => body }
 }
 
 function setupStatusCalls() {
@@ -302,6 +306,73 @@ describe('AdminLayout', () => {
       REVIEWS_SECTION_LABEL,
       'Pull request',
     ])
+  })
+
+  it('tells in the menu how many pull requests need attention, asked again on every section', async () => {
+    const user = userEvent.setup()
+    const counts = [2, 1]
+
+    global.fetch = vi.fn(async url => {
+      if (url.includes('/api/admin/reviews/attention')) return respondWith({ count: counts.shift() })
+
+      return setupStatusResponse(SETUP_STATUS)
+    })
+
+    render(
+      <MemoryRouter initialEntries={['/admin/stats']}>
+        <Routes>
+          <Route path="/admin/*" element={<AdminLayout token="tok" user={ADMIN} onLogout={vi.fn()} />} />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    expect(await screen.findByRole('link', { name: 'PR reviews 2 pull requests need attention' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('link', { name: 'Authentication' }))
+
+    expect(await screen.findByRole('link', { name: 'PR reviews 1 pull request needs attention' })).toBeInTheDocument()
+  })
+
+  it('keeps in the menu the count of the list it shows over one asked for before', async () => {
+    let resolveAttentionRequest
+
+    global.fetch = vi.fn(url => {
+      if (url.includes('/api/admin/reviews/attention')) {
+        return new Promise(resolve => {
+          resolveAttentionRequest = resolve
+        })
+      }
+      if (url.includes('/api/admin/reviews/activity')) {
+        return respondWith({ now: '2027-01-01T12:00:00.000Z', webhookConfigured: true, running: [], waiting: [] })
+      }
+      if (url.includes('/api/admin/reviews?')) {
+        return respondWith({
+          now: '2027-01-01T12:00:00.000Z',
+          pullRequests: [],
+          counts: { open: 0, attention: 4, closed: 0, all: 0 },
+          total: 0,
+          page: 1,
+          pageSize: 20,
+          repos: [],
+        })
+      }
+
+      return setupStatusResponse(SETUP_STATUS)
+    })
+
+    render(
+      <MemoryRouter initialEntries={['/admin/reviews']}>
+        <Routes>
+          <Route path="/admin/*" element={<AdminLayout token="tok" user={ADMIN} onLogout={vi.fn()} />} />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    expect(await screen.findByRole('link', { name: 'PR reviews 4 pull requests need attention' })).toBeInTheDocument()
+
+    await act(async () => resolveAttentionRequest(respondWith({ count: 5 })))
+
+    expect(screen.getByRole('link', { name: 'PR reviews 4 pull requests need attention' })).toBeInTheDocument()
   })
 
   it('still renders every section when the setup status cannot be read', async () => {

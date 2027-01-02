@@ -24,7 +24,7 @@ function startOfDay(value) {
   return date
 }
 
-function calendarDaysBetween(from, to) {
+export function calendarDaysBetween(from, to) {
   return Math.round((startOfDay(to) - startOfDay(from)) / MS_PER_DAY)
 }
 
