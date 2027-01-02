@@ -9,6 +9,7 @@ import AdminNavIcon from '../AdminNavIcon/AdminNavIcon.jsx'
 import AdminSidebar from '../AdminSidebar/AdminSidebar.jsx'
 import AdminTopbar from '../AdminTopbar/AdminTopbar.jsx'
 import SetupBadge from '../SetupBadge/SetupBadge.jsx'
+import { useAttentionCount } from '../hooks/useAttentionCount/useAttentionCount.js'
 import { findSection, findSubpage } from '../navigation.js'
 import { sectionHref } from '../section-href.js'
 import { DASHBOARD_SECTION, SECTIONS } from '../sections.js'
@@ -29,6 +30,7 @@ export default function AdminLayout({ token, user, onLogout }) {
     initialValue: null,
     reloadKey: section.path,
   })
+  const attention = useAttentionCount({ token, reloadKey: section.path })
 
   const closeMenu = useCallback(() => setIsMenuOpen(false), [])
 
@@ -40,6 +42,7 @@ export default function AdminLayout({ token, user, onLogout }) {
         user={user}
         currentSection={section}
         setupStatus={setupStatus}
+        attentionCount={attention.count}
         isOpen={isMenuOpen}
         onNavigate={closeMenu}
         onLogout={onLogout}
@@ -64,7 +67,14 @@ export default function AdminLayout({ token, user, onLogout }) {
                   <Route
                     key={entry.path}
                     path={entry.path}
-                    element={<entry.Component token={token} onLogout={onLogout} setupStatus={setupStatus} />}
+                    element={
+                      <entry.Component
+                        token={token}
+                        onLogout={onLogout}
+                        setupStatus={setupStatus}
+                        onAttentionCount={attention.report}
+                      />
+                    }
                   />
                 ))}
                 {SUBPAGES.map(entry => (

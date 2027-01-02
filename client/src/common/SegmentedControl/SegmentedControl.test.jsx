@@ -41,4 +41,16 @@ describe('SegmentedControl', () => {
     expect(screen.getByRole('button', { name: 'All 0' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'None' })).toBeInTheDocument()
   })
+
+  it('sets apart the count of an option that calls for attention', () => {
+    const options = [
+      { value: 'open', label: 'Open', count: 12 },
+      { value: 'attention', label: 'Needs attention', count: 4, isAlert: true },
+    ]
+
+    render(<SegmentedControl label="Which pull requests" options={options} value="open" onChange={vi.fn()} />)
+
+    expect(screen.getByText('4')).toHaveClass('segmented__count', 'segmented__count--alert')
+    expect(screen.getByText('12')).not.toHaveClass('segmented__count--alert')
+  })
 })

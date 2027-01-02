@@ -45,6 +45,13 @@
   color: var(--text-secondary);
 }
 
+.segmented__count--alert {
+  padding: 0 var(--sp1);
+  border-radius: var(--radius-pill);
+  background-color: var(--warning-bg);
+  color: var(--warning-text);
+}
+
 .segmented__option:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);

@@ -16,7 +16,15 @@ const FOOTER_ICON_SIZE = 16
 const LOGOUT_LABEL = 'Log out'
 const ROLE_LABEL = 'Admin'
 
-export default function AdminSidebar({ user, currentSection, setupStatus, isOpen, onNavigate, onLogout }) {
+export default function AdminSidebar({
+  user,
+  currentSection,
+  setupStatus,
+  attentionCount,
+  isOpen,
+  onNavigate,
+  onLogout,
+}) {
   const { query, setQuery, clearQuery, results, searchRef, isGroupOpen, toggleGroup } = useAdminNav()
 
   function handleSearchKeyDown(event) {
@@ -60,6 +68,7 @@ export default function AdminSidebar({ user, currentSection, setupStatus, isOpen
           results={results}
           currentSection={currentSection}
           setupStatus={setupStatus}
+          attentionCount={attentionCount}
           isGroupOpen={isGroupOpen}
           onToggleGroup={toggleGroup}
           onNavigate={handleNavigate}
@@ -71,7 +80,15 @@ export default function AdminSidebar({ user, currentSection, setupStatus, isOpen
   )
 }
 
-function SidebarNavContent({ results, currentSection, setupStatus, isGroupOpen, onToggleGroup, onNavigate }) {
+function SidebarNavContent({
+  results,
+  currentSection,
+  setupStatus,
+  attentionCount,
+  isGroupOpen,
+  onToggleGroup,
+  onNavigate,
+}) {
   if (results?.length === 0) return <p className="admin-sidebar__empty">No settings match.</p>
 
   if (results) {
@@ -97,7 +114,9 @@ function SidebarNavContent({ results, currentSection, setupStatus, isGroupOpen, 
           <SidebarLink section={DASHBOARD_SECTION} currentSection={currentSection} onNavigate={onNavigate} />
         </li>
         <li>
-          <SidebarLink section={REVIEWS_SECTION} currentSection={currentSection} onNavigate={onNavigate} />
+          <SidebarLink section={REVIEWS_SECTION} currentSection={currentSection} onNavigate={onNavigate}>
+            {attentionCount > 0 && <AttentionCount count={attentionCount} />}
+          </SidebarLink>
         </li>
         <li>
           <SidebarLink section={INTEGRATIONS_SECTION} currentSection={currentSection} onNavigate={onNavigate}>
@@ -116,6 +135,17 @@ function SidebarNavContent({ results, currentSection, setupStatus, isGroupOpen, 
         />
       ))}
     </>
+  )
+}
+
+function AttentionCount({ count }) {
+  const text = count === 1 ? '1 pull request needs attention' : `${count} pull requests need attention`
+
+  return (
+    <span className="admin-sidebar__meta admin-sidebar__meta--alert">
+      <span aria-hidden="true">{count}</span>
+      <span className="admin-sidebar__meta-text">{text}</span>
+    </span>
   )
 }
 

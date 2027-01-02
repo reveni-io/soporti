@@ -212,13 +212,31 @@ export function moveReviewUp(token, id) {
   })
 }
 
-export function requestReview(token, { repoFullName, prNumber }) {
-  const address = [...repoFullName.split('/'), prNumber].map(part => encodeURIComponent(part)).join('/')
+function pullRequestAddress({ repoFullName, prNumber }) {
+  return [...repoFullName.split('/'), prNumber].map(part => encodeURIComponent(part)).join('/')
+}
 
-  return request(`/api/admin/reviews/${address}/reviews`, {
+export function requestReview(token, pullRequest) {
+  return request(`/api/admin/reviews/${pullRequestAddress(pullRequest)}/reviews`, {
     token,
     method: 'POST',
     errorMessage: 'Failed to ask for a review',
+  })
+}
+
+export function getReviewAttention(token) {
+  return request('/api/admin/reviews/attention', {
+    token,
+    errorMessage: 'Failed to count the pull requests that need attention',
+  })
+}
+
+export function dismissReviewNotice(token, pullRequest, noticeAt) {
+  return request(`/api/admin/reviews/${pullRequestAddress(pullRequest)}/dismiss`, {
+    token,
+    method: 'POST',
+    body: { noticeAt },
+    errorMessage: 'Failed to dismiss the notice',
   })
 }
 

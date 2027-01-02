@@ -558,6 +558,55 @@ describe('AdminReviews actions', () => {
     expect(listCalls()).toHaveLength(2)
   })
 
+  it('dismisses the notice that was shown, says so with the focus on that sentence and reports the new count', async () => {
+    const noticed = {
+      ...REVIEWED_PR,
+      review: { ...REVIEWED_PR.review, status: 'done', finishedAt: '2026-12-31T10:30:00Z' },
+      attention: {
+        noticeAt: '2027-01-01T10:30:00Z',
+        findings: 1,
+        bySeverity: { critical: 0, major: 1, minor: 0, nit: 0 },
+        waitingSince: '2026-12-31T10:30:00Z',
+        findingId: 91,
+        hasFailed: false,
+      },
+    }
+    const onAttentionCount = vi.fn()
+    let isDismissed = false
+
+    global.fetch = routeFetch({
+      list: () => {
+        const attention = isDismissed ? 0 : 1
+
+        return respond(
+          listBody({ pullRequests: isDismissed ? [] : [noticed], counts: { open: 1, attention, closed: 0, all: 1 } })
+        )
+      },
+      action: () => {
+        isDismissed = true
+
+        return respond({ dismissed: true })
+      },
+    })
+
+    render(
+      <MemoryRouter>
+        <AdminReviews token="tok" onLogout={vi.fn()} onAttentionCount={onAttentionCount} />
+      </MemoryRouter>
+    )
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Dismiss the notice of acme/shop#1284' }))
+
+    await vi.waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent('The notice of acme/shop#1284 was dismissed.')
+    )
+    await vi.waitFor(() => expect(screen.getByRole('status')).toHaveFocus())
+    expect(postCalls()).toHaveLength(1)
+    expect(postCalls()[0][0].replace(API_PREFIX_RE, '/api')).toBe('/api/admin/reviews/acme/shop/1284/dismiss')
+    expect(JSON.parse(postCalls()[0][1].body)).toEqual({ noticeAt: '2027-01-01T10:30:00Z' })
+    expect(onAttentionCount.mock.calls).toEqual([[1], [0]])
+  })
+
   it('blocks the button while its request is in flight, so a second click sends nothing', async () => {
     let answer
     const answered = new Promise(resolve => {

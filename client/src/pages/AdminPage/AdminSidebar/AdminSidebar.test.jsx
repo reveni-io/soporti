@@ -48,6 +48,75 @@ describe('AdminSidebar', () => {
     expect(screen.getByRole('link', { name: 'Integrations' })).toBeInTheDocument()
   })
 
+  it('tells how many pull requests need attention next to PR reviews, and nothing when none or not known yet', () => {
+    const { rerender } = render(
+      <MemoryRouter>
+        <AdminSidebar
+          user={ADMIN}
+          currentSection={findSection('/admin/stats')}
+          setupStatus={null}
+          attentionCount={3}
+          isOpen={false}
+          onNavigate={vi.fn()}
+          onLogout={vi.fn()}
+        />
+      </MemoryRouter>
+    )
+
+    expect(screen.getByRole('link', { name: 'PR reviews 3 pull requests need attention' })).toHaveAttribute(
+      'href',
+      '/admin/reviews'
+    )
+
+    rerender(
+      <MemoryRouter>
+        <AdminSidebar
+          user={ADMIN}
+          currentSection={findSection('/admin/stats')}
+          setupStatus={null}
+          attentionCount={1}
+          isOpen={false}
+          onNavigate={vi.fn()}
+          onLogout={vi.fn()}
+        />
+      </MemoryRouter>
+    )
+
+    expect(screen.getByRole('link', { name: 'PR reviews 1 pull request needs attention' })).toBeInTheDocument()
+
+    rerender(
+      <MemoryRouter>
+        <AdminSidebar
+          user={ADMIN}
+          currentSection={findSection('/admin/stats')}
+          setupStatus={null}
+          attentionCount={0}
+          isOpen={false}
+          onNavigate={vi.fn()}
+          onLogout={vi.fn()}
+        />
+      </MemoryRouter>
+    )
+
+    expect(screen.getByRole('link', { name: 'PR reviews' })).toBeInTheDocument()
+
+    rerender(
+      <MemoryRouter>
+        <AdminSidebar
+          user={ADMIN}
+          currentSection={findSection('/admin/stats')}
+          setupStatus={null}
+          attentionCount={null}
+          isOpen={false}
+          onNavigate={vi.fn()}
+          onLogout={vi.fn()}
+        />
+      </MemoryRouter>
+    )
+
+    expect(screen.getByRole('link', { name: 'PR reviews' })).toBeInTheDocument()
+  })
+
   it('highlights the integrations entry while an integration is open, without calling it the current page', () => {
     render(
       <MemoryRouter>

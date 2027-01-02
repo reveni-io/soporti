@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import SegmentedControl from '../../../../common/SegmentedControl/SegmentedControl.jsx'
 import {
   REVIEWED_PR_TAB_ALL,
+  REVIEWED_PR_TAB_ATTENTION,
   REVIEWED_PR_TAB_CLOSED,
   REVIEWED_PR_TAB_OPEN,
   REVIEW_ANSWER_STATES,
@@ -10,6 +11,7 @@ import {
 import PaginatedTable from '../../PaginatedTable/PaginatedTable.jsx'
 import AnswerBar from '../AnswerBar/AnswerBar.jsx'
 import AnswerMark from '../AnswerMark/AnswerMark.jsx'
+import AttentionNotice from '../AttentionNotice/AttentionNotice.jsx'
 import ReviewFilters from '../ReviewFilters/ReviewFilters.jsx'
 import ReviewMark from '../ReviewMark/ReviewMark.jsx'
 import SeverityBadge from '../SeverityBadge/SeverityBadge.jsx'
@@ -20,6 +22,8 @@ import {
   describeSeverityCounts,
   hasNoFindings,
 } from '../finding-text.js'
+import { isFailureNotice } from '../attention-text.js'
+import { useNarrowScreen } from '../hooks/useNarrowScreen/useNarrowScreen.js'
 import {
   describeOpened,
   describeRowState,
@@ -33,6 +37,16 @@ const HEADERS = ['Pull request', 'Review', 'Findings', 'Answers']
 const TABS = [
   { value: REVIEWED_PR_TAB_OPEN, label: 'Open', empty: 'No open pull request has been reviewed.' },
   {
+    value: REVIEWED_PR_TAB_ATTENTION,
+    label: 'Needs attention',
+    empty: (
+      <>
+        <strong>All answered.</strong> No finding has waited more than a day, and no review has failed.
+      </>
+    ),
+    isAlert: true,
+  },
+  {
     value: REVIEWED_PR_TAB_CLOSED,
     label: 'Merged and closed',
     empty: 'No reviewed pull request has been merged or closed yet.',
@@ -40,6 +54,7 @@ const TABS = [
   { value: REVIEWED_PR_TAB_ALL, label: 'All', empty: 'No pull request has been reviewed.' },
 ]
 const NO_MATCH = 'No pull request matches. Try another word or clear the filters.'
+const TABS_LABEL = 'Which pull requests'
 
 export default function ReviewedPullRequests({
   list,
@@ -52,6 +67,7 @@ export default function ReviewedPullRequests({
   isFiltered,
   isSending,
   onRetry,
+  onDismiss,
   onSelectTab,
   onSearch,
   onSelectRepo,
@@ -69,12 +85,16 @@ export default function ReviewedPullRequests({
     )
   }
 
-  const options = TABS.map(entry => ({ value: entry.value, label: entry.label, count: list.counts[entry.value] }))
+  const options = TABS.map(entry => {
+    const count = list.counts[entry.value]
+
+    return { value: entry.value, label: entry.label, count, isAlert: Boolean(entry.isAlert && count > 0) }
+  })
   const rows = list.pullRequests.map(pr => {
     return {
       key: pr.id,
       cells: [
-        <PullRequestCell key="pr" pr={pr} now={now} />,
+        <PullRequestCell key="pr" pr={pr} now={now} isSending={isSending} onRetry={onRetry} onDismiss={onDismiss} />,
         <ReviewCell key="review" pr={pr} activity={activity} now={now} isSending={isSending} onRetry={onRetry} />,
         <FindingsCell key="findings" pr={pr} />,
         <AnswersCell key="answers" pr={pr} />,
@@ -87,7 +107,7 @@ export default function ReviewedPullRequests({
   return (
     <section className="reviewed-prs" aria-label="Pull requests">
       <div className="reviewed-prs__toolbar">
-        <SegmentedControl label="Which pull requests" options={options} value={filters.tab} onChange={onSelectTab} />
+        <TabPicker options={options} value={filters.tab} onChange={onSelectTab} />
         <ReviewFilters
           search={search}
           repo={filters.repo}
@@ -115,6 +135,28 @@ export default function ReviewedPullRequests({
   )
 }
 
+function TabPicker({ options, value, onChange }) {
+  const { isNarrowScreen } = useNarrowScreen()
+
+  if (!isNarrowScreen)
+    return <SegmentedControl label={TABS_LABEL} options={options} value={value} onChange={onChange} />
+
+  return (
+    <select
+      className="input input--select reviewed-prs__tabs"
+      aria-label={TABS_LABEL}
+      value={value}
+      onChange={event => onChange(event.target.value)}
+    >
+      {options.map(option => (
+        <option key={option.value} value={option.value}>
+          {`${option.label}, ${option.count}`}
+        </option>
+      ))}
+    </select>
+  )
+}
+
 function AnswerKey() {
   return (
     <ul className="reviewed-prs__key" aria-label="What the colors of the answers mean">
@@ -128,7 +170,7 @@ function AnswerKey() {
   )
 }
 
-function PullRequestCell({ pr, now }) {
+function PullRequestCell({ pr, now, isSending, onRetry, onDismiss }) {
   const opened = describeOpened(pr, now)
 
   return (
@@ -140,6 +182,9 @@ function PullRequestCell({ pr, now }) {
         <span className="reviewed-prs__mono">{pullRequestName(pr)}</span>
         {opened && <span>{opened}</span>}
       </span>
+      {pr.attention && (
+        <AttentionNotice pr={pr} now={now} isSending={isSending} onRetry={onRetry} onDismiss={onDismiss} />
+      )}
     </div>
   )
 }
@@ -151,6 +196,7 @@ function noteClassOf(state) {
 function ReviewCell({ pr, activity, now, isSending, onRetry }) {
   const state = describeRowState(pr, { running: activity.running, waiting: activity.waiting, now })
   const canRetry = pr.review.status === REVIEW_STATUS_FAILED && !isPullRequestClosed(pr)
+  const hasNote = Boolean(state.note) && !isFailureNotice(pr.attention)
 
   return (
     <div className="reviewed-prs__cell">
@@ -159,7 +205,7 @@ function ReviewCell({ pr, activity, now, isSending, onRetry }) {
         <span>{state.label}</span>
       </span>
       {state.detail && <span className="reviewed-prs__muted">{state.detail}</span>}
-      {state.note && (
+      {hasNote && (
         <span className={noteClassOf(state)}>
           {state.note}
           {canRetry && (

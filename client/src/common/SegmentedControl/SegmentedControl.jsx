@@ -19,7 +19,9 @@ export default function SegmentedControl({ label, options, value, onChange }) {
           {option.count !== undefined && (
             <>
               {' '}
-              <span className="segmented__count">{option.count}</span>
+              <span className={option.isAlert ? 'segmented__count segmented__count--alert' : 'segmented__count'}>
+                {option.count}
+              </span>
             </>
           )}
         </button>

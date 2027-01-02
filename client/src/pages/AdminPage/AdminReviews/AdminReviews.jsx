@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { ROUTES } from '../../../router/constants.js'
 import ReviewActivity from './ReviewActivity/ReviewActivity.jsx'
@@ -7,7 +8,7 @@ import { useReviewList } from './hooks/useReviewList/useReviewList.js'
 import { useServerClock } from './hooks/useServerClock/useServerClock.js'
 import './AdminReviews.css'
 
-export default function AdminReviews({ token, onLogout }) {
+export default function AdminReviews({ token, onLogout, onAttentionCount }) {
   const {
     data,
     loading,
@@ -26,6 +27,11 @@ export default function AdminReviews({ token, onLogout }) {
   } = useReviewList({ token, onLogout })
   const actions = useReviewActions({ token, onLogout, reload })
   const { now } = useServerClock(data?.clockOffsetMs ?? 0, { isLive: hasActivity })
+  const attentionCount = data?.list.counts.attention
+
+  useEffect(() => {
+    if (attentionCount !== undefined) onAttentionCount?.(attentionCount)
+  }, [attentionCount, onAttentionCount])
 
   if (loading) return <p className="admin__muted">Loading...</p>
   if (!data) return <p className="alert alert--error">{error}</p>
@@ -61,6 +67,7 @@ export default function AdminReviews({ token, onLogout }) {
         isFiltered={isFiltered}
         isSending={actions.isSending}
         onRetry={actions.retry}
+        onDismiss={actions.dismiss}
         onSelectTab={selectTab}
         onSearch={setSearch}
         onSelectRepo={selectRepo}
