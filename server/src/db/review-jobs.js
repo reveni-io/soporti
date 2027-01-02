@@ -24,6 +24,7 @@ import {
 const QUEUED = 'queued'
 const RUNNING = 'running'
 const IN_FLIGHT = 'in-flight'
+const BUSY = 'busy'
 const REVIEW_JOB_LOCK_NAMESPACE = 72_043
 const MOVE_UP_LOCK_KEY = 'move-up'
 const AHEAD_MS = 1
@@ -72,13 +73,16 @@ function lockJobsOf(tx, key) {
   return tx.execute(sql`select pg_advisory_xact_lock(${REVIEW_JOB_LOCK_NAMESPACE}, hashtext(${key}))`)
 }
 
-export async function saveReviewJob(job) {
+export async function saveReviewJob(job, { isExclusive = false } = {}) {
   const now = new Date()
 
   return getDb().transaction(async tx => {
     await lockJobsOf(tx, job.supersedeKey ?? job.dedupeKey)
 
     const rows = await tx.select(MATCHED_COLUMNS).from(reviewJobs).where(matchesJob(job)).for('update')
+
+    if (isExclusive && rows.length > 0) return { accepted: false, reason: BUSY }
+
     const duplicate = rows.find(row => row.dedupeKey === job.dedupeKey)
 
     if (duplicate && !isWaiting(duplicate, now)) return { accepted: false, reason: IN_FLIGHT }

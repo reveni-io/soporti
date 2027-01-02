@@ -1,11 +1,14 @@
 import { Router } from 'express'
 import config from '../config.js'
 import { findReview, listReviewActivity, listReviewedPullRequests } from '../db/pr-review-list.js'
-import { findReviewedPullRequest } from '../db/pr-review-pull-request.js'
-import { cancelReviewJob, moveReviewJobUp } from '../db/review-jobs.js'
+import { findPullRequest, findReviewedPullRequest } from '../db/pr-review-pull-request.js'
+import { cancelReviewJob, moveReviewJobUp, saveReviewJob } from '../db/review-jobs.js'
 import { getWebhookSecret } from '../github/settings.js'
 import { refuseWhileImpersonating } from '../middleware/auth.js'
+import { buildSoportiTrigger } from '../review/trigger.js'
 import {
+  PR_STATE_MERGED,
+  PR_STATE_OPEN,
   REVIEWED_PR_TAB_ALL,
   REVIEWED_PR_TAB_CLOSED,
   REVIEWED_PR_TAB_OPEN,
@@ -32,6 +35,7 @@ const REFUSALS = {
   },
   [REVIEW_REFUSED_STARTED]: { status: 409, error: 'This review has already started.' },
 }
+const BUSY_ERROR = 'This pull request already has a review waiting or running.'
 
 const router = Router()
 
@@ -190,6 +194,34 @@ router.post('/:id/move-up', refuseWhileImpersonating, async (req, res) => {
   } catch (err) {
     console.error('Failed to move the review up:', err)
     res.status(500).json({ error: 'Failed to move the review up.' })
+  }
+})
+
+function describeClosed(state) {
+  return state === PR_STATE_MERGED ? 'This pull request is already merged.' : 'This pull request is already closed.'
+}
+
+router.post('/:owner/:repo/:number/reviews', refuseWhileImpersonating, async (req, res) => {
+  const { error, value: address } = parsePullRequestAddress(req.params)
+
+  if (error) return res.status(400).json({ error })
+
+  try {
+    const pullRequest = await findPullRequest(address)
+
+    if (!pullRequest) return res.status(404).json({ error: 'Pull request not found.' })
+    if (pullRequest.state && pullRequest.state !== PR_STATE_OPEN) {
+      return res.status(409).json({ error: describeClosed(pullRequest.state) })
+    }
+
+    const result = await saveReviewJob(buildSoportiTrigger(pullRequest, adminName(req.user)), { isExclusive: true })
+
+    if (!result.accepted) return res.status(409).json({ error: BUSY_ERROR })
+
+    res.status(202).json({ queued: true })
+  } catch (err) {
+    console.error('Failed to ask for a review:', err)
+    res.status(500).json({ error: 'Failed to ask for a review.' })
   }
 })
 

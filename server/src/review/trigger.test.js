@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { detectPullRequestChange, detectTrigger } from './trigger.js'
+import { buildSoportiTrigger, detectPullRequestChange, detectTrigger } from './trigger.js'
 
 const REVIEWER = 'soporti-bot'
 const LABEL = 'soporti-review'
@@ -228,5 +228,22 @@ describe('detectPullRequestChange', () => {
       detectPullRequestChange({ eventName: 'pull_request', payload: changePayload('closed', { pull_request: null }) })
     ).toBeNull()
     expect(detectPullRequestChange({ eventName: 'pull_request', payload: null })).toBeNull()
+  })
+})
+
+describe('buildSoportiTrigger', () => {
+  it('asks for a review of whatever commit the pull request is on when it starts, in the name of the admin', () => {
+    const pullRequest = { repoFullName: 'acme/shop', prNumber: 12, title: 'Keep the cart scroll', state: 'open' }
+
+    expect(buildSoportiTrigger(pullRequest, 'Ada Lovelace')).toMatchObject({
+      kind: 'soporti',
+      repoFullName: 'acme/shop',
+      prNumber: 12,
+      title: 'Keep the cart scroll',
+      headSha: 'HEAD',
+      requestedBy: 'Ada Lovelace',
+      dedupeKey: 'acme/shop#12@HEAD',
+      supersedeKey: 'acme/shop#12',
+    })
   })
 })

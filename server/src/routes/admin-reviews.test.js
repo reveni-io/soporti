@@ -6,13 +6,15 @@ const listReviewActivity = vi.fn()
 const listReviewedPullRequests = vi.fn()
 const findReview = vi.fn()
 const findReviewedPullRequest = vi.fn()
+const findPullRequest = vi.fn()
 const getWebhookSecret = vi.fn()
 const cancelReviewJob = vi.fn()
 const moveReviewJobUp = vi.fn()
+const saveReviewJob = vi.fn()
 
 vi.mock('../db/pr-review-list.js', () => ({ listReviewActivity, listReviewedPullRequests, findReview }))
-vi.mock('../db/pr-review-pull-request.js', () => ({ findReviewedPullRequest }))
-vi.mock('../db/review-jobs.js', () => ({ cancelReviewJob, moveReviewJobUp }))
+vi.mock('../db/pr-review-pull-request.js', () => ({ findPullRequest, findReviewedPullRequest }))
+vi.mock('../db/review-jobs.js', () => ({ cancelReviewJob, moveReviewJobUp, saveReviewJob }))
 vi.mock('../github/settings.js', () => ({ getWebhookSecret }))
 vi.mock('../config.js', () => ({ default: { review: { concurrency: 1 } } }))
 
@@ -353,5 +355,125 @@ describe('POST /api/admin/reviews/:id/move-up', () => {
     expect(failed.status).toBe(500)
     expect(failed.body).toEqual({ error: 'Failed to move the review up.' })
     expect(moveReviewJobUp).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('POST /api/admin/reviews/:owner/:repo/:number/reviews', () => {
+  const OPEN = { id: 5, repoFullName: 'acme/shop', prNumber: 12, title: 'Keep the cart scroll', state: 'open' }
+
+  it('queues a review of the latest commit, asked from Soporti in the name of the admin', async () => {
+    findPullRequest.mockResolvedValue(OPEN)
+    saveReviewJob.mockResolvedValue({ accepted: true, superseded: false, replacedIds: [] })
+
+    const res = await request(app).post('/api/admin/reviews/acme/shop/12/reviews')
+
+    expect(res.status).toBe(202)
+    expect(res.body).toEqual({ queued: true })
+    expect(findPullRequest).toHaveBeenCalledTimes(1)
+    expect(findPullRequest).toHaveBeenCalledWith({ repoFullName: 'acme/shop', prNumber: 12 })
+    expect(saveReviewJob).toHaveBeenCalledTimes(1)
+    expect(saveReviewJob).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: 'soporti',
+        repoFullName: 'acme/shop',
+        prNumber: 12,
+        headSha: 'HEAD',
+        requestedBy: 'Ada Lovelace',
+        dedupeKey: 'acme/shop#12@HEAD',
+        supersedeKey: 'acme/shop#12',
+      }),
+      { isExclusive: true }
+    )
+  })
+
+  it('names the admin by email when they have no name', async () => {
+    session = { user: { ...ADMIN, name: null } }
+    findPullRequest.mockResolvedValue(OPEN)
+    saveReviewJob.mockResolvedValue({ accepted: true })
+
+    await request(app).post('/api/admin/reviews/acme/shop/12/reviews')
+
+    expect(saveReviewJob.mock.calls[0][0].requestedBy).toBe('ada@example.com')
+  })
+
+  it('asks for the review when the state of the pull request is not known yet, since the review checks GitHub first', async () => {
+    findPullRequest.mockResolvedValue({ ...OPEN, state: null })
+    saveReviewJob.mockResolvedValue({ accepted: true })
+
+    const res = await request(app).post('/api/admin/reviews/acme/shop/12/reviews')
+
+    expect(res.status).toBe(202)
+    expect(saveReviewJob).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['closed', 'This pull request is already closed.'],
+    ['merged', 'This pull request is already merged.'],
+  ])('refuses a pull request that is %s with 409', async (state, error) => {
+    findPullRequest.mockResolvedValue({ ...OPEN, state })
+
+    const res = await request(app).post('/api/admin/reviews/acme/shop/12/reviews')
+
+    expect(res.status).toBe(409)
+    expect(res.body).toEqual({ error })
+    expect(saveReviewJob).not.toHaveBeenCalled()
+  })
+
+  it('refuses with 409 when a review of that pull request is already waiting or running', async () => {
+    findPullRequest.mockResolvedValue(OPEN)
+    saveReviewJob.mockResolvedValue({ accepted: false, reason: 'busy' })
+
+    const res = await request(app).post('/api/admin/reviews/acme/shop/12/reviews')
+
+    expect(res.status).toBe(409)
+    expect(res.body).toEqual({ error: 'This pull request already has a review waiting or running.' })
+  })
+
+  it('queues only the first of two requests in a row', async () => {
+    findPullRequest.mockResolvedValue(OPEN)
+    saveReviewJob.mockResolvedValueOnce({ accepted: true }).mockResolvedValueOnce({ accepted: false, reason: 'busy' })
+
+    const first = await request(app).post('/api/admin/reviews/acme/shop/12/reviews')
+    const second = await request(app).post('/api/admin/reviews/acme/shop/12/reviews')
+
+    expect([first.status, second.status]).toEqual([202, 409])
+  })
+
+  it('answers 404 for a pull request Soporti never reviewed', async () => {
+    findPullRequest.mockResolvedValue(null)
+
+    const res = await request(app).post('/api/admin/reviews/acme/shop/99/reviews')
+
+    expect(res.status).toBe(404)
+    expect(res.body).toEqual({ error: 'Pull request not found.' })
+    expect(saveReviewJob).not.toHaveBeenCalled()
+  })
+
+  it('refuses while viewing Soporti as another user', async () => {
+    session = { user: ADMIN, impersonator: { id: 2 } }
+
+    const res = await request(app).post('/api/admin/reviews/acme/shop/12/reviews')
+
+    expect(res.status).toBe(403)
+    expect(findPullRequest).not.toHaveBeenCalled()
+    expect(saveReviewJob).not.toHaveBeenCalled()
+  })
+
+  it('rejects an invalid address with 400', async () => {
+    const res = await request(app).post('/api/admin/reviews/acme/shop/abc/reviews')
+
+    expect(res.status).toBe(400)
+    expect(findPullRequest).not.toHaveBeenCalled()
+  })
+
+  it('returns a generic 500 when the queue cannot be written', async () => {
+    findPullRequest.mockResolvedValue(OPEN)
+    saveReviewJob.mockRejectedValue(new Error('connection refused at 10.0.0.5'))
+
+    const res = await request(app).post('/api/admin/reviews/acme/shop/12/reviews')
+
+    expect(res.status).toBe(500)
+    expect(res.body).toEqual({ error: 'Failed to ask for a review.' })
+    expect(console.error).toHaveBeenCalledWith('Failed to ask for a review:', expect.any(Error))
   })
 })
