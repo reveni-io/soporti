@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import Icon from '../../../../common/Icon/Icon.jsx'
 import { REVIEW_MARK_LIVE, REVIEW_STEP_POSTING, REVIEW_STEPS } from '../../../../constants.js'
+import ActionNotice from '../ActionNotice/ActionNotice.jsx'
 import PullRequestLink from '../PullRequestLink/PullRequestLink.jsx'
 import ReviewMark from '../ReviewMark/ReviewMark.jsx'
 import {
@@ -43,7 +44,7 @@ export default function ReviewActivity({ activity, now, notice, isSending, onCan
     <section className="card review-activity" aria-label="Right now">
       <div className="review-activity__running">
         <RunningList activity={activity} now={now} isSending={isSending} onCancel={onCancel} />
-        <ActionNotice notice={notice} />
+        <ActionNotice notice={notice} className="review-activity__notice" />
         {waiting.length > 0 && (
           <button
             type="button"
@@ -62,23 +63,6 @@ export default function ReviewActivity({ activity, now, notice, isSending, onCan
         <WaitingList waiting={waiting} now={now} isSending={isSending} onMoveUp={onMoveUp} />
       </div>
     </section>
-  )
-}
-
-function ActionNotice({ notice }) {
-  const noticeRef = useRef(null)
-  const className = notice?.isError
-    ? 'review-activity__notice review-activity__notice--error'
-    : 'review-activity__notice'
-
-  useEffect(() => {
-    if (notice) noticeRef.current?.focus()
-  }, [notice])
-
-  return (
-    <p ref={noticeRef} className={className} role="status" tabIndex={-1}>
-      {notice?.text}
-    </p>
   )
 }
 

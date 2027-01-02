@@ -12,11 +12,11 @@ async function sendAction(action, doneText) {
   try {
     await action()
 
-    return { text: doneText, isError: false }
+    return { text: doneText, isError: false, isDone: true }
   } catch (err) {
     if (isUnauthorized(err)) return null
 
-    return { text: err.message, isError: !isConflict(err) }
+    return { text: err.message, isError: !isConflict(err), isDone: false }
   }
 }
 
@@ -44,11 +44,8 @@ export function useReviewActions({ token, onLogout, reload }) {
     setNotice(result)
   }
 
-  function cancel(run) {
-    return perform(
-      () => cancelReview(token, run.reviewId),
-      `${pullRequestName(run)} was cancelled. Nothing was posted.`
-    )
+  function cancel(run, doneText = `${pullRequestName(run)} was cancelled. Nothing was posted.`) {
+    return perform(() => cancelReview(token, run.reviewId), doneText)
   }
 
   function moveUp(job) {

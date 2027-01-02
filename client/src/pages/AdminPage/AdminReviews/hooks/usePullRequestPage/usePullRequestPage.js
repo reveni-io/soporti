@@ -1,12 +1,31 @@
 import { useCallback } from 'react'
-import { getReviewedPullRequest } from '../../../../../services/services.js'
+import { REVIEW_STATUS_QUEUED } from '../../../../../constants.js'
+import { getReviewActivity, getReviewedPullRequest } from '../../../../../services/services.js'
 import { nullWhenMissing } from '../../missing.js'
 import { countRecoveredTextFindings } from '../../pull-request-text.js'
-import { isUnfinished } from '../../review-text.js'
+import { isQuestion, isUnfinished } from '../../review-text.js'
 import { usePolledPage } from '../usePolledPage/usePolledPage.js'
 
 function isLive(screen) {
   return Boolean(screen.page) && screen.page.reviews.some(isUnfinished)
+}
+
+function isQueued(review) {
+  return review.status === REVIEW_STATUS_QUEUED
+}
+
+function isReviewOf(pullRequest) {
+  return job => {
+    return !isQuestion(job) && job.repoFullName === pullRequest.repoFullName && job.prNumber === pullRequest.prNumber
+  }
+}
+
+async function findQueuePlace(authToken, page) {
+  if (!page?.reviews.some(isQueued)) return null
+
+  const activity = await getReviewActivity(authToken)
+
+  return activity.waiting.find(isReviewOf(page.pullRequest))?.position ?? null
 }
 
 function clockOffsetOf(page) {
@@ -17,8 +36,9 @@ export function usePullRequestPage({ token, owner, repo, prNumber, onLogout }) {
   const fetchScreen = useCallback(
     async authToken => {
       const page = await nullWhenMissing(() => getReviewedPullRequest(authToken, { owner, repo, prNumber }))
+      const queuePlace = await findQueuePlace(authToken, page)
 
-      return { page, clockOffsetMs: clockOffsetOf(page) }
+      return { page, queuePlace, clockOffsetMs: clockOffsetOf(page) }
     },
     [owner, repo, prNumber]
   )

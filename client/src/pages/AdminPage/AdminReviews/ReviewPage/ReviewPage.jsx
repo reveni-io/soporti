@@ -1,18 +1,21 @@
+import { useEffect, useRef } from 'react'
 import { useParams } from 'react-router-dom'
-import { REVIEW_STATUS_DONE } from '../../../../constants.js'
+import { REVIEW_STATUS_DONE, REVIEW_STEP_POSTING } from '../../../../constants.js'
 import MissingNotice from '../MissingNotice/MissingNotice.jsx'
 import PullRequestHeader from '../PullRequestHeader/PullRequestHeader.jsx'
 import ReviewFacts from '../ReviewFacts/ReviewFacts.jsx'
 import ReviewOthers from '../ReviewOthers/ReviewOthers.jsx'
 import ReviewPasses from '../ReviewPasses/ReviewPasses.jsx'
 import ReviewSteps from '../ReviewSteps/ReviewSteps.jsx'
+import { useReviewActions } from '../hooks/useReviewActions/useReviewActions.js'
 import { useReviewPage } from '../hooks/useReviewPage/useReviewPage.js'
 import { useSubpageLabel } from '../hooks/useSubpageLabel/useSubpageLabel.js'
 import { describeOutcome } from '../review-page-text.js'
-import { pullRequestName } from '../review-text.js'
+import { isUnfinished, pullRequestName } from '../review-text.js'
 import './ReviewPage.css'
 
 const NOT_FOUND_LABEL = 'Review not found'
+const CANCELLED_TEXT = 'Review cancelled. Nothing was posted on GitHub.'
 
 function labelOf(data) {
   if (!data) return null
@@ -22,7 +25,8 @@ function labelOf(data) {
 
 export default function ReviewPage({ token, onLogout, onLabel }) {
   const { reviewId } = useParams()
-  const { data, loading, error, isLive, now } = useReviewPage({ token, reviewId, onLogout })
+  const { data, loading, error, isLive, now, reload } = useReviewPage({ token, reviewId, onLogout })
+  const actions = useReviewActions({ token, onLogout, reload })
 
   useSubpageLabel(labelOf(data), onLabel)
 
@@ -40,15 +44,30 @@ export default function ReviewPage({ token, onLogout, onLabel }) {
   const { review, activity } = data
   const outcome = describeOutcome(review, { now, waiting: activity.waiting })
 
+  function handleCancel() {
+    actions.cancel({ ...review, reviewId: review.id }, CANCELLED_TEXT)
+  }
+
   return (
     <div className="review-page">
-      <PullRequestHeader pullRequest={review} />
+      <PullRequestHeader pullRequest={review}>
+        {isUnfinished(review) && (
+          <button
+            type="button"
+            className="btn btn--secondary"
+            disabled={actions.isSending || review.step === REVIEW_STEP_POSTING}
+            onClick={handleCancel}
+          >
+            Cancel review
+          </button>
+        )}
+      </PullRequestHeader>
       {error && (
         <p className="alert alert--error" role="alert">
           {error}
         </p>
       )}
-      {outcome && <Outcome text={outcome} review={review} />}
+      {(outcome || actions.notice) && <Outcome text={outcome} notice={actions.notice} review={review} />}
       <div className="review-page__columns">
         <div className="review-page__main">
           <ReviewSteps review={review} />
@@ -63,12 +82,22 @@ export default function ReviewPage({ token, onLogout, onLabel }) {
   )
 }
 
-function Outcome({ text, review }) {
-  const hasLink = review.status === REVIEW_STATUS_DONE && Boolean(review.reviewUrl)
+function outcomeClassOf(notice) {
+  return notice?.isError ? 'note review-page__outcome review-page__outcome--error' : 'note review-page__outcome'
+}
+
+function Outcome({ text, notice, review }) {
+  const outcomeRef = useRef(null)
+  const shown = notice?.isDone ? notice.text : [notice?.text, text].filter(Boolean).join(' ')
+  const hasLink = !notice?.isDone && review.status === REVIEW_STATUS_DONE && Boolean(review.reviewUrl)
+
+  useEffect(() => {
+    if (notice) outcomeRef.current?.focus()
+  }, [notice])
 
   return (
-    <p className="note review-page__outcome" role="status">
-      {text}
+    <p ref={outcomeRef} className={outcomeClassOf(notice)} role="status" tabIndex={-1}>
+      {shown}
       {hasLink && (
         <>
           {' '}

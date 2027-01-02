@@ -1,0 +1,15 @@
+.action-notice {
+  margin: 0;
+  font-size: var(--fs-md);
+  color: var(--text-secondary);
+}
+
+.action-notice--error {
+  color: var(--warning-text);
+}
+
+.action-notice:focus-visible {
+  outline: none;
+  border-radius: var(--radius-sm);
+  box-shadow: var(--focus-ring);
+}

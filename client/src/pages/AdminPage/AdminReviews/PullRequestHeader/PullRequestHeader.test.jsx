@@ -27,6 +27,19 @@ describe('PullRequestHeader', () => {
     )
   })
 
+  it('puts the actions it is given after the way to GitHub', () => {
+    render(
+      <PullRequestHeader pullRequest={PULL_REQUEST} state="open">
+        <button type="button">Cancel review</button>
+      </PullRequestHeader>
+    )
+
+    const link = screen.getByRole('link', { name: 'Open on GitHub' })
+    const button = screen.getByRole('button', { name: 'Cancel review' })
+
+    expect(link.nextElementSibling).toBe(button)
+  })
+
   it('says a pull request was merged or closed, and shows no state when it was not given one', () => {
     const { rerender } = render(<PullRequestHeader pullRequest={PULL_REQUEST} state="merged" />)
 

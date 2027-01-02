@@ -5,7 +5,7 @@ import {
   REVIEW_STATUS_QUEUED,
   REVIEW_STATUS_RUNNING,
 } from '../../../constants.js'
-import { describeCancel, describeFailure, shortSha } from './review-text.js'
+import { describeCancel, describeFailure, isPullRequestClosed, shortSha } from './review-text.js'
 import { capitalize, formatDayAndClock, formatElapsed } from './review-time.js'
 
 const OUTSIDE_DIFF_PLACEMENT = 'outside_diff'
@@ -134,4 +134,26 @@ export function describeAbout(pullRequest) {
   if (!summary && facts.length === 0) return null
 
   return { summary, facts }
+}
+
+function placeInLine(place) {
+  const word = ORDINAL_WORDS[place - 1]
+
+  return word ? `${word.toLowerCase()} in line` : `number ${place} in line`
+}
+
+function describeQueued(queuePlace) {
+  if (!queuePlace) return 'Queued'
+
+  return `Queued, ${placeInLine(queuePlace)}`
+}
+
+export function describeReviewAgain(pullRequest, { reviews, queuePlace }) {
+  if (isPullRequestClosed(pullRequest)) return null
+  if (reviews.some(review => review.status === REVIEW_STATUS_RUNNING)) return { label: 'Reviewing now', isBusy: true }
+  if (reviews.some(review => review.status === REVIEW_STATUS_QUEUED)) {
+    return { label: describeQueued(queuePlace), isBusy: true }
+  }
+
+  return { label: 'Review again', isBusy: false }
 }

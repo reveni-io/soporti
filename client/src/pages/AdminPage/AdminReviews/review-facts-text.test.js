@@ -41,6 +41,33 @@ describe('describeFacts', () => {
     expect(labelsOf(describeFacts(review, NOW)).slice(0, 2)).toEqual(['Asked by: Ada Lovelace', 'How: Soporti'])
   })
 
+  it('names who moved a review up and who cancelled it', () => {
+    const review = {
+      status: 'cancelled',
+      kind: 'review_requested',
+      requestedBy: 'jun-park',
+      requestedAt: '2027-01-01T11:40:00Z',
+      startedAt: '2027-01-01T11:43:00Z',
+      finishedAt: '2027-01-01T11:45:00Z',
+      restarts: 0,
+      movedUpBy: 'Grace Hopper',
+      cancelledBy: 'Ada Lovelace',
+      commit: null,
+      model: null,
+    }
+
+    const facts = describeFacts(review, NOW).filter(fact => fact.label !== 'Asked at')
+
+    expect(labelsOf(facts)).toEqual([
+      'Asked by: jun-park',
+      'How: Review request',
+      'Moved up by: Grace Hopper',
+      'Waited: 3 min',
+      'Took: 2 min',
+      'Cancelled by: Ada Lovelace',
+    ])
+  })
+
   it('leaves out how a review recovered from github was asked for when its text did not say', () => {
     const review = {
       status: 'done',
