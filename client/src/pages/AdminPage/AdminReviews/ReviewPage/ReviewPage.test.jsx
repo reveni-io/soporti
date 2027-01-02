@@ -118,12 +118,9 @@ describe('ReviewPage', () => {
     global.fetch = routeFetch(() => respond({ now: SERVER_NOW, review: REVIEW }))
 
     render(
-      <MemoryRouter initialEntries={['/admin/reviews/40']}>
+      <MemoryRouter initialEntries={[reviewPath('40')]}>
         <Routes>
-          <Route
-            path="/admin/reviews/:reviewId"
-            element={<ReviewPage token="tok" onLogout={vi.fn()} onLabel={vi.fn()} />}
-          />
+          <Route path={ROUTES.ADMIN_REVIEW} element={<ReviewPage token="tok" onLogout={vi.fn()} onLabel={vi.fn()} />} />
         </Routes>
       </MemoryRouter>
     )

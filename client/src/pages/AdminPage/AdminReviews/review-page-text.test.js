@@ -342,6 +342,14 @@ describe('passesOf', () => {
       '0 possible problems so far, still to be checked'
     )
   })
+
+  it('counts nothing found yet for a review that waits again after an update that stopped it while checking', () => {
+    const passes = [pass({ status: 'completed', proposed: 3 })]
+
+    expect(describeFound({ ...REVIEW, status: 'queued', restarts: 1, startedAt: null, step: 'checking', passes })).toBe(
+      '0 possible problems so far, still to be checked'
+    )
+  })
 })
 
 describe('describeNoPasses', () => {

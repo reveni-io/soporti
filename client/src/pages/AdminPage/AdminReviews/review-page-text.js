@@ -244,10 +244,15 @@ export function describePassesDone(passes) {
   return `${passes.filter(isSettled).length} of ${passes.length} passes done`
 }
 
+function isStillLooking(review) {
+  if (review.status === REVIEW_STATUS_QUEUED) return true
+
+  return isUnfinished(review) && stepIndex(review.step) <= stepIndex(REVIEW_STEP_FINDING)
+}
+
 export function describeFound(review) {
   const found = sumFound(passesOf(review).filter(pass => pass.lens !== OVERVIEW_LENS)) ?? 0
   const problems = found === 1 ? '1 possible problem' : `${found} possible problems`
-  const isLooking = isUnfinished(review) && stepIndex(review.step) <= stepIndex(REVIEW_STEP_FINDING)
 
-  return isLooking ? `${problems} so far, still to be checked` : `${problems} found`
+  return isStillLooking(review) ? `${problems} so far, still to be checked` : `${problems} found`
 }
