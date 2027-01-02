@@ -18,6 +18,7 @@ function labelOf(data) {
 export default function PullRequestPage({ token, onLogout, onLabel }) {
   const { owner, repo, prNumber } = useParams()
   const { data, loading, error, now } = usePullRequestPage({ token, owner, repo, prNumber, onLogout })
+
   useSubpageLabel(labelOf(data), onLabel)
 
   if (loading) return <p className="admin__muted">Loading...</p>

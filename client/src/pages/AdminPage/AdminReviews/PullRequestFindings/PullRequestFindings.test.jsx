@@ -67,7 +67,7 @@ describe('PullRequestFindings', () => {
     expect(within(first).getByText('major')).toHaveClass('badge--warning')
     expect(first).toHaveTextContent('src/cart/file-1.js:11Bug')
     expect(within(first).getByText(`Nobody has answered since yesterday at ${formatClock(POSTED_AT)}`)).toHaveClass(
-      'pull-findings__warning'
+      'pull-request-findings__warning'
     )
     expect(first).toHaveTextContent(/No answer$/)
     expect(rowOf('Finding number 2')).toHaveTextContent(
@@ -103,6 +103,29 @@ describe('PullRequestFindings', () => {
       'Finding number 2',
       'Finding number 4',
     ])
+  })
+
+  it('shows the html inside a title or a reply as text', () => {
+    render(
+      <PullRequestFindings
+        findings={[
+          finding(1, {
+            title: 'Escape <b>the name</b> before it reaches <img src=x onerror=alert(1)>',
+            replies: [reply('Fixed with <script>alert(1)</script> removed.')],
+          }),
+        ]}
+        now={NOW}
+      />
+    )
+
+    expect(
+      screen.getByRole('heading', {
+        level: 3,
+        name: 'Escape <b>the name</b> before it reaches <img src=x onerror=alert(1)>',
+      })
+    ).toBeInTheDocument()
+    expect(screen.getByText('Fixed with <script>alert(1)</script> removed.')).toBeInTheDocument()
+    expect(document.querySelector('b, script, img')).toBeNull()
   })
 
   it('says so when the tab picked has no finding', async () => {

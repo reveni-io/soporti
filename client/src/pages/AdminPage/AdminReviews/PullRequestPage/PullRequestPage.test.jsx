@@ -198,6 +198,41 @@ describe('PullRequestPage', () => {
     await advance(POLL_INTERVAL_MS * 2)
 
     expect(global.fetch).toHaveBeenCalledTimes(2)
+    expect(global.fetch.mock.calls[1][0]).toContain(PAGE_PATH)
+  })
+
+  it('shows a pull request whose last review failed, and does not poll it', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+
+    global.fetch = vi.fn().mockResolvedValue(
+      respond(
+        pageBody({
+          reviews: [
+            { id: 41, status: 'failed', reason: 'The model did not answer.' },
+            { id: 40, status: 'done' },
+          ],
+        })
+      )
+    )
+
+    render(
+      <MemoryRouter initialEntries={[pagePath()]}>
+        <Routes>
+          <Route
+            path={ROUTES.ADMIN_PULL_REQUEST}
+            element={<PullRequestPage token="tok" onLogout={vi.fn()} onLabel={vi.fn()} />}
+          />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    expect(await screen.findByRole('heading', { level: 1, name: TITLE })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: '1 of 2 findings answered' })).toBeInTheDocument()
+
+    await advance(POLL_INTERVAL_MS * 2)
+
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(global.fetch.mock.calls[0][0]).toContain(PAGE_PATH)
   })
 
   it('logs out when the session expired', async () => {

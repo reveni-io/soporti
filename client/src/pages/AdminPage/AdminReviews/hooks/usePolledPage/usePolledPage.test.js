@@ -61,5 +61,6 @@ describe('usePolledPage', () => {
 
     expect(result.current.data).toEqual({ live: false, clockOffsetMs: 0 })
     expect(fetchScreen).toHaveBeenCalledTimes(2)
+    expect(fetchScreen).toHaveBeenNthCalledWith(2, 'tok')
   })
 })

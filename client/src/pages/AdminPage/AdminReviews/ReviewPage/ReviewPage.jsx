@@ -23,6 +23,7 @@ function labelOf(data) {
 export default function ReviewPage({ token, onLogout, onLabel }) {
   const { reviewId } = useParams()
   const { data, loading, error, isLive, now } = useReviewPage({ token, reviewId, onLogout })
+
   useSubpageLabel(labelOf(data), onLabel)
 
   if (loading) return <p className="admin__muted">Loading...</p>
