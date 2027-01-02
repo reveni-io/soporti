@@ -196,7 +196,7 @@ function describePullRequest(pull, reviews) {
   return { ...pull, ...Object.fromEntries(facts) }
 }
 
-async function findPullRequest({ repoFullName, prNumber }) {
+export async function findPullRequest({ repoFullName, prNumber }) {
   const sameRepo = sql`lower(${reviewedPullRequests.repoFullName}) = lower(${repoFullName})`
   const [pull] = await getDb()
     .select(PULL_REQUEST_PAGE_COLUMNS)

@@ -3,6 +3,8 @@ import {
   PR_ACTION_EDITED,
   PR_ACTION_REOPENED,
   PR_ACTION_SYNCHRONIZE,
+  PR_HEAD_PLACEHOLDER,
+  REVIEW_KIND_SOPORTI,
   REVIEW_KIND_SYNCHRONIZE,
 } from '../constants.js'
 import { isSameLogin } from '../github/sanitize.js'
@@ -84,4 +86,10 @@ export function buildTrigger(kind, repoFullName, pr, requestedBy) {
     dedupeKey: `${repoFullName}#${pr.number}@${pr.head.sha}`,
     supersedeKey: `${repoFullName}#${pr.number}`,
   }
+}
+
+export function buildSoportiTrigger({ repoFullName, prNumber, title }, requestedBy) {
+  const pr = { number: prNumber, title, head: { sha: PR_HEAD_PLACEHOLDER } }
+
+  return buildTrigger(REVIEW_KIND_SOPORTI, repoFullName, pr, requestedBy)
 }

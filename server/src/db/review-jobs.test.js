@@ -315,6 +315,61 @@ describe('saveReviewJob', () => {
     expect(await db.saveReviewJob(PUSH)).toEqual({ accepted: false, reason: 'in-flight' })
     expect(callsOf('insert', prReviews)).toHaveLength(0)
   })
+
+  describe('saveReviewJob with isExclusive', () => {
+    const SOPORTI = {
+      kind: 'soporti',
+      repoFullName: 'acme/app',
+      prNumber: 7,
+      title: 'Split the order export',
+      requestedBy: 'Ada Lovelace',
+      dedupeKey: 'acme/app#7@HEAD',
+      supersedeKey: 'acme/app#7',
+    }
+
+    it('stores it to start right away when no review of that pull request is waiting or running', async () => {
+      queue = [[], [{ id: 9 }], ...NEW_REVIEW_RESULTS]
+
+      expect(await db.saveReviewJob(SOPORTI, { isExclusive: true })).toEqual({
+        accepted: true,
+        superseded: false,
+        replacedIds: [],
+      })
+      expect(callsOf('insert', reviewJobs)[0].steps.values).toMatchObject({ status: 'queued', notBefore: NOW })
+      expect(callsOf('insert', prReviews)[0].steps.values).toMatchObject({
+        kind: 'soporti',
+        requestedBy: 'Ada Lovelace',
+      })
+    })
+
+    it.each([
+      ['waiting', { id: 3, dedupeKey: 'acme/app#7@b2', status: 'queued', notBefore: LATER, reviewId: 21 }],
+      ['running', { id: 3, dedupeKey: 'acme/app#7@b1', status: 'running', notBefore: NOW, reviewId: 21 }],
+    ])('refuses it and leaves the %s review untouched', async (_, row) => {
+      queue = [[row]]
+
+      expect(await db.saveReviewJob(SOPORTI, { isExclusive: true })).toEqual({ accepted: false, reason: 'busy' })
+      expect(callsOf('delete')).toHaveLength(0)
+      expect(callsOf('insert')).toHaveLength(0)
+      expect(callsOf('update')).toHaveLength(0)
+    })
+
+    it('takes the lock of the pull request before reading its jobs, so of two requests at once the second sees the first', async () => {
+      queue = [[], [{ id: 9 }], ...NEW_REVIEW_RESULTS, [{ id: 9, dedupeKey: 'acme/app#7@HEAD', status: 'queued' }]]
+
+      const first = await db.saveReviewJob(SOPORTI, { isExclusive: true })
+      const second = await db.saveReviewJob(SOPORTI, { isExclusive: true })
+
+      expect(first.accepted).toBe(true)
+      expect(second).toEqual({ accepted: false, reason: 'busy' })
+      expect(lockedKeys()).toEqual([
+        [72_043, 'acme/app#7'],
+        [72_043, 'acme/app#7'],
+      ])
+      expect(calls.map(call => call.op).slice(0, 2)).toEqual(['execute', 'select'])
+      expect(callsOf('insert', reviewJobs)).toHaveLength(1)
+    })
+  })
 })
 
 describe('claimNextReviewJob', () => {

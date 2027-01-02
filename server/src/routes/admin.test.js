@@ -2,7 +2,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import express from 'express'
 import request from 'supertest'
 
-const REVIEW_ACTIONS = ['/api/admin/reviews/40/cancel', '/api/admin/reviews/40/move-up']
+const REVIEW_ACTIONS = [
+  ['/api/admin/reviews/40/cancel', { id: '40' }],
+  ['/api/admin/reviews/40/move-up', { id: '40' }],
+  ['/api/admin/reviews/acme/shop/12/reviews', { owner: 'acme', repo: 'shop', number: '12' }],
+]
 
 const countAdmins = vi.fn()
 const setAdminCredentials = vi.fn()
@@ -366,6 +370,7 @@ vi.mock('./admin-reviews.js', async () => {
   reviewsRouter.get('/:id', reviewsRouteReached)
   reviewsRouter.post('/:id/cancel', reviewsRouteReached)
   reviewsRouter.post('/:id/move-up', reviewsRouteReached)
+  reviewsRouter.post('/:owner/:repo/:number/reviews', reviewsRouteReached)
   return { default: reviewsRouter }
 })
 
@@ -700,12 +705,12 @@ describe('/api/admin/reviews', () => {
     expect(reviewsRouteReached).not.toHaveBeenCalled()
   })
 
-  it.each(REVIEW_ACTIONS)('lets an admin POST %s reach the reviews routes', async path => {
+  it.each(REVIEW_ACTIONS)('lets an admin POST %s reach the reviews routes', async (path, params) => {
     const res = await request(app).post(path)
 
     expect(res.status).toBe(200)
     expect(reviewsRouteReached).toHaveBeenCalledTimes(1)
-    expect(reviewsRouteReached.mock.calls[0][0].params).toEqual({ id: '40' })
+    expect(reviewsRouteReached.mock.calls[0][0].params).toEqual(params)
   })
 })
 
