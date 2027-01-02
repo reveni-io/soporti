@@ -14,9 +14,10 @@ const saveReviewJob = vi.fn()
 const getLangfuseConfig = vi.fn()
 const findNeedsAttention = vi.fn()
 const countNeedsAttention = vi.fn()
+const dismissAttention = vi.fn()
 
 vi.mock('../db/pr-review-list.js', () => ({ listReviewActivity, listReviewedPullRequests, findReview }))
-vi.mock('../db/pr-review-attention.js', () => ({ countNeedsAttention, findNeedsAttention }))
+vi.mock('../db/pr-review-attention.js', () => ({ countNeedsAttention, dismissAttention, findNeedsAttention }))
 vi.mock('../db/pr-review-pull-request.js', () => ({ findPullRequest, findReviewedPullRequest }))
 vi.mock('../db/review-jobs.js', () => ({ cancelReviewJob, moveReviewJobUp, saveReviewJob }))
 vi.mock('../github/settings.js', () => ({ getWebhookSecret }))
@@ -31,6 +32,7 @@ const ADMIN = { id: 1, email: 'ada@example.com', name: 'Ada Lovelace', role: 'ad
 let session = { user: ADMIN }
 
 const app = express()
+app.use(express.json())
 app.use((req, _res, next) => {
   req.user = session.user
   if (session.impersonator) req.impersonator = session.impersonator
@@ -462,6 +464,80 @@ describe('POST /api/admin/reviews/:id/move-up', () => {
     expect(failed.status).toBe(500)
     expect(failed.body).toEqual({ error: 'Failed to move the review up.' })
     expect(moveReviewJobUp).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('POST /api/admin/reviews/:owner/:repo/:number/dismiss', () => {
+  const SHOWN_AT = '2026-12-31T09:00:00.000Z'
+
+  it('dismisses the notice that was shown, in the name of the admin', async () => {
+    dismissAttention.mockResolvedValue(true)
+
+    const res = await request(app).post('/api/admin/reviews/acme/shop/12/dismiss').send({ noticeAt: SHOWN_AT })
+
+    expect(res.status).toBe(200)
+    expect(res.body).toEqual({ dismissed: true })
+    expect(dismissAttention).toHaveBeenCalledTimes(1)
+    expect(dismissAttention).toHaveBeenCalledWith(
+      { repoFullName: 'acme/shop', prNumber: 12 },
+      { until: new Date(SHOWN_AT), by: 'Ada Lovelace' }
+    )
+  })
+
+  it('never dismisses past the time of the server, so nothing that comes later is hidden', async () => {
+    dismissAttention.mockResolvedValue(true)
+
+    await request(app).post('/api/admin/reviews/acme/shop/12/dismiss').send({ noticeAt: '2027-06-01T00:00:00.000Z' })
+
+    expect(dismissAttention).toHaveBeenCalledTimes(1)
+    expect(dismissAttention).toHaveBeenCalledWith(expect.anything(), { until: NOW, by: 'Ada Lovelace' })
+  })
+
+  it.each([
+    [{}, 'noticeAt must be a date.'],
+    [{ noticeAt: 'yesterday' }, 'noticeAt must be a date.'],
+    [{ noticeAt: 1767171600000 }, 'noticeAt must be a date.'],
+  ])('rejects %j with 400', async (body, error) => {
+    const res = await request(app).post('/api/admin/reviews/acme/shop/12/dismiss').send(body)
+
+    expect(res.status).toBe(400)
+    expect(res.body).toEqual({ error })
+    expect(dismissAttention).not.toHaveBeenCalled()
+  })
+
+  it('rejects an invalid address with 400', async () => {
+    const res = await request(app).post('/api/admin/reviews/acme/shop/twelve/dismiss').send({ noticeAt: SHOWN_AT })
+
+    expect(res.status).toBe(400)
+    expect(res.body).toEqual({ error: 'Invalid pull request number.' })
+    expect(dismissAttention).not.toHaveBeenCalled()
+  })
+
+  it('answers 404 when there is no such pull request', async () => {
+    dismissAttention.mockResolvedValue(false)
+
+    const res = await request(app).post('/api/admin/reviews/acme/shop/12/dismiss').send({ noticeAt: SHOWN_AT })
+
+    expect(res.status).toBe(404)
+    expect(res.body).toEqual({ error: 'Pull request not found.' })
+  })
+
+  it('refuses while an admin impersonates someone', async () => {
+    session = { user: { id: 2, email: 'lee@example.com', role: 'user' }, impersonator: ADMIN }
+
+    const res = await request(app).post('/api/admin/reviews/acme/shop/12/dismiss').send({ noticeAt: SHOWN_AT })
+
+    expect(res.status).toBe(403)
+    expect(dismissAttention).not.toHaveBeenCalled()
+  })
+
+  it('answers 500 with a generic message when the notice cannot be dismissed', async () => {
+    dismissAttention.mockRejectedValue(new Error('deadlock detected'))
+
+    const res = await request(app).post('/api/admin/reviews/acme/shop/12/dismiss').send({ noticeAt: SHOWN_AT })
+
+    expect(res.status).toBe(500)
+    expect(res.body).toEqual({ error: 'Failed to dismiss the notice.' })
   })
 })
 

@@ -999,6 +999,8 @@ export const reviewedPullRequests = pgTable(
     closedAt: timestamp('closed_at', { withTimezone: true }),
     githubUpdatedAt: timestamp('github_updated_at', { withTimezone: true }),
     threadsReadAt: timestamp('threads_read_at', { withTimezone: true }),
+    attentionDismissedBy: text('attention_dismissed_by'),
+    attentionDismissedUntil: timestamp('attention_dismissed_until', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
