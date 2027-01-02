@@ -98,6 +98,7 @@ export async function startReview(tx, id) {
       passes: [],
       checksDone: 0,
       checksTotal: 0,
+      notReviewed: null,
       updatedAt: now,
     })
     .where(and(eq(prReviews.id, id), eq(prReviews.status, REVIEW_STATUS_QUEUED)))

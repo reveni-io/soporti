@@ -380,7 +380,7 @@ describe('claimNextReviewJob', () => {
     expect(callsOf('update')).toHaveLength(0)
   })
 
-  it('marks the next due job and its review as running, on the next attempt of that review', async () => {
+  it('marks the next due job and its review as running, on the next attempt of that review, forgetting what an earlier attempt left out', async () => {
     queue = [[{ id: 9 }], [{ id: 9, job: PUSH, reviewId: 40 }], [{ id: 40, attempt: 2 }]]
 
     expect(await db.claimNextReviewJob([])).toEqual({ id: 9, job: PUSH, review: { id: 40, attempt: 2 } })
@@ -403,6 +403,7 @@ describe('claimNextReviewJob', () => {
       passes: [],
       checksDone: 0,
       checksTotal: 0,
+      notReviewed: null,
       updatedAt: NOW,
     })
     expect(DIALECT.sqlToQuery(started.steps.set.attempt).sql).toBe('"pr_reviews"."attempt" + 1')

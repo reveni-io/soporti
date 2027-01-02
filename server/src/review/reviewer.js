@@ -128,6 +128,9 @@ export async function runReview(trigger, { logger = console, reviewerLogin = nul
       notReviewed: findUnreviewedFiles(changedFiles, team.reviewedPaths),
       failedStandardsSearches: standards.failedSearches ?? [],
     }
+
+    record.unreviewed(coverage.notReviewed)
+
     const placed = placeFindings(findings, files)
     const fixedThreads = selectFixedThreads(team.overview, history)
     const lowRisk = isLowRisk(team, findings, coverage)

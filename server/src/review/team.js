@@ -145,7 +145,7 @@ async function trackPass(pass, scope, onAnswerStart) {
   const endPass = scope.progress?.startPass(pass.position)
   const result = await runPass(pass, scope, onAnswerStart)
 
-  endPass?.({ status: result.status, proposed: countProposed(result) })
+  endPass?.({ status: result.status, proposed: countProposed(result), wrappedUp: result.wrappedUp === true })
 
   return result
 }
@@ -165,7 +165,7 @@ function countProposed(result) {
 async function runPass(pass, scope, onAnswerStart) {
   const { trigger, rootPath, diffBaseSha, toolkit, signal, logger } = scope
   const subject = `${trigger.repoFullName}#${trigger.prNumber}`
-  const identity = { lens: pass.lens, path: pass.file?.filename }
+  const identity = { lens: pass.lens, path: pass.file?.filename, position: pass.position }
 
   signal?.throwIfAborted()
 
@@ -211,10 +211,10 @@ async function runPass(pass, scope, onAnswerStart) {
   }
 }
 
-function collectFindings({ lens, path, output }) {
+function collectFindings({ lens, path, position, output }) {
   if (lens === REVIEW_OVERVIEW_PASS) return []
 
   return output.findings
     .filter(finding => !path || (finding.path === path && finding.category === REVIEW_STANDARDS_PASS))
-    .map(finding => ({ ...finding, lens }))
+    .map(finding => ({ ...finding, lens, passPosition: position }))
 }

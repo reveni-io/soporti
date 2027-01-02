@@ -16,6 +16,7 @@ function finding(overrides = {}) {
     suggestion: null,
     fixPrompt: 'Subtract the discount in sumItems.',
     lens: 'correctness',
+    passPosition: 1,
     ...overrides,
   }
 }
@@ -90,7 +91,7 @@ describe('describeFindings', () => {
     expect(rows[6].checks).toEqual([])
   })
 
-  it('keeps what the finding was, the comment and thread it opened and what each check voted, from which angle and with which evidence', () => {
+  it('keeps what the finding was, the pass that proposed it, the comment and thread it opened and what each check voted, from which angle and with which evidence', () => {
     const outcome = kept(finding({ startLine: 9, suggestion: 'return total - discount' }), { suggestion: null })
     const posted = anchored(outcome.finding)
 
@@ -106,6 +107,7 @@ describe('describeFindings', () => {
       finalSeverity: 'major',
       category: 'bug',
       lens: 'correctness',
+      passPosition: 1,
       path: 'src/cart.js',
       startLine: 9,
       line: 11,

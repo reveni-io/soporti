@@ -1891,8 +1891,8 @@ describe('runReview record', () => {
   }
 
   it('saves every finding the review proposed once it is posted and before it ends, the dropped ones too', async () => {
-    const posted = finding()
-    const refuted = finding({ line: 12, title: 'Refuted.' })
+    const posted = finding({ passPosition: 1 })
+    const refuted = finding({ line: 12, title: 'Refuted.', passPosition: 2 })
     setupHappyPath({ findings: [posted, refuted] })
     mockVerifyFindings.mockResolvedValue({
       ...verified([posted], { proposed: 2, dropped: 1 }),
@@ -1905,9 +1905,16 @@ describe('runReview record', () => {
 
     expect(mockSaveReviewFindings).toHaveBeenCalledTimes(1)
     expect(mockSaveReviewFindings.mock.calls[0][0]).toBe(REVIEW_RUN)
-    expect(savedFindings().map(({ title, placement, dropReason }) => [title, placement, dropReason])).toEqual([
-      ['sumItems throws on an empty cart.', 'thread', null],
-      ['Refuted.', 'dropped', 'rejected'],
+    expect(
+      savedFindings().map(({ title, placement, dropReason, passPosition }) => [
+        title,
+        placement,
+        dropReason,
+        passPosition,
+      ])
+    ).toEqual([
+      ['sumItems throws on an empty cart.', 'thread', null, 1],
+      ['Refuted.', 'dropped', 'rejected', 2],
     ])
     expect(saveOrder).toBeGreaterThan(mockCreatePullRequestReview.mock.invocationCallOrder[0])
     expect(saveOrder).toBeLessThan(mockCompleteRunningReview.mock.invocationCallOrder[0])
@@ -2111,6 +2118,27 @@ describe('runReview record', () => {
     await runReview(trigger(), { logger: silentLogger, review: REVIEW_RUN })
 
     expect(finalWrite()).toMatchObject({ status: 'done', approved: true, isPrHead: false })
+  })
+
+  it('records that it worked with the diff alone when neither the PR nor the default branch could be downloaded', async () => {
+    setupHappyPath()
+    mockAcquireWorktree.mockRejectedValue(new Error('fetch failed'))
+    mockAcquire.mockRejectedValue(new Error('clone failed'))
+
+    await runReview(trigger(), { logger: silentLogger, review: REVIEW_RUN })
+
+    expect(finalWrite()).toMatchObject({ status: 'done', isPrHead: null })
+  })
+
+  it.each([
+    ['no file', ['src/checkout.js'], []],
+    ['the files no pass reviewed', [], ['src/checkout.js']],
+  ])('records %s as not reviewed', async (_label, reviewedPaths, notReviewed) => {
+    setupHappyPath({ reviewedPaths })
+
+    await runReview(trigger(), { logger: silentLogger, review: REVIEW_RUN })
+
+    expect(finalWrite()).toMatchObject({ status: 'done', notReviewed })
   })
 
   it('records the passes, checks, model and tokens the team and the verifiers report', async () => {
