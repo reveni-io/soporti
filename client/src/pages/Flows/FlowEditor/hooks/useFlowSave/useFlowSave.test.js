@@ -432,7 +432,10 @@ describe('useFlowSave', () => {
 
     expect(onLogout).toHaveBeenCalledTimes(1)
     expect(onLogout).toHaveBeenCalledWith()
-    expect(global.fetch.mock.calls.map(([url]) => url)).toEqual(Array(2).fill(expect.stringMatching(FLOW_URL_RE)))
+    expect(global.fetch.mock.calls.map(([url, options]) => [url, options.body])).toEqual([
+      [expect.stringMatching(FLOW_URL_RE), JSON.stringify({ name: '', graph: { blocks: [], lines: [] } })],
+      [expect.stringMatching(FLOW_URL_RE), JSON.stringify({ name: 'T', graph: { blocks: [], lines: [] } })],
+    ])
   })
 
   it('saves what is left when the editor closes before the pause ends', async () => {
@@ -683,6 +686,10 @@ describe('useFlowSave', () => {
     expect(onLogout).toHaveBeenCalledWith()
     expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(global.fetch.mock.calls[0][0]).toMatch(FLOW_URL_RE)
-    expect(global.fetch.mock.calls[0][1].headers.Authorization).toBe(AUTHORIZATION)
+    expect(global.fetch.mock.calls[0][1]).toMatchObject({
+      method: 'PUT',
+      headers: { Authorization: AUTHORIZATION },
+      body: JSON.stringify({ name: 'Triage tickets', graph: { blocks: [], lines: [] } }),
+    })
   })
 })

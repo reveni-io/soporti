@@ -22,7 +22,7 @@ describe('useRunNow', () => {
     expect(result.current.needsTicket).toBe(true)
     expect(result.current.canStart).toBe(false)
 
-    act(() => result.current.setTicket(' 123 '))
+    await act(() => result.current.setTicket(' 123 '))
 
     expect(result.current.canStart).toBe(true)
 

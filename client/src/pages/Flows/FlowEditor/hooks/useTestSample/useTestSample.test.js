@@ -11,13 +11,13 @@ import {
 import { useTestSample } from './useTestSample.js'
 
 describe('useTestSample', () => {
-  it('starts a Zendesk test on the sample ticket, with each change kept', () => {
+  it('starts a Zendesk test on the sample ticket, with each change kept', async () => {
     const { result } = renderHook(() => useTestSample(FLOW_ZENDESK_TICKETS_BLOCK))
 
     expect(result.current.kind).toEqual({ legend: 'Sample ticket', person: 'Customer' })
     expect(result.current.fields.map(field => field.label)).toEqual(['Subject', 'Customer', 'Message'])
 
-    act(() => result.current.handleSampleChange(FLOW_SUBJECT_FIELD, 'Wrong size'))
+    await act(() => result.current.handleSampleChange(FLOW_SUBJECT_FIELD, 'Wrong size'))
 
     expect(result.current.trigger).toEqual({
       [FLOW_SUBJECT_FIELD]: 'Wrong size',

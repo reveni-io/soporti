@@ -112,7 +112,7 @@ describe('usePolledResource', () => {
     })
 
     await advance(0)
-    act(() => result.current.setData(running))
+    await act(() => result.current.setData(running))
     await advance(INTERVAL_MS)
 
     expect(global.fetch).toHaveBeenCalledTimes(2)
@@ -303,7 +303,7 @@ describe('usePolledResource', () => {
 
     await advance(0)
     await advance(INTERVAL_MS)
-    act(() => result.current.replaceData(replaced))
+    await act(() => result.current.replaceData(replaced))
 
     await act(async () => {
       answerPoll(respond(running))

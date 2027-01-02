@@ -13,8 +13,6 @@ import {
   FLOW_RUN_FAILED,
   FLOW_RUN_RUNNING,
   FLOW_RUN_WAITING,
-  FLOW_SAMPLE_MAX_LENGTH,
-  FLOW_TICKET_MAX_LENGTH,
   FLOW_TICKET_MODE,
   FLOW_ZENDESK_TICKETS_BLOCK,
   INVALID_RUN_ID,
@@ -77,6 +75,9 @@ const FLOW_BUSY = 'This flow already has 3 runs at work. Run it again when one o
 const FLOW_BUSY_TESTING = 'This flow already has 3 tests at work. Test it again when one of them ends.'
 const NO_START = 'Add a block that starts the flow.'
 const TICKET_UNREADABLE = 'Could not read that Zendesk ticket.'
+
+const FLOW_TICKET_MAX_LENGTH = 200
+const FLOW_SAMPLE_MAX_LENGTH = 5000
 
 describe('flows routes', () => {
   let app

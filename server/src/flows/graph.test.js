@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest'
 import {
   FLOW_AGENT_BLOCK,
   FLOW_APPROVAL_BLOCK,
-  FLOW_BLOCK_TITLE_MAX_LENGTH,
   FLOW_CONDITION_BLOCK,
   FLOW_GMAIL_EMAILS_BLOCK,
   FLOW_GMAIL_LABEL_BLOCK,
@@ -27,6 +26,8 @@ import {
 } from '../constants.js'
 import { findDraftingAgent, findFlowProblem, parseFlowGraph } from './graph.js'
 import { supportInboxValuesFixture } from '../__fixtures__/zendesk-view.js'
+
+const FLOW_BLOCK_TITLE_MAX_LENGTH = 80
 
 describe('parseFlowGraph', () => {
   it('accepts a flow and marks its lines as not going back', () => {

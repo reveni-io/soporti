@@ -5,7 +5,6 @@ import {
   FLOW_APPROVAL_BLOCK,
   FLOW_LONG_TEXT_MAX_LENGTH,
   FLOW_NO_PORT,
-  FLOW_NOTE_MAX_LENGTH,
   FLOW_YES_PORT,
   ID_RE,
 } from '../constants.js'
@@ -13,6 +12,7 @@ import { findDraftingAgent, nextBlockTitles } from '../flows/graph.js'
 import { continueAnsweredRun } from '../flows/poller.js'
 import { refuseApiKeys, refuseWhileImpersonating } from '../middleware/auth.js'
 
+const FLOW_NOTE_MAX_LENGTH = 1000
 const APPROVAL_PORTS = [FLOW_YES_PORT, FLOW_NO_PORT]
 
 const ALREADY_ANSWERED = 'This question already has an answer.'

@@ -1,5 +1,4 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { TOO_MANY_REQUESTS_STATUS } from '../constants.js'
 
 const getZendeskConnection = vi.fn()
 const isZendeskConfigured = vi.fn()
@@ -24,6 +23,7 @@ const {
 const API_TOKEN = 'abcdefghijklmnopqrstuvwxyz0123456789ABCD'
 const CONNECTION = { subdomain: 'acme', email: 'ana@acme.com', apiToken: API_TOKEN, writesEnabled: true }
 const BASE_URL = 'https://acme.zendesk.com/api/v2'
+const TOO_MANY_REQUESTS_STATUS = 429
 const COMMENTS_URL = `${BASE_URL}/tickets/123/comments.json?include=users&sort=-created_at`
 const REQUESTER = { id: 11, name: 'Carla Customer', email: 'carla@example.com', role: 'end-user' }
 const AGENT = { id: 22, name: 'Ana Agent', email: 'ana@acme.com', role: 'agent' }

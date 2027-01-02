@@ -14,7 +14,7 @@ describe('useShareFlowTemplate', () => {
 
     expect(result.current.canShare).toBe(false)
 
-    act(() => {
+    await act(() => {
       result.current.setFlowId('3')
       result.current.setAbout('Answers legal emails.')
     })
@@ -41,7 +41,7 @@ describe('useShareFlowTemplate', () => {
 
     const { result } = renderHook(() => useShareFlowTemplate({ token: 'tok', onLogout: vi.fn(), onShared }))
 
-    act(() => {
+    await act(() => {
       result.current.setFlowId('9')
       result.current.setAbout('Sums up the day.')
     })
@@ -59,7 +59,7 @@ describe('useShareFlowTemplate', () => {
 
     const { result } = renderHook(() => useShareFlowTemplate({ token: 'tok', onLogout, onShared: vi.fn() }))
 
-    act(() => result.current.setFlowId('3'))
+    await act(() => result.current.setFlowId('3'))
 
     await act(() => result.current.handleShare())
 

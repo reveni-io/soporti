@@ -243,6 +243,7 @@ describe('getFlowAsk', () => {
 
     await getFlowAsk(21, 9)
 
+    expect(calls.map(call => call.op)).toEqual(['select'])
     expect(new PgDialect().sqlToQuery(sql`${calls[0].columns.isTest}`).sql).toBe('"flow_runs"."is_test"')
   })
 })
@@ -326,7 +327,7 @@ describe('closeFlowAsks', () => {
   it('closes the questions of the run nobody answered, so none of them takes an answer or waits', async () => {
     await closeFlowAsks(11)
 
-    expect(calls[0].op).toBe('update')
+    expect(calls.map(call => call.op)).toEqual(['update'])
     expect(calls[0].steps.set).toEqual({
       answer: { closed: true },
       answeredAt: expect.any(Date),

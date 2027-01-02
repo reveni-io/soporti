@@ -2,7 +2,7 @@ import { answerLateFlowAsks } from '../db/flow-asks.js'
 import { claimFlowItem, releaseFlowItem } from '../db/flow-items.js'
 import { listAnsweredFlowRuns } from '../db/flow-runs.js'
 import { findEnabledFlow, listEnabledFlows, setFlowCheckedAt, turnFlowOff } from '../db/flows.js'
-import { FLOW_MAX_RUNNING, FLOW_MAX_TESTING, FLOW_RUN_SLOT_MS, LLM_CHANNEL_BOTS } from '../constants.js'
+import { FLOW_MAX_RUNNING, FLOW_MAX_TESTING, LLM_CHANNEL_BOTS } from '../constants.js'
 import { isChannelConfigured } from '../llm/model.js'
 import { createSemaphore } from '../documents/semaphore.js'
 import { isStart, needsModel } from './graph.js'
@@ -10,6 +10,7 @@ import { continueFlowRun, resumeInterruptedFlowRuns, startFlowRun } from './run.
 import { notifyFlowCannotCheck, notifyFlowMissed, notifyFlowTurnedOff } from './notify.js'
 import { findTriggerSource } from './triggers.js'
 
+const FLOW_RUN_SLOT_MS = 30 * 60_000
 const POLL_INTERVAL_MS = 5 * 60_000
 const MAX_ITEM_TRIES = 3
 const MAX_HELD_CHECKS = 3
@@ -124,7 +125,7 @@ export function trackRun(flowId, finished, place = {}) {
 }
 
 async function startItem(flow, source, item) {
-  if (!(await claimFlowItem(flow.id, item.key))) return { keepsGoing: true, finished: null }
+  if (!(await claimFlowItem(flow.id, item.key))) return { shouldGoOn: true, finished: null }
 
   try {
     const trigger = await source.readItem(flow.userId, item)
@@ -133,11 +134,11 @@ async function startItem(flow, source, item) {
 
     itemFailures.delete(failureKey(flow, item))
 
-    return { keepsGoing: true, finished }
+    return { shouldGoOn: true, finished }
   } catch (err) {
     console.error(`[flows] Failed to run flow ${flow.id} on ${item.key}:`, err.message)
 
-    return { keepsGoing: await countFailure(flow, item, err), finished: null }
+    return { shouldGoOn: await countFailure(flow, item, err), finished: null }
   }
 }
 
@@ -146,16 +147,16 @@ async function runItem(flow, source, item) {
 
   countRunning(flow.id, 1)
 
-  const { keepsGoing, finished } = await startItem(flow, source, item).catch(err => {
+  const { shouldGoOn, finished } = await startItem(flow, source, item).catch(err => {
     console.error(`[flows] Failed to check ${item.key} of flow ${flow.id}:`, err.message)
 
-    return { keepsGoing: false, finished: null }
+    return { shouldGoOn: false, finished: null }
   })
 
   if (finished) holdPlace(flow.id, finished)
   else countRunning(flow.id, -1)
 
-  return keepsGoing
+  return shouldGoOn
 }
 
 function countHeld(flowId, retryFrom) {
@@ -164,7 +165,7 @@ function countHeld(flowId, retryFrom) {
   return last?.from === retryFrom.getTime() ? last.held + 1 : 1
 }
 
-function keepsHolding(flowId, retryFrom) {
+function isStillHolding(flowId, retryFrom) {
   const held = retryFrom ? countHeld(flowId, retryFrom) : 0
 
   if (retryFrom && held < MAX_HELD_CHECKS) {
@@ -179,7 +180,7 @@ function keepsHolding(flowId, retryFrom) {
 
 async function nextCheckAt(flow, { since, checkedAt, found, results }) {
   if (!results.every(Boolean)) return since
-  if (keepsHolding(flow.id, found.retryFrom)) return found.retryFrom
+  if (isStillHolding(flow.id, found.retryFrom)) return found.retryFrom
   if (found.retryFrom) await notifyFlowMissed(flow, UNREAD_TICKETS)
 
   return found.checkedUntil ?? checkedAt

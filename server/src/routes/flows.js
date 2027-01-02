@@ -1,23 +1,17 @@
 import { isDeepStrictEqual } from 'node:util'
 import { Router } from 'express'
 import {
-  FLOW_BODY_FIELD,
-  FLOW_CUSTOMER_FIELD,
   FLOW_MAX_PER_USER,
   FLOW_MAX_RUNNING,
   FLOW_MAX_TESTING,
   FLOW_NAME_MAX_LENGTH,
   FLOW_NOT_FOUND,
   FLOW_RUN_WAITING,
-  FLOW_SAMPLE_MAX_LENGTH,
-  FLOW_SUBJECT_FIELD,
-  FLOW_TICKET_MAX_LENGTH,
   ID_RE,
   INVALID_RUN_ID,
   LLM_CHANNEL_BOTS,
   RUN_NOT_FOUND,
   SERVER_ERROR_STATUS,
-  TOO_MANY_REQUESTS_STATUS,
 } from '../constants.js'
 import { findOpenFlowAsk } from '../db/flow-asks.js'
 import {
@@ -41,6 +35,12 @@ import { isChannelConfigured } from '../llm/model.js'
 import { refuseApiKeys, refuseWhileImpersonating } from '../middleware/auth.js'
 import { TicketReferenceError } from '../zendesk/client.js'
 
+const FLOW_SUBJECT_FIELD = 'subject'
+const FLOW_CUSTOMER_FIELD = 'customer'
+const FLOW_BODY_FIELD = 'body'
+const FLOW_TICKET_MAX_LENGTH = 200
+const FLOW_SAMPLE_MAX_LENGTH = 5000
+const TOO_MANY_REQUESTS_STATUS = 429
 const SAMPLE_FIELDS = [FLOW_SUBJECT_FIELD, FLOW_CUSTOMER_FIELD, FLOW_BODY_FIELD]
 
 const INVALID_FLOW_ID = 'Invalid flow ID.'

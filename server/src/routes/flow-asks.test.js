@@ -7,7 +7,6 @@ import {
   FLOW_AGENT_BLOCK,
   FLOW_APPROVAL_BLOCK,
   FLOW_LONG_TEXT_MAX_LENGTH,
-  FLOW_NOTE_MAX_LENGTH,
   FLOW_NO_PORT,
   FLOW_OUT_PORT,
   FLOW_QUESTION_BLOCK,
@@ -33,6 +32,8 @@ const { continueAnsweredRun } = await import('../flows/poller.js')
 const { default: flowAsksRouter } = await import('./flow-asks.js')
 
 const ALREADY_ANSWERED = 'This question already has an answer.'
+
+const FLOW_NOTE_MAX_LENGTH = 1000
 
 describe('flow asks routes', () => {
   let app

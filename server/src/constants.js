@@ -50,11 +50,6 @@ export const FLOW_MAX_RUNNING = 3
 export const FLOW_MAX_TESTING = 3
 export const FLOW_MAX_PER_USER = 20
 
-export const FLOW_RUN_SLOT_MS = 30 * 60_000
-
-export const FLOW_TICKET_MAX_LENGTH = 200
-export const FLOW_SAMPLE_MAX_LENGTH = 5000
-
 export const FLOW_RUN_RUNNING = 'running'
 export const FLOW_RUN_DONE = 'done'
 export const FLOW_RUN_STOPPED = 'stopped'
@@ -93,12 +88,7 @@ export const FLOW_EACH_MESSAGE_MODE = 'message'
 export const FLOW_TICKET_MODE = 'ticket'
 export const FLOW_THREAD_MODE = 'thread'
 
-export const FLOW_SUBJECT_FIELD = 'subject'
-export const FLOW_CUSTOMER_FIELD = 'customer'
-export const FLOW_BODY_FIELD = 'body'
-
 export const FLOW_LONG_TEXT_MAX_LENGTH = 4000
-export const FLOW_NOTE_MAX_LENGTH = 1000
 
 export const FLOW_AGAIN_PORT = 'again'
 export const FLOW_OUT_PORT = 'out'
@@ -128,7 +118,6 @@ export const FLOW_OPERATOR_IS_NOT = 'is_not'
 export const FLOW_OPERATOR_CONTAINS = 'contains'
 
 export const FLOW_NAME_MAX_LENGTH = 80
-export const FLOW_BLOCK_TITLE_MAX_LENGTH = 80
 
 export const FLOW_TEMPLATE_ID_BYTES = 4
 
@@ -282,7 +271,6 @@ export const SHARE_ID_RE = /^[a-f0-9]{32}$/
 
 export const ID_RE = /^\d{1,9}$/
 
-export const TOO_MANY_REQUESTS_STATUS = 429
 export const SERVER_ERROR_STATUS = 500
 
 export const MCP_ENDPOINT_PATH = '/api/mcp'

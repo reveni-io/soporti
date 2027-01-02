@@ -1,7 +1,6 @@
 import {
   FLOW_AGENT_BLOCK,
   FLOW_APPROVAL_BLOCK,
-  FLOW_BLOCK_TITLE_MAX_LENGTH,
   FLOW_BOT_BLOCK,
   FLOW_DECIDE_KIND,
   FLOW_GMAIL_REPLY_BLOCK,
@@ -21,6 +20,7 @@ import {
 import { findBlock, findMissingValue, parseBlockValues } from './blocks.js'
 import { listReferences, usesReferences } from './references.js'
 
+const FLOW_BLOCK_TITLE_MAX_LENGTH = 80
 const BLOCK_ID_MAX_LENGTH = 12
 const BLOCK_ID_RE = new RegExp(`^[a-z0-9]{1,${BLOCK_ID_MAX_LENGTH}}$`)
 

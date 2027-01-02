@@ -2,7 +2,6 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import {
   FLOW_AGENT_BLOCK,
   FLOW_BOT_BLOCK,
-  FLOW_RUN_SLOT_MS,
   FLOW_SLACK_MESSAGE_BLOCK,
   FLOW_TICKET_MODE,
   FLOW_ZENDESK_TICKETS_BLOCK,
@@ -68,6 +67,8 @@ const FLOW = {
 }
 const findItems = vi.fn()
 const readItem = vi.fn()
+
+const FLOW_RUN_SLOT_MS = 30 * 60_000
 
 describe('runFlowPollOnce', () => {
   beforeEach(() => {
