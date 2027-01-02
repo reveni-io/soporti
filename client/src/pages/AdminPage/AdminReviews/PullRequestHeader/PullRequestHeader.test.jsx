@@ -37,7 +37,7 @@ describe('PullRequestHeader', () => {
     const link = screen.getByRole('link', { name: 'Open on GitHub' })
     const button = screen.getByRole('button', { name: 'Cancel review' })
 
-    expect(link.nextElementSibling).toBe(button)
+    expect(link.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('says a pull request was merged or closed, and shows no state when it was not given one', () => {

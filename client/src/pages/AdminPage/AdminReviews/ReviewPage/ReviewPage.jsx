@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useParams } from 'react-router-dom'
-import { REVIEW_STATUS_DONE, REVIEW_STEP_POSTING } from '../../../../constants.js'
+import { REVIEW_STEP_POSTING } from '../../../../constants.js'
 import MissingNotice from '../MissingNotice/MissingNotice.jsx'
 import PullRequestHeader from '../PullRequestHeader/PullRequestHeader.jsx'
 import ReviewFacts from '../ReviewFacts/ReviewFacts.jsx'
@@ -10,7 +10,7 @@ import ReviewSteps from '../ReviewSteps/ReviewSteps.jsx'
 import { useReviewActions } from '../hooks/useReviewActions/useReviewActions.js'
 import { useReviewPage } from '../hooks/useReviewPage/useReviewPage.js'
 import { useSubpageLabel } from '../hooks/useSubpageLabel/useSubpageLabel.js'
-import { describeOutcome } from '../review-page-text.js'
+import { describeOutcome, describeOutcomeLine } from '../review-page-text.js'
 import { isUnfinished, pullRequestName } from '../review-text.js'
 import './ReviewPage.css'
 
@@ -88,8 +88,7 @@ function outcomeClassOf(notice) {
 
 function Outcome({ text, notice, review }) {
   const outcomeRef = useRef(null)
-  const shown = notice?.isDone ? notice.text : [notice?.text, text].filter(Boolean).join(' ')
-  const hasLink = !notice?.isDone && review.status === REVIEW_STATUS_DONE && Boolean(review.reviewUrl)
+  const line = describeOutcomeLine(review, { outcome: text, notice })
 
   useEffect(() => {
     if (notice) outcomeRef.current?.focus()
@@ -97,8 +96,8 @@ function Outcome({ text, notice, review }) {
 
   return (
     <p ref={outcomeRef} className={outcomeClassOf(notice)} role="status" tabIndex={-1}>
-      {shown}
-      {hasLink && (
+      {line.text}
+      {line.hasLink && (
         <>
           {' '}
           <a className="review-page__link" href={review.reviewUrl} target="_blank" rel="noreferrer">

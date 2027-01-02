@@ -1,6 +1,6 @@
 import { useCallback } from 'react'
 import { REVIEW_STATUS_QUEUED } from '../../../../../constants.js'
-import { getReviewActivity, getReviewedPullRequest } from '../../../../../services/services.js'
+import { getReviewActivity, getReviewedPullRequest, isUnauthorized } from '../../../../../services/services.js'
 import { nullWhenMissing } from '../../missing.js'
 import { countRecoveredTextFindings } from '../../pull-request-text.js'
 import { isQuestion, isUnfinished } from '../../review-text.js'
@@ -23,9 +23,15 @@ function isReviewOf(pullRequest) {
 async function findQueuePlace(authToken, page) {
   if (!page?.reviews.some(isQueued)) return null
 
-  const activity = await getReviewActivity(authToken)
+  try {
+    const activity = await getReviewActivity(authToken)
 
-  return activity.waiting.find(isReviewOf(page.pullRequest))?.position ?? null
+    return activity.waiting.find(isReviewOf(page.pullRequest))?.position ?? null
+  } catch (err) {
+    if (isUnauthorized(err)) throw err
+
+    return null
+  }
 }
 
 function clockOffsetOf(page) {

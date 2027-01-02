@@ -133,6 +133,39 @@ describe('usePullRequestPage', () => {
     expect(global.fetch.mock.calls.every(([, options]) => options.headers.Authorization === 'Bearer tok')).toBe(true)
   })
 
+  it('still shows the page without a place when the queue cannot be loaded', async () => {
+    global.fetch = vi.fn(async url => {
+      if (url.includes(ACTIVITY_PATH)) return respond({ error: 'Failed to load the reviews in progress.' }, 500)
+
+      return respond(page('queued'))
+    })
+
+    const { result } = renderHook(() => usePullRequestPage({ token: 'tok', ...ADDRESS, onLogout: vi.fn() }))
+
+    await advance(0)
+
+    expect(result.current.data.page.reviews).toEqual([{ id: 40, status: 'queued' }])
+    expect(result.current.data.queuePlace).toBeNull()
+    expect(result.current.error).toBeNull()
+    expect(activityUrls()).toHaveLength(1)
+  })
+
+  it('logs out when the session expired while loading the queue', async () => {
+    global.fetch = vi.fn(async url => {
+      if (url.includes(ACTIVITY_PATH)) return respond({ error: 'Unauthorized.' }, 401)
+
+      return respond(page('queued'))
+    })
+
+    const onLogout = vi.fn()
+
+    renderHook(() => usePullRequestPage({ token: 'tok', ...ADDRESS, onLogout }))
+
+    await advance(0)
+
+    expect(onLogout).toHaveBeenCalledTimes(1)
+  })
+
   it('does not load the queue when no review of the pull request waits', async () => {
     global.fetch = vi.fn().mockResolvedValue(respond(page('running')))
 

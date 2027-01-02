@@ -3,6 +3,7 @@ import {
   describeFound,
   describeNoPasses,
   describeOutcome,
+  describeOutcomeLine,
   describePassRows,
   describePassesDone,
   describeSize,
@@ -48,6 +49,35 @@ describe('describeSize', () => {
     expect(describeSize({ changedFiles: 42, additions: 1860, deletions: 420 })).toBe('42 files, +1,860 −420')
     expect(describeSize({ changedFiles: 1, additions: null, deletions: null })).toBe('1 file')
     expect(describeSize({ changedFiles: null, additions: null, deletions: null })).toBeNull()
+  })
+})
+
+describe('describeOutcomeLine', () => {
+  const DONE = { ...REVIEW, status: 'done', reviewUrl: 'https://github.com/acme/shop/pull/1284#pullrequestreview-1' }
+
+  it('shows the outcome with its link when no action was taken', () => {
+    expect(describeOutcomeLine(DONE, { outcome: 'Reviewed 2 min ago.', notice: null })).toEqual({
+      text: 'Reviewed 2 min ago.',
+      hasLink: true,
+    })
+  })
+
+  it('shows only the result of a cancel that went through', () => {
+    const notice = { text: 'Review cancelled. Nothing was posted on GitHub.', isError: false, isDone: true }
+
+    expect(describeOutcomeLine(REVIEW, { outcome: null, notice })).toEqual({
+      text: 'Review cancelled. Nothing was posted on GitHub.',
+      hasLink: false,
+    })
+  })
+
+  it('puts a refusal before the outcome and keeps its link', () => {
+    const notice = { text: 'This review has already finished.', isError: false, isDone: false }
+
+    expect(describeOutcomeLine(DONE, { outcome: 'Reviewed 2 min ago.', notice })).toEqual({
+      text: 'This review has already finished. Reviewed 2 min ago.',
+      hasLink: true,
+    })
   })
 })
 

@@ -8,6 +8,14 @@ import PullRequestPage from './PullRequestPage.jsx'
 const POLL_INTERVAL_MS = 5000
 const PAGE_PATH = '/api/admin/reviews/acme/shop/1284'
 const TITLE = 'Cart drawer: keep the scroll when an item is removed'
+const ACTIVITY_PATH = '/api/admin/reviews/activity'
+const REQUEST_PATH = '/api/admin/reviews/acme/shop/1284/reviews'
+const QUEUED_BODY = pageBody({
+  reviews: [
+    { id: 41, status: 'queued' },
+    { id: 40, status: 'done' },
+  ],
+})
 
 function finding(id, fields) {
   return {
@@ -395,15 +403,6 @@ describe('PullRequestPage', () => {
 
     expect(await screen.findByText('Failed to load the pull request.')).toHaveClass('alert--error')
   })
-})
-
-const ACTIVITY_PATH = '/api/admin/reviews/activity'
-const REQUEST_PATH = '/api/admin/reviews/acme/shop/1284/reviews'
-const QUEUED_BODY = pageBody({
-  reviews: [
-    { id: 41, status: 'queued' },
-    { id: 40, status: 'done' },
-  ],
 })
 
 function activityWith(position) {
