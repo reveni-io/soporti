@@ -1,11 +1,15 @@
 import config from '../config.js'
 import {
   AGENT_CHANNEL_PR_REVIEW_VERIFY,
+  REVIEW_BALLOT_DROP,
+  REVIEW_BALLOT_KEEP,
+  REVIEW_BALLOT_UNCHECKED,
   REVIEW_BLOCKING_SEVERITIES,
   REVIEW_DROP_DUPLICATE,
   REVIEW_DROP_OVER_LIMIT,
   REVIEW_DROP_REJECTED,
   REVIEW_SEVERITIES,
+  REVIEW_VERDICT_DUPLICATE,
   REVIEW_VERIFIER_FOCUSES,
 } from '../constants.js'
 import { buildDiffTools, runReviewAgent } from './agent.js'
@@ -14,13 +18,9 @@ import { fenced, inline } from './context.js'
 import { buildVerifierTask } from './prompt.js'
 import { mapWithLeader } from './concurrency.js'
 import { redactSecrets } from './output-guard.js'
+import { ballotOf, hasMajority } from './ballots.js'
 
 const VERIFIED_SEVERITIES = new Set(['critical', 'major', 'minor'])
-const DROPPED_VERDICTS = new Set(['refuted', 'pre_existing'])
-const DUPLICATE_VERDICT = 'duplicate'
-const KEEP_BALLOT = 'keep'
-const DROP_BALLOT = 'drop'
-const UNCHECKED_BALLOT = 'unchecked'
 const CONFIRMED = 'confirmed'
 const RAISED = 'raised'
 const DOWNGRADED = 'downgraded'
@@ -233,7 +233,8 @@ function tallyVotes(verdicts) {
 
   const ballots = groupBallots(verdicts)
   const [ballot, winners] = [...ballots].find(([, group]) => hasMajority(group.length, verdicts.length)) ?? [null, []]
-  const duplicateOf = ballot === DUPLICATE_VERDICT ? mostCommon(winners.map(verdict => verdict.duplicateOf)) : null
+  const duplicateOf =
+    ballot === REVIEW_VERDICT_DUPLICATE ? mostCommon(winners.map(verdict => verdict.duplicateOf)) : null
 
   return { ballot, winners, duplicateOf, verdicts, unanimous: ballots.size === 1 }
 }
@@ -243,17 +244,6 @@ function groupBallots(verdicts) {
   for (const verdict of verdicts) ballots.set(ballotOf(verdict), [...(ballots.get(ballotOf(verdict)) ?? []), verdict])
 
   return ballots
-}
-
-function ballotOf({ verdict, checked }) {
-  if (DROPPED_VERDICTS.has(verdict)) return DROP_BALLOT
-  if (verdict === DUPLICATE_VERDICT) return DUPLICATE_VERDICT
-
-  return checked ? KEEP_BALLOT : UNCHECKED_BALLOT
-}
-
-function hasMajority(votes, voters) {
-  return votes > voters / 2
 }
 
 function mostCommon(values) {
@@ -278,7 +268,7 @@ function keepFindings(cluster, decisions) {
     if (!targetId) continue
 
     const target = kept.get(targetId)
-    if (!target && decisions.get(targetId).ballot !== DROP_BALLOT) continue
+    if (!target && decisions.get(targetId).ballot !== REVIEW_BALLOT_DROP) continue
 
     const duplicate = kept.get(id)
     kept.delete(id)
@@ -289,7 +279,7 @@ function keepFindings(cluster, decisions) {
 }
 
 function isBacked({ ballot }) {
-  return ballot === KEEP_BALLOT || ballot === DUPLICATE_VERDICT
+  return ballot === REVIEW_BALLOT_KEEP || ballot === REVIEW_VERDICT_DUPLICATE
 }
 
 function applyVotes(finding, winners) {
@@ -316,7 +306,7 @@ function findDuplicateTarget(id, decisions, clusterIds) {
   let current = decisions.get(id).duplicateOf
 
   while (clusterIds.has(current) && !visited.has(current)) {
-    if (decisions.get(current)?.ballot !== DUPLICATE_VERDICT) return current
+    if (decisions.get(current)?.ballot !== REVIEW_VERDICT_DUPLICATE) return current
 
     visited.add(current)
     current = decisions.get(current).duplicateOf
@@ -350,7 +340,7 @@ function describeOutcome({ finding }, decision, kept, logger) {
 }
 
 function dropReasonOf({ ballot }) {
-  return ballot === DUPLICATE_VERDICT ? REVIEW_DROP_DUPLICATE : REVIEW_DROP_REJECTED
+  return ballot === REVIEW_VERDICT_DUPLICATE ? REVIEW_DROP_DUPLICATE : REVIEW_DROP_REJECTED
 }
 
 function describeDrop(decision) {
@@ -361,11 +351,11 @@ function describeDrop(decision) {
 }
 
 function isDecided({ ballot }) {
-  return ballot === DROP_BALLOT || ballot === DUPLICATE_VERDICT
+  return ballot === REVIEW_BALLOT_DROP || ballot === REVIEW_VERDICT_DUPLICATE
 }
 
 function describeBallot(verdict) {
-  return ballotOf(verdict) === UNCHECKED_BALLOT ? `${verdict.verdict} unchecked` : verdict.verdict
+  return ballotOf(verdict) === REVIEW_BALLOT_UNCHECKED ? `${verdict.verdict} unchecked` : verdict.verdict
 }
 
 function describeVotes({ winners, verdicts }) {

@@ -486,6 +486,10 @@ export const REVIEW_VERIFIER_FOCUSES = [
   REVIEW_VERIFIER_REPRODUCTION,
   REVIEW_VERIFIER_REFUTATION,
 ]
+export const REVIEW_VERDICT_DUPLICATE = 'duplicate'
+export const REVIEW_BALLOT_KEEP = 'keep'
+export const REVIEW_BALLOT_DROP = 'drop'
+export const REVIEW_BALLOT_UNCHECKED = 'unchecked'
 export const REVIEW_OVERVIEW_PASS = 'overview'
 export const REVIEW_STANDARDS_PASS = 'standards'
 export const REVIEW_PASS_WAITING = 'waiting'
