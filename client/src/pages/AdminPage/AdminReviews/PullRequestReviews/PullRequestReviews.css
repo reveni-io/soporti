@@ -1,0 +1,77 @@
+.pull-request-reviews {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp4);
+  padding: var(--sp5);
+}
+
+.pull-request-reviews__title {
+  margin: 0;
+  font-size: var(--fs-lg);
+  font-weight: 600;
+}
+
+.pull-request-reviews__list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pull-request-reviews__round {
+  position: relative;
+  padding: 0 0 var(--sp5) var(--sp6);
+}
+
+.pull-request-reviews__round:last-child {
+  padding-bottom: 0;
+}
+
+.pull-request-reviews__round::before {
+  position: absolute;
+  top: var(--sp1);
+  left: 0;
+  width: var(--sp3);
+  height: var(--sp3);
+  content: '';
+  background: var(--accent-strong);
+  border-radius: var(--radius-pill);
+}
+
+.pull-request-reviews__round--pending::before {
+  background: none;
+  box-shadow: inset 0 0 0 calc(var(--hairline) * 2) var(--border-strong);
+}
+
+.pull-request-reviews__round:not(:last-child)::after {
+  position: absolute;
+  top: calc(var(--sp3) + var(--sp2));
+  bottom: calc(-1 * var(--sp1));
+  left: calc((var(--sp3) - var(--hairline)) / 2);
+  width: var(--hairline);
+  content: '';
+  background: var(--border-strong);
+}
+
+.pull-request-reviews__round p {
+  margin: 0;
+}
+
+.pull-request-reviews__round--pending .pull-request-reviews__name {
+  font-weight: 600;
+}
+
+.pull-request-reviews__result {
+  margin-top: var(--sp1);
+  font-size: var(--fs-md);
+}
+
+.pull-request-reviews__muted {
+  font-size: var(--fs-md);
+  color: var(--text-secondary);
+}
+
+.pull-request-reviews__mono {
+  font-family: var(--font-mono);
+}

@@ -126,8 +126,54 @@ describe('PullRequestPage', () => {
     )
 
     expect(await screen.findByRole('heading', { level: 1, name: TITLE })).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument()
-    expect(screen.queryByText(/findings? answered/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 2, name: /findings? answered/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Reviews' })).toBeInTheDocument()
+  })
+
+  it('puts beside the findings those only in the review text, the reviews and what the pull request changes', async () => {
+    global.fetch = vi.fn().mockResolvedValue(
+      respond(
+        pageBody({
+          pullRequest: { ...pageBody().pullRequest, summary: 'Keeps the scroll of the cart drawer.', risk: 'low' },
+          textOnlyFindings: [
+            {
+              id: 8,
+              severity: 'minor',
+              category: 'bug',
+              path: 'src/pages/CartPage.jsx',
+              line: 140,
+              placement: 'outside_diff',
+              title: 'CartPage keeps its own copy of the scroll logic',
+            },
+          ],
+          reviews: [
+            { id: 41, status: 'done', found: 1, checkedFixes: 0, commit: '8c1f2ab94e0d' },
+            { id: 40, status: 'done', found: 2, checkedFixes: 0, commit: '41d09ce2b7a1' },
+          ],
+        })
+      )
+    )
+
+    render(
+      <MemoryRouter initialEntries={[pagePath()]}>
+        <Routes>
+          <Route
+            path={ROUTES.ADMIN_PULL_REQUEST}
+            element={<PullRequestPage token="tok" onLogout={vi.fn()} onLabel={vi.fn()} />}
+          />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    expect(
+      await screen.findByRole('heading', { level: 2, name: '1 more, only in the review text' })
+    ).toBeInTheDocument()
+    expect(screen.getByText('CartPage keeps its own copy of the scroll logic')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Reviews' })).toBeInTheDocument()
+    expect(screen.getByText('Second review')).toBeInTheDocument()
+    expect(screen.getByText('First review')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'What it changes' })).toBeInTheDocument()
+    expect(screen.getByText('Keeps the scroll of the cart drawer.')).toBeInTheDocument()
   })
 
   it('has the same notice for a number that is not one and for a pull request Soporti never reviewed', async () => {
