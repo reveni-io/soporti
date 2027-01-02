@@ -61,6 +61,7 @@ const ACTIVITY_COLUMNS = {
   mentionRequestedBy: sql`${reviewJobs.job}->>'requestedBy'`,
   reviewId: prReviews.id,
   requestedBy: prReviews.requestedBy,
+  movedUpBy: prReviews.movedUpBy,
   restarts: prReviews.restarts,
   step: prReviews.step,
   passes: sql`case when ${reviewJobs.status} = ${REVIEW_JOB_RUNNING} then ${prReviews.passes} end`.mapWith(
@@ -93,6 +94,7 @@ const REVIEW_SUMMARY_COLUMNS = {
   approved: prReviews.approved,
   requestedAt: prReviews.requestedAt,
   finishedAt: prReviews.finishedAt,
+  cancelledBy: prReviews.cancelledBy,
   textFindings: prReviews.textFindings,
 }
 
@@ -114,6 +116,8 @@ export const REVIEW_REQUEST_COLUMNS = {
   requestedAt: prReviews.requestedAt,
   startedAt: prReviews.startedAt,
   finishedAt: prReviews.finishedAt,
+  movedUpBy: prReviews.movedUpBy,
+  cancelledBy: prReviews.cancelledBy,
 }
 
 const REVIEW_COLUMNS = {
@@ -182,7 +186,7 @@ function describeRunningJob(row) {
 }
 
 function describeWaitingJob(row, index) {
-  return { ...describeJob(row), position: index + 1, startsAt: row.startsAt }
+  return { ...describeJob(row), position: index + 1, startsAt: row.startsAt, movedUpBy: row.movedUpBy ?? null }
 }
 
 export async function listReviewActivity() {
@@ -353,9 +357,9 @@ function pickShownReview(reviews) {
 function describeReviewSummary(review) {
   if (!review) return null
 
-  const { id, status, reason, approved, requestedAt, finishedAt } = review
+  const { id, status, reason, approved, requestedAt, finishedAt, cancelledBy } = review
 
-  return { id, status, reason, approved, requestedAt, finishedAt }
+  return { id, status, reason, approved, requestedAt, finishedAt, cancelledBy }
 }
 
 function describePullRequest(pr, { reviews, findingCounts }) {
