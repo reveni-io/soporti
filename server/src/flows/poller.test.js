@@ -328,8 +328,22 @@ describe('runFlowPollOnce', () => {
     await runFlowPollOnce()
 
     expect(findItems.mock.calls.map(([userId]) => userId)).toEqual([7, 40])
-    expect(consoleError).toHaveBeenCalledWith('[flows] Failed to check flow 3:', 'DB down')
-    expect(consoleError).toHaveBeenCalledWith('[flows] Failed to check flow 3:', 'Slack is down')
+
+    const zendeskDown = [
+      ['[flows] Failed to check what starts flow 3:', 'Zendesk is down'],
+      ['[flows] Failed to check what starts flow 4:', 'Zendesk is down'],
+    ]
+
+    expect(consoleError).toHaveBeenCalledTimes(11)
+    expect(consoleError.mock.calls).toEqual([
+      ['[flows] Failed to check flow 3:', 'DB down'],
+      ...zendeskDown,
+      ...zendeskDown,
+      ...zendeskDown,
+      ['[flows] Failed to check flow 3:', 'Slack is down'],
+      ['[flows] Failed to check flow 4:', 'Slack is down'],
+      ...zendeskDown,
+    ])
 
     consoleError.mockRestore()
   })

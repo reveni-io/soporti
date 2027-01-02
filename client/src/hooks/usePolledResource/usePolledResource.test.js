@@ -77,6 +77,11 @@ describe('usePolledResource', () => {
 
     await advance(INTERVAL_MS * 5)
     expect(global.fetch).toHaveBeenCalledTimes(3)
+    expect(global.fetch.mock.calls).toEqual([
+      [expect.stringMatching(VIDEOS_URL_RE), GET_OPTIONS],
+      [expect.stringMatching(VIDEOS_URL_RE), GET_OPTIONS],
+      [expect.stringMatching(VIDEOS_URL_RE), GET_OPTIONS],
+    ])
   })
 
   it('stops polling on unmount', async () => {
@@ -215,6 +220,7 @@ describe('usePolledResource', () => {
 
     expect(result.current.data).toBeNull()
     expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(global.fetch).toHaveBeenCalledWith(expect.stringMatching(VIDEOS_URL_RE), GET_OPTIONS)
   })
 
   it('fetches the resource again on demand', async () => {

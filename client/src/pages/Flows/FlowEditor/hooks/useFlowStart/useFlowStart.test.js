@@ -19,7 +19,12 @@ describe('useFlowStart', () => {
 
     const { result } = renderHook(() => useFlowStart(flow))
 
-    expect(result.current).toEqual({ name: 'Urgent tickets to Slack', graph: kept.graph, isUnsaved: true })
+    expect(result.current).toEqual({
+      name: 'Urgent tickets to Slack',
+      graph: kept.graph,
+      isUnsaved: true,
+      isDropped: false,
+    })
   })
 
   it('starts from the saved flow when it was saved elsewhere after the draft was kept', () => {
@@ -30,7 +35,7 @@ describe('useFlowStart', () => {
 
     const { result } = renderHook(() => useFlowStart(flow))
 
-    expect(result.current).toEqual({ name: 'Urgent tickets', graph: flow.graph, isUnsaved: false })
+    expect(result.current).toEqual({ name: 'Urgent tickets', graph: flow.graph, isUnsaved: false, isDropped: true })
   })
 
   it('starts from the saved flow when no draft was kept', () => {
@@ -38,6 +43,6 @@ describe('useFlowStart', () => {
 
     const { result } = renderHook(() => useFlowStart(flow))
 
-    expect(result.current).toEqual({ name: 'Urgent tickets', graph: flow.graph, isUnsaved: false })
+    expect(result.current).toEqual({ name: 'Urgent tickets', graph: flow.graph, isUnsaved: false, isDropped: false })
   })
 })

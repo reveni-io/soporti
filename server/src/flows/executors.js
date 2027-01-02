@@ -78,6 +78,7 @@ const OUTSIDE_TEXT_RULE =
 const SENT_BACK = 'A person read an earlier draft and sent it back with this note, which still applies:'
 const TEST_UNANSWERED = 'Nobody answered the test within an hour, so it stopped there.'
 const NOT_WRITTEN_IN_TEST = 'Nothing was written: this was a test.'
+
 const LINK_NOT_WRITTEN = { link: NOT_WRITTEN_IN_TEST }
 const STORY_NOT_WRITTEN = { id: NOT_WRITTEN_IN_TEST, link: NOT_WRITTEN_IN_TEST }
 

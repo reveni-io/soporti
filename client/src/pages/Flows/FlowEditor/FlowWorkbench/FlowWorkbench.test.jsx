@@ -94,8 +94,12 @@ const DELETE_LINE_RE = /^Delete line/
 const FLOW_OFF_INCOMPLETE_RE = /The flow is off: this change left it incomplete/
 const LEFT_INCOMPLETE_RE = /this change left it incomplete/
 const FLOW_OFF_RE = /The flow is off/
+const DROPPED_NOTICE_RE = /may not have been saved, and the flow was saved since/
 const SLACK_MESSAGE_RE = /Slack message/
 const ZENDESK_TICKETS_RE = new RegExp(FLOW_ZENDESK_TICKETS_TITLE)
+
+const OPENED_AT = '2027-01-02T09:00:00.000Z'
+const SAVED_AT = '2027-01-02T09:05:00.000Z'
 
 const AFTER_SAVE_DELAY_MS = 800
 const TEST_END_TIMEOUT_MS = 4000
@@ -190,6 +194,26 @@ describe('FlowWorkbench', () => {
     expect(callsTo('PUT')).toHaveLength(1)
     expect(JSON.parse(callsTo('PUT')[0][1].body)).toEqual(unsaved)
     expect(restoreUnsavedDraft({ id: 3 })).toBeNull()
+  })
+
+  it('says so when the change that failed to save was dropped because the flow was saved elsewhere since', async () => {
+    const flow = { id: 3, name: 'Urgent tickets', enabled: false, graph: { blocks: [], lines: [] }, savedAt: SAVED_AT }
+
+    keepUnsavedDraft(3, { name: 'Urgent tickets to Slack', graph: flow.graph }, OPENED_AT)
+    mockApi({})
+
+    render(
+      <MemoryRouter>
+        <FlowWorkbench flow={flow} token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+
+    expect(screen.getByRole('textbox', { name: 'Flow name' })).toHaveValue('Urgent tickets')
+    expect(screen.getByText(DROPPED_NOTICE_RE)).toBeInTheDocument()
+
+    await act(() => new Promise(resolve => setTimeout(resolve, AFTER_SAVE_DELAY_MS)))
+
+    expect(callsTo('PUT')).toEqual([])
   })
 
   it('turns the flow on, and says why it cannot be turned on', async () => {

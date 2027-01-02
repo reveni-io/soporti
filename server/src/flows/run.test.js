@@ -579,6 +579,8 @@ describe('flow runs', () => {
 
     expect(readFlowAnswers).not.toHaveBeenCalled()
     expect(runFlowGraph).not.toHaveBeenCalled()
+    expect(finishFlowRun).not.toHaveBeenCalled()
+    expect(releaseFlowRun).not.toHaveBeenCalled()
   })
 
   it('goes on with the graph the run started with, even when the flow changed since', async () => {
@@ -669,7 +671,11 @@ describe('flow runs', () => {
   it('leaves a run alone when there is no answer to go on with or another process took it', async () => {
     await continueFlowRun(11)
 
+    expect(claimAnsweredFlowRun).toHaveBeenCalledTimes(1)
+    expect(claimAnsweredFlowRun).toHaveBeenCalledWith(11)
     expect(runFlowGraph).not.toHaveBeenCalled()
+    expect(finishFlowRun).not.toHaveBeenCalled()
+    expect(releaseFlowRun).not.toHaveBeenCalled()
   })
 
   it('does not run again a run this process is already running, nor one whose flow is gone', async () => {

@@ -99,11 +99,11 @@ describe('useFlowActions', () => {
       wrapper: RouterWrapper,
     })
 
-    act(() => result.current.takeSaved({ ...flow, enabled: true }, { isTurnedOff: false }))
+    act(() => result.current.handleSaved({ ...flow, enabled: true }, { isTurnedOff: false }))
 
     expect(result.current.notice).toBeNull()
 
-    act(() => result.current.takeSaved({ ...flow, enabled: false }, { isTurnedOff: true }))
+    act(() => result.current.handleSaved({ ...flow, enabled: false }, { isTurnedOff: true }))
 
     expect(result.current.enabled).toBe(false)
     expect(result.current.notice).toBe(
@@ -118,7 +118,7 @@ describe('useFlowActions', () => {
       wrapper: RouterWrapper,
     })
 
-    act(() => result.current.takeSaved({ ...flow, enabled: false }, { isTurnedOff: false }))
+    act(() => result.current.handleSaved({ ...flow, enabled: false }, { isTurnedOff: false }))
 
     expect(result.current.enabled).toBe(false)
     expect(result.current.notice).toBeNull()

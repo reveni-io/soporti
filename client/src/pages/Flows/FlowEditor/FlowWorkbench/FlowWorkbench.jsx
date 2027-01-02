@@ -17,6 +17,8 @@ import './FlowWorkbench.css'
 const NOT_SAVED_PREFIX = 'Not saved: '
 const SAVING_STATUS = 'Saving…'
 const SAVED_STATUS = 'Saved'
+const DROPPED_NOTICE =
+  'Your last change here may not have been saved, and the flow was saved since. It opens as it is stored now: check it and make that change again if it is missing.'
 
 function describeSave({ isSaving, error }) {
   if (error) return `${NOT_SAVED_PREFIX}${error}`
@@ -37,7 +39,7 @@ export default function FlowWorkbench({ flow, token, onLogout }) {
     draft: { name, graph: drawing.graph },
     savedAt: flow.savedAt,
     isUnsaved: start.isUnsaved,
-    onSaved: actions.takeSaved,
+    onSaved: actions.handleSaved,
     onLogout,
   })
   const testing = useFlowTest({ token, flowId: flow.id, flush: save.flush, onLogout })
@@ -92,6 +94,7 @@ export default function FlowWorkbench({ flow, token, onLogout }) {
           onDelete={actions.handleRemove}
         />
       </FlowHeader>
+      {start.isDropped && <p className="alert alert--warning flow-workbench__notice">{DROPPED_NOTICE}</p>}
       {actions.notice && <p className="alert alert--error flow-workbench__notice">{actions.notice}</p>}
       <div className="flow-workbench__body">
         <FlowCanvas

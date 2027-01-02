@@ -8,6 +8,7 @@ const SEARCH_TOO_BIG =
   'Its Gmail search finds more emails than a flow can read at once, so it could miss new ones. Narrow the search and turn the flow on again.'
 
 const THREAD_KEY_PREFIX = 'thread:'
+
 const EMAIL_GONE = 'The email that matched is no longer in its conversation: it was deleted or moved.'
 
 function describeNoMatch(query) {

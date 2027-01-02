@@ -4,6 +4,10 @@ export function keepUnsavedDraft(flowId, draft, basedOn) {
   draftsLeftUnsaved.set(flowId, { draft, basedOn })
 }
 
+export function isUnsavedDraftKept(flowId) {
+  return draftsLeftUnsaved.has(flowId)
+}
+
 export function forgetUnsavedDraft(flowId) {
   draftsLeftUnsaved.delete(flowId)
 }
