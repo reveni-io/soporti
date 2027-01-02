@@ -2,6 +2,7 @@ import { and, asc, desc, eq, ilike, inArray, ne, or, sql } from 'drizzle-orm'
 import { getDb } from './index.js'
 import { prReviewFindings, prReviews, reviewJobs, reviewedPullRequests } from './schema.js'
 import { FINDING_ANSWER_STATE } from './pr-review-threads.js'
+import { findNeedsAttention } from './pr-review-attention.js'
 import { findReviewOutcome } from './pr-review-result.js'
 import { redactSecrets } from '../review/output-guard.js'
 import { toContainsPattern } from '../sessions/conversation-search.js'
@@ -24,6 +25,7 @@ import {
   REVIEW_STATUS_FAILED,
   REVIEW_STATUS_QUEUED,
   REVIEW_STATUS_RUNNING,
+  REVIEWED_PR_TAB_ATTENTION,
   REVIEWED_PR_TAB_CLOSED,
   REVIEWED_PR_TAB_OPEN,
 } from '../constants.js'
@@ -254,9 +256,14 @@ function isClosed() {
   return ne(reviewedPullRequests.state, PR_STATE_OPEN)
 }
 
-function matchesTab(tab) {
+function needsAttention(attentionIds) {
+  return inArray(reviewedPullRequests.id, attentionIds)
+}
+
+function matchesTab(tab, attentionIds) {
   if (tab === REVIEWED_PR_TAB_OPEN) return isOpen()
   if (tab === REVIEWED_PR_TAB_CLOSED) return isClosed()
+  if (tab === REVIEWED_PR_TAB_ATTENTION) return needsAttention(attentionIds)
 
   return undefined
 }
@@ -274,17 +281,18 @@ function shownAt() {
   return sql`coalesce(${stateChangedAt}, ${createdAt})`
 }
 
-async function countByTab(filters) {
+async function countByTab(filters, attentionIds) {
   const [counts] = await getDb()
     .select({
-      open: sql`(count(*) filter (where ${isOpen()}))::int`,
-      closed: sql`(count(*) filter (where ${isClosed()}))::int`,
+      open: countWhere(isOpen()),
+      attention: countWhere(needsAttention(attentionIds)),
+      closed: countWhere(isClosed()),
       all: sql`count(*)::int`,
     })
     .from(reviewedPullRequests)
     .where(filters)
 
-  return counts ?? { open: 0, closed: 0, all: 0 }
+  return counts ?? { open: 0, attention: 0, closed: 0, all: 0 }
 }
 
 async function listRepos() {
@@ -296,11 +304,11 @@ async function listRepos() {
   return rows.map(row => row.repoFullName)
 }
 
-function listPage({ tab, filters, page, pageSize }) {
+function listPage({ tab, filters, attentionIds, page, pageSize }) {
   return getDb()
     .select(PULL_REQUEST_COLUMNS)
     .from(reviewedPullRequests)
-    .where(and(matchesTab(tab), filters))
+    .where(and(matchesTab(tab, attentionIds), filters))
     .orderBy(desc(hasUnfinishedReview()), desc(shownAt()), desc(reviewedPullRequests.id))
     .limit(pageSize)
     .offset((page - 1) * pageSize)
@@ -375,7 +383,7 @@ function describeReviewSummary(review) {
   return { id, status, reason, approved, requestedAt, finishedAt, cancelledBy }
 }
 
-function describePullRequest(pr, { reviews, findingCounts }) {
+function describePullRequest(pr, { reviews, findingCounts, attention }) {
   const own = reviews.filter(review => review.pullRequestId === pr.id)
   const ownCounts = findingCounts.filter(row => row.pullRequestId === pr.id)
 
@@ -393,22 +401,25 @@ function describePullRequest(pr, { reviews, findingCounts }) {
     reviewsDone: own.filter(review => review.status === REVIEW_STATUS_DONE).length,
     review: describeReviewSummary(pickShownReview(own)),
     findings: describeFindingCounts(ownCounts, own),
+    attention: attention.get(pr.id) ?? null,
   }
 }
 
-export async function listReviewedPullRequests({ tab, query, repo, severity, page, pageSize }) {
+export async function listReviewedPullRequests({ tab, query, repo, severity, page, pageSize, now }) {
   const filters = matchesFilters({ query, repo, severity })
-  const [counts, pullRequests, repos] = await Promise.all([
-    countByTab(filters),
-    listPage({ tab, filters, page, pageSize }),
+  const attention = await findNeedsAttention(now)
+  const attentionIds = [...attention.keys()]
+  const [matching, pullRequests, repos] = await Promise.all([
+    countByTab(filters, attentionIds),
+    listPage({ tab, filters, attentionIds, page, pageSize }),
     listRepos(),
   ])
   const [reviews, findingCounts] = await Promise.all([listReviewsOf(pullRequests), countFindingsOf(pullRequests)])
 
   return {
-    pullRequests: pullRequests.map(pr => describePullRequest(pr, { reviews, findingCounts })),
-    counts,
-    total: counts[tab],
+    pullRequests: pullRequests.map(pr => describePullRequest(pr, { reviews, findingCounts, attention })),
+    counts: { ...matching, attention: attention.size },
+    total: matching[tab],
     repos,
   }
 }

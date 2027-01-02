@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import config from '../config.js'
+import { countNeedsAttention } from '../db/pr-review-attention.js'
 import { findReview, listReviewActivity, listReviewedPullRequests } from '../db/pr-review-list.js'
 import { findPullRequest, findReviewedPullRequest } from '../db/pr-review-pull-request.js'
 import { cancelReviewJob, moveReviewJobUp, saveReviewJob } from '../db/review-jobs.js'
@@ -11,6 +12,7 @@ import {
   PR_STATE_MERGED,
   PR_STATE_OPEN,
   REVIEWED_PR_TAB_ALL,
+  REVIEWED_PR_TAB_ATTENTION,
   REVIEWED_PR_TAB_CLOSED,
   REVIEWED_PR_TAB_OPEN,
   REVIEW_REFUSED_FINISHED,
@@ -27,7 +29,7 @@ const REPO_RE = /^[A-Za-z0-9._-]{1,100}$/
 const PAGE_RE = /^[1-9]\d{0,5}$/
 const MAX_FILTER_LENGTH = 200
 const PAGE_SIZE = 20
-const TABS = [REVIEWED_PR_TAB_OPEN, REVIEWED_PR_TAB_CLOSED, REVIEWED_PR_TAB_ALL]
+const TABS = [REVIEWED_PR_TAB_OPEN, REVIEWED_PR_TAB_ATTENTION, REVIEWED_PR_TAB_CLOSED, REVIEWED_PR_TAB_ALL]
 const REFUSALS = {
   [REVIEW_REFUSED_NOT_FOUND]: { status: 404, error: 'Review not found.' },
   [REVIEW_REFUSED_FINISHED]: { status: 409, error: 'This review has already finished.' },
@@ -105,15 +107,25 @@ router.get('/activity', async (_req, res) => {
   }
 })
 
+router.get('/attention', async (_req, res) => {
+  try {
+    res.json({ count: await countNeedsAttention(new Date()) })
+  } catch (err) {
+    console.error('Failed to count the pull requests that need attention:', err)
+    res.status(500).json({ error: 'Failed to count the pull requests that need attention.' })
+  }
+})
+
 router.get('/', async (req, res) => {
   const { error, value: filters } = parseListQuery(req.query)
 
   if (error) return res.status(400).json({ error })
 
   try {
-    const list = await listReviewedPullRequests({ ...filters, pageSize: PAGE_SIZE })
+    const now = new Date()
+    const list = await listReviewedPullRequests({ ...filters, pageSize: PAGE_SIZE, now })
 
-    res.json({ now: serverNow(), page: filters.page, pageSize: PAGE_SIZE, ...list })
+    res.json({ now: now.toISOString(), page: filters.page, pageSize: PAGE_SIZE, ...list })
   } catch (err) {
     console.error('Failed to list the reviewed pull requests:', err)
     res.status(500).json({ error: 'Failed to load the pull requests.' })
