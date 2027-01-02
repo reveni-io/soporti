@@ -1,16 +1,13 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { flowAskPath } from '../../block-catalog.js'
 import WaitingAsks from './WaitingAsks.jsx'
 import { approvalAskFixture } from './__fixtures__/asks.js'
-import { FLOW_ASK_QUESTION } from '../../../../constants.js'
+import { FLOW_ASK_QUESTION, FLOW_WAITING_FOR_YOU } from '../../../../constants.js'
 
 const CREATED_AT = '2026-12-18T17:20:00.000Z'
 
 const LOAD_ERROR = 'Failed to load what waits for you'
-
-const HEADING = 'Waiting for you'
 
 describe('WaitingAsks', () => {
   it('lists everything that waits for you', () => {
@@ -30,10 +27,10 @@ describe('WaitingAsks', () => {
       </MemoryRouter>
     )
 
-    expect(screen.getByRole('heading', { name: HEADING })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: FLOW_WAITING_FOR_YOU })).toBeInTheDocument()
     expect(screen.getAllByRole('listitem')).toHaveLength(2)
-    expect(screen.getByRole('link', { name: 'Send this reply?' })).toHaveAttribute('href', flowAskPath(5))
-    expect(screen.getByRole('link', { name: 'Do we refund?' })).toHaveAttribute('href', flowAskPath(6))
+    expect(screen.getByRole('link', { name: 'Send this reply?' })).toHaveAttribute('href', '/flows/asks/5')
+    expect(screen.getByRole('link', { name: 'Do we refund?' })).toHaveAttribute('href', '/flows/asks/6')
   })
 
   it('shows why the list could not load, and nothing when nothing waits', () => {
@@ -51,7 +48,7 @@ describe('WaitingAsks', () => {
       </MemoryRouter>
     )
 
-    expect(screen.queryByRole('region', { name: HEADING })).toBeNull()
+    expect(screen.queryByRole('region', { name: FLOW_WAITING_FOR_YOU })).toBeNull()
     expect(screen.queryByText(LOAD_ERROR)).toBeNull()
   })
 
@@ -71,7 +68,7 @@ describe('WaitingAsks', () => {
       </MemoryRouter>
     )
 
-    expect(screen.getByRole('link', { name: 'Do we refund?' })).toHaveAttribute('href', flowAskPath(6))
+    expect(screen.getByRole('link', { name: 'Do we refund?' })).toHaveAttribute('href', '/flows/asks/6')
     expect(screen.getByText(LOAD_ERROR)).toBeInTheDocument()
   })
 })

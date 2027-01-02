@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 const ITEM_KEY = 'ticket:48213'
 
 let inserted = []
-let deleted = []
+let selected = []
 let returned = []
 
 vi.mock('drizzle-orm', () => {
@@ -26,10 +26,20 @@ vi.mock('./index.js', () => {
             },
           }
         },
-        delete: () => {
+        select: columns => {
           return {
-            where: async condition => {
-              deleted.push(condition)
+            from: () => {
+              return {
+                where: condition => {
+                  return {
+                    limit: async count => {
+                      selected.push({ columns, condition, count })
+
+                      return returned
+                    },
+                  }
+                },
+              }
             },
           }
         },
@@ -38,11 +48,11 @@ vi.mock('./index.js', () => {
   }
 })
 
-const { claimFlowItem, releaseFlowItem } = await import('./flow-items.js')
+const { claimFlowItem, isFlowItemClaimed } = await import('./flow-items.js')
 
 beforeEach(() => {
   inserted = []
-  deleted = []
+  selected = []
 })
 
 describe('claimFlowItem', () => {
@@ -61,18 +71,27 @@ describe('claimFlowItem', () => {
   })
 })
 
-describe('releaseFlowItem', () => {
-  it('deletes the claim of that item', async () => {
-    await releaseFlowItem(3, ITEM_KEY)
+describe('isFlowItemClaimed', () => {
+  it('says yes when the flow already took the item, without claiming it', async () => {
+    returned = [{ id: 9 }]
 
-    expect(deleted).toEqual([
-      {
-        op: 'and',
-        preds: [
-          { op: 'eq', col: 'flow_id', val: 3 },
-          { op: 'eq', col: 'item_key', val: ITEM_KEY },
-        ],
-      },
-    ])
+    expect(await isFlowItemClaimed(3, ITEM_KEY)).toBe(true)
+    expect(inserted).toEqual([])
+    expect(selected).toHaveLength(1)
+    expect(selected[0].condition).toEqual({
+      op: 'and',
+      preds: [
+        { op: 'eq', col: 'flow_id', val: 3 },
+        { op: 'eq', col: 'item_key', val: ITEM_KEY },
+      ],
+    })
+    expect(selected[0].count).toBe(1)
+  })
+
+  it('says no when the flow never took the item', async () => {
+    returned = []
+
+    expect(await isFlowItemClaimed(3, 'ticket:48217')).toBe(false)
+    expect(inserted).toEqual([])
   })
 })

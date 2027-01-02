@@ -29,6 +29,7 @@ import {
   SCHEDULE_WEEKDAY_MAX,
   SCHEDULE_WEEKLY,
 } from '../constants.js'
+import { supportTeamFixture } from './__fixtures__/shortcut-team.js'
 import { findMissingValue, parseBlockValues } from './blocks.js'
 
 const WAIT_TIMES = Object.keys(FLOW_WAIT_TIMES)
@@ -271,7 +272,7 @@ describe('findMissingValue', () => {
 
   it('asks for the team of a new story, and for the story of a comment', () => {
     const story = { type: FLOW_SHORTCUT_STORY_BLOCK, title: 'File it' }
-    const team = { id: '5f1c2b3a-0000-4000-8000-000000000001', title: 'Support' }
+    const team = supportTeamFixture
 
     expect(
       findMissingValue({ ...story, values: { how: FLOW_SHORTCUT_BUG, team: null, story: '', text: 'Broken' } })

@@ -384,6 +384,24 @@ function toPage(channel, data, messages) {
   }
 }
 
+async function findPostableChannelId(name) {
+  const publicMatch = (await loadPublicChannels()).find(channel => channel.name === name)
+  if (publicMatch) return publicMatch.id
+
+  const privateMatch = (await loadBotPrivateChannels()).find(channel => channel.name === name)
+  if (privateMatch) return privateMatch.id
+
+  throw new Error(`There is no Slack channel named #${name} that the Soporti bot can post in.`)
+}
+
+export async function isSharedOutside(channel) {
+  const reference = parseChannelReference(channel)
+  const id = reference.id ?? (await findPostableChannelId(reference.name))
+  const data = await callSlack('conversations.info', { channel: id }, INFO_ERROR_MESSAGES)
+
+  return data.channel.is_ext_shared === true || data.channel.is_pending_ext_shared === true
+}
+
 export async function readChannelHistory(
   channel,
   {

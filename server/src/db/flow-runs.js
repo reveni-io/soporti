@@ -1,5 +1,6 @@
 import { and, desc, eq, exists, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm'
 import { FLOW_RUN_FAILED, FLOW_RUN_RUNNING, FLOW_RUN_STOPPED, FLOW_RUN_WAITING, FLOW_WAIT_BLOCK } from '../constants.js'
+import { insertFlowItemClaim } from './flow-items.js'
 import { flowsOfUser } from './flows.js'
 import { getDb } from './index.js'
 import { flowAsks, flowRuns, flows } from './schema.js'
@@ -32,6 +33,19 @@ export async function createFlowRun(flowId, { status, trigger, graph, isTest = f
   const [row] = await getDb().insert(flowRuns).values({ flowId, status, trigger, graph, isTest }).returning(RUN_COLUMNS)
 
   return row
+}
+
+export async function createItemFlowRun(flowId, itemKey, { trigger, graph }) {
+  return getDb().transaction(async tx => {
+    const claimed = await insertFlowItemClaim(tx, flowId, itemKey)
+
+    if (claimed.length === 0) return null
+
+    const values = { flowId, status: FLOW_RUN_RUNNING, trigger, graph, isTest: false }
+    const [row] = await tx.insert(flowRuns).values(values).returning(RUN_COLUMNS)
+
+    return row
+  })
 }
 
 function endValues({ status, steps, error }) {

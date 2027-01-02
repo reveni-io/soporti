@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import FlowAsk from './FlowAsk.jsx'
-import { flowRunPath, formatWhen } from '../block-catalog.js'
+import { formatWhen } from '../block-catalog.js'
 import { ROUTES } from '../../../router/constants.js'
 import { FLOW_AGAIN_PORT, FLOW_ASK_APPROVAL, FLOW_ASK_QUESTION, FLOW_YES_PORT } from '../../../constants.js'
 
@@ -152,7 +152,10 @@ describe('FlowAsk', () => {
 
     expect(wrote).toHaveTextContent('Marta wrote')
     expect(wrote).toHaveTextContent('Delete my data.')
-    expect(screen.getByRole('link', { name: 'See every step of this run' })).toHaveAttribute('href', flowRunPath(3, 11))
+    expect(screen.getByRole('link', { name: 'See every step of this run' })).toHaveAttribute(
+      'href',
+      '/flows/3/runs?run=11'
+    )
     expect(screen.queryByRole('region', { name: 'When you answer' })).toBeNull()
 
     await userEvent.type(screen.getByRole('textbox', { name: 'Or send it back with a note' }), 'Shorter.')

@@ -18,6 +18,7 @@ import {
   claimAnsweredFlowRun,
   releaseFlowRun,
   createFlowRun,
+  createItemFlowRun,
   finishFlowRun,
   isFlowRunLive,
   listInterruptedFlowRuns,
@@ -187,8 +188,17 @@ async function findFlowAsStarted(run) {
   return { ...flow, graph: run.graph ?? flow.graph }
 }
 
-export async function startFlowRun(flow, { userId, trigger, isTest = false, start = null }) {
-  const run = await createFlowRun(flow.id, { status: FLOW_RUN_RUNNING, trigger, graph: flow.graph, isTest })
+function createRun(flow, { trigger, isTest, itemKey }) {
+  if (itemKey) return createItemFlowRun(flow.id, itemKey, { trigger, graph: flow.graph })
+
+  return createFlowRun(flow.id, { status: FLOW_RUN_RUNNING, trigger, graph: flow.graph, isTest })
+}
+
+export async function startFlowRun(flow, { userId, trigger, isTest = false, start = null, itemKey = null }) {
+  const run = await createRun(flow, { trigger, isTest, itemKey })
+
+  if (!run) return { run: null, finished: null }
+
   const finished = advanceRun({ ...flow, userId }, run, { start }).catch(err => {
     console.error(`[flows] Failed to store run ${run.id}:`, err)
   })

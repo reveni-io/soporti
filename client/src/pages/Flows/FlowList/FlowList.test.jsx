@@ -3,7 +3,6 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { ROUTES } from '../../../router/constants.js'
-import { flowAskPath, flowPath, flowRunsPath } from '../block-catalog.js'
 import FlowList from './FlowList.jsx'
 import { FLOW_TEMPLATES } from './flow-templates.js'
 import {
@@ -16,6 +15,7 @@ import {
   FLOW_RUN_WAITING,
   FLOW_SHARED_TEMPLATE_USES,
   FLOW_SLACK_MESSAGE_BLOCK,
+  FLOW_WAITING_FOR_YOU,
   FLOW_YES_PORT,
   FLOW_ZENDESK_NOTE_BLOCK,
   FLOW_ZENDESK_TICKETS_BLOCK,
@@ -69,11 +69,11 @@ describe('FlowList', () => {
     )
 
     expect(screen.getByRole('heading', { name: 'Flows' })).toBeInTheDocument()
-    expect(await screen.findByRole('link', { name: 'Urgent tickets to Slack' })).toHaveAttribute('href', flowPath(3))
+    expect(await screen.findByRole('link', { name: 'Urgent tickets to Slack' })).toHaveAttribute('href', '/flows/3')
     expect(screen.getAllByText('Zendesk, Support inbox')).toHaveLength(2)
     expect(screen.getByText('On')).toHaveClass('badge--success')
     expect(screen.getByText('Off')).not.toHaveClass('badge--success')
-    expect(screen.queryByRole('region', { name: 'Waiting for you' })).toBeNull()
+    expect(screen.queryByRole('region', { name: FLOW_WAITING_FOR_YOU })).toBeNull()
   })
 
   it('says when each flow last ran and where to see it', async () => {
@@ -117,9 +117,9 @@ describe('FlowList', () => {
 
     expect(await screen.findByRole('link', { name: 'Failed at “Slack message”' })).toHaveAttribute(
       'href',
-      flowRunsPath(3)
+      '/flows/3/runs'
     )
-    expect(screen.getByRole('link', { name: 'Waiting for your yes' })).toHaveAttribute('href', flowAskPath(8))
+    expect(screen.getByRole('link', { name: 'Waiting for your yes' })).toHaveAttribute('href', '/flows/asks/8')
     expect(screen.getByText('Not run yet')).toBeInTheDocument()
     expect(screen.getAllByText('On')).toHaveLength(3)
   })
@@ -190,9 +190,9 @@ describe('FlowList', () => {
       </MemoryRouter>
     )
 
-    expect(await screen.findByRole('link', { name: 'Send this reply?' })).toHaveAttribute('href', flowAskPath(5))
-    expect(screen.getByRole('link', { name: 'Do we refund?' })).toHaveAttribute('href', flowAskPath(6))
-    expect(screen.getByRole('region', { name: 'Waiting for you' })).toHaveTextContent('Refunds, ')
+    expect(await screen.findByRole('link', { name: 'Send this reply?' })).toHaveAttribute('href', '/flows/asks/5')
+    expect(screen.getByRole('link', { name: 'Do we refund?' })).toHaveAttribute('href', '/flows/asks/6')
+    expect(screen.getByRole('region', { name: FLOW_WAITING_FOR_YOU })).toHaveTextContent('Refunds, ')
 
     unmount()
 

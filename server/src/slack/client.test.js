@@ -56,7 +56,7 @@ describe('postMessage', () => {
   it('asks Slack for no link or media previews when told to', async () => {
     mockFetch.mockResolvedValueOnce(postedResponse()).mockResolvedValueOnce(permalinkResponse())
 
-    await postMessage('#support', 'See https://example.com/a.png', { unfurl: false })
+    await postMessage('#support', 'See https://example.com/a.png', { hasPreviews: false })
 
     expect(mockFetch).toHaveBeenCalledTimes(2)
     expect(sentParams(0)).toEqual({

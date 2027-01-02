@@ -6,8 +6,14 @@ vi.mock('./client.js', () => ({ callSlack }))
 const findUserById = vi.fn()
 vi.mock('../db/users.js', () => ({ findUserById }))
 
-const { listChannels, readChannelHistory, readThread, MAX_MESSAGE_CHARS, _resetSlackChannelCacheForTests } =
-  await import('./channels.js')
+const {
+  isSharedOutside,
+  listChannels,
+  readChannelHistory,
+  readThread,
+  MAX_MESSAGE_CHARS,
+  _resetSlackChannelCacheForTests,
+} = await import('./channels.js')
 const { runAsImpersonation } = await import('../auth/impersonation.js')
 
 const DIRECT_OR_GROUP = 'This conversation is a direct message or a group message. Soporti never reads them.'
@@ -254,6 +260,69 @@ describe('listChannels', () => {
 
     expect(result.channels.map(channel => channel.name)).toEqual(['support'])
     expect(result.notice).toBe('Private channels could not be listed: The Slack app is missing the groups:read scope.')
+  })
+})
+
+describe('isSharedOutside', () => {
+  it('says whether a channel, named or given by id, is shared with another company or about to be, but not when it is only shared within the company', async () => {
+    routeSlack({
+      'conversations.list': listByType({
+        publicChannels: [
+          publicChannel('C0000000001', 'support'),
+          publicChannel('C0000000002', 'partners'),
+          publicChannel('C0000000004', 'all-company'),
+        ],
+        privateChannels: [privateChannel('G0000000003', 'vendor-pending')],
+      }),
+      'conversations.info': ({ channel }) => {
+        return {
+          channel: {
+            C0000000001: publicChannel('C0000000001', 'support'),
+            C0000000002: publicChannel('C0000000002', 'partners', { is_shared: true, is_ext_shared: true }),
+            G0000000003: privateChannel('G0000000003', 'vendor-pending', { is_pending_ext_shared: true }),
+            C0000000004: publicChannel('C0000000004', 'all-company', { is_shared: true, is_org_shared: true }),
+          }[channel],
+        }
+      },
+    })
+
+    expect(await isSharedOutside('#support')).toBe(false)
+    expect(await isSharedOutside('partners')).toBe(true)
+    expect(await isSharedOutside('vendor-pending')).toBe(true)
+    expect(await isSharedOutside('C0000000002')).toBe(true)
+    expect(await isSharedOutside('#all-company')).toBe(false)
+    expect(callsTo('conversations.info')).toEqual([
+      { channel: 'C0000000001' },
+      { channel: 'C0000000002' },
+      { channel: 'G0000000003' },
+      { channel: 'C0000000002' },
+      { channel: 'C0000000004' },
+    ])
+  })
+
+  it('finds a public channel without listing the private ones, so it works without the groups:read scope', async () => {
+    routeSlack({
+      'conversations.list': params => {
+        if (params.types === 'private_channel') throw new Error('The Slack app is missing the groups:read scope.')
+
+        return { channels: [publicChannel('C0000000001', 'support')] }
+      },
+      'conversations.info': { channel: publicChannel('C0000000001', 'support') },
+    })
+
+    expect(await isSharedOutside('#support')).toBe(false)
+    expect(callsTo('conversations.list')).toEqual([
+      { types: 'public_channel', exclude_archived: 'true', limit: '1000', cursor: null },
+    ])
+  })
+
+  it('refuses a channel name the bot cannot post in rather than guess', async () => {
+    routeSlack({ 'conversations.list': listByType({ publicChannels: [publicChannel('C0000000001', 'support')] }) })
+
+    await expect(isSharedOutside('#sales')).rejects.toThrow(
+      'There is no Slack channel named #sales that the Soporti bot can post in.'
+    )
+    expect(callsTo('conversations.info')).toEqual([])
   })
 })
 

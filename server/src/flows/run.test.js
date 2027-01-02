@@ -18,6 +18,7 @@ vi.mock('../db/flow-runs.js', () => ({
   claimAnsweredFlowRun: vi.fn(),
   releaseFlowRun: vi.fn(),
   createFlowRun: vi.fn(),
+  createItemFlowRun: vi.fn(),
   finishFlowRun: vi.fn(),
   isFlowRunLive: vi.fn(),
   listInterruptedFlowRuns: vi.fn(),
@@ -40,6 +41,7 @@ vi.mock('./notify.js', () => ({ notifyFlowAsk: vi.fn(), notifyFlowEnded: vi.fn()
 const {
   claimAnsweredFlowRun,
   createFlowRun,
+  createItemFlowRun,
   finishFlowRun,
   isFlowRunLive,
   listInterruptedFlowRuns,
@@ -125,6 +127,34 @@ describe('flow runs', () => {
     expect(CHECKPOINTER.deleteThread).toHaveBeenCalledTimes(1)
     expect(CHECKPOINTER.deleteThread).toHaveBeenCalledWith('flow-run-11')
     expect(notifyFlowEnded).not.toHaveBeenCalled()
+  })
+
+  it('claims the item a poll found together with its run, and starts nothing when the item was already claimed', async () => {
+    const trigger = { id: '48213' }
+    const flow = { id: 3, name: 'Urgent tickets', graph: { blocks: [{ id: 'a', ref: 'ticket' }], lines: [] } }
+    const createdRun = { id: 12, flowId: 3, status: FLOW_RUN_RUNNING, trigger, isTest: false }
+
+    runFlowGraph.mockResolvedValue({ steps: [], ending: null, asks: [] })
+    createItemFlowRun.mockResolvedValueOnce(createdRun).mockResolvedValueOnce(null)
+
+    const started = await startFlowRun(flow, { userId: 7, trigger, itemKey: 'ticket:48213' })
+
+    await started.finished
+
+    expect(started.run).toEqual(createdRun)
+    expect(runFlowGraph).toHaveBeenCalledTimes(1)
+    expect(runFlowGraph.mock.calls[0][1].threadId).toBe('flow-run-12')
+
+    const skipped = await startFlowRun(flow, { userId: 7, trigger, itemKey: 'ticket:48213' })
+
+    expect(skipped).toEqual({ run: null, finished: null })
+    expect(createItemFlowRun).toHaveBeenCalledTimes(2)
+    expect(createItemFlowRun.mock.calls).toEqual([
+      [3, 'ticket:48213', { trigger, graph: flow.graph }],
+      [3, 'ticket:48213', { trigger, graph: flow.graph }],
+    ])
+    expect(createFlowRun).not.toHaveBeenCalled()
+    expect(runFlowGraph).toHaveBeenCalledTimes(1)
   })
 
   it('records why the flow stopped', async () => {

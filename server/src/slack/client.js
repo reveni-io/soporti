@@ -128,10 +128,10 @@ export async function postDirectBlocks(recipient, { text, blocks }) {
   return { channel: posted.channel, ts: posted.ts }
 }
 
-export async function postMessage(channel, text, { unfurl = true } = {}) {
+export async function postMessage(channel, text, { hasPreviews = true } = {}) {
   const target = toChannelArgument(channel)
   const body = toMessageBody(text)
-  const previews = unfurl ? {} : NO_PREVIEWS
+  const previews = hasPreviews ? {} : NO_PREVIEWS
   const posted = await callSlack('chat.postMessage', { channel: target, markdown_text: body, ...previews })
 
   return { channel: posted.channel, ts: posted.ts, permalink: await findPermalink(posted.channel, posted.ts) }

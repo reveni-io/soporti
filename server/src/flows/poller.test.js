@@ -8,7 +8,7 @@ import {
   LLM_CHANNEL_BOTS,
 } from '../constants.js'
 
-vi.mock('../db/flow-items.js', () => ({ claimFlowItem: vi.fn(), releaseFlowItem: vi.fn() }))
+vi.mock('../db/flow-items.js', () => ({ claimFlowItem: vi.fn(), isFlowItemClaimed: vi.fn() }))
 vi.mock('../db/flow-asks.js', () => ({ answerLateFlowAsks: vi.fn() }))
 vi.mock('../db/flow-runs.js', () => ({ listAnsweredFlowRuns: vi.fn() }))
 vi.mock('../db/flows.js', () => ({
@@ -26,7 +26,7 @@ vi.mock('./notify.js', () => ({
 }))
 vi.mock('./triggers.js', () => ({ findTriggerSource: vi.fn() }))
 
-const { claimFlowItem, releaseFlowItem } = await import('../db/flow-items.js')
+const { claimFlowItem, isFlowItemClaimed } = await import('../db/flow-items.js')
 const { answerLateFlowAsks } = await import('../db/flow-asks.js')
 const { listAnsweredFlowRuns } = await import('../db/flow-runs.js')
 const { findEnabledFlow, listEnabledFlows, setFlowCheckedAt, turnFlowOff } = await import('../db/flows.js')
@@ -86,6 +86,7 @@ describe('runFlowPollOnce', () => {
       ],
       checkedUntil: null,
     })
+    isFlowItemClaimed.mockResolvedValue(false)
     claimFlowItem.mockResolvedValue(true)
     readItem.mockImplementation(async (_userId, item) => ({ id: item.ref }))
     findTriggerSource.mockReturnValue({ findItems, readItem })
@@ -128,8 +129,16 @@ describe('runFlowPollOnce', () => {
     expect(findItems).toHaveBeenCalledTimes(1)
     expect(findItems).toHaveBeenCalledWith(7, start, CHECKED_AT, { watchedSince: FLOW.watchedSince })
     expect(startFlowRun).toHaveBeenCalledTimes(2)
-    expect(startFlowRun).toHaveBeenNthCalledWith(1, FLOW, { userId: 7, trigger: { id: '48213' } })
-    expect(startFlowRun).toHaveBeenNthCalledWith(2, FLOW, { userId: 7, trigger: { id: '48217' } })
+    expect(startFlowRun).toHaveBeenNthCalledWith(1, FLOW, {
+      userId: 7,
+      trigger: { id: '48213' },
+      itemKey: 'ticket:48213',
+    })
+    expect(startFlowRun).toHaveBeenNthCalledWith(2, FLOW, {
+      userId: 7,
+      trigger: { id: '48217' },
+      itemKey: 'ticket:48217',
+    })
     expect(setFlowCheckedAt).toHaveBeenCalledTimes(1)
     expect(setFlowCheckedAt).toHaveBeenCalledWith(3, expect.any(Date), CHECKED_AT)
     expect(setFlowCheckedAt.mock.calls[0][1].getTime()).toBeGreaterThan(CHECKED_AT.getTime())
@@ -138,17 +147,17 @@ describe('runFlowPollOnce', () => {
   it('skips a ticket the flow already ran on', async () => {
     const ticket = { key: 'ticket:48217', ref: '48217' }
 
-    claimFlowItem.mockResolvedValueOnce(false)
+    isFlowItemClaimed.mockResolvedValueOnce(true)
 
     await runFlowPollOnce()
 
     expect(readItem).toHaveBeenCalledTimes(1)
     expect(readItem).toHaveBeenCalledWith(7, ticket)
     expect(startFlowRun).toHaveBeenCalledTimes(1)
-    expect(startFlowRun).toHaveBeenCalledWith(FLOW, { userId: 7, trigger: { id: '48217' } })
+    expect(startFlowRun).toHaveBeenCalledWith(FLOW, { userId: 7, trigger: { id: '48217' }, itemKey: 'ticket:48217' })
   })
 
-  it('goes on with the next ticket when one cannot be read, gives it back and checks again from the same time', async () => {
+  it('goes on with the next ticket when one cannot be read, leaves it unclaimed and checks again from the same time', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
 
     readItem.mockRejectedValueOnce(new Error('Zendesk is down'))
@@ -156,9 +165,8 @@ describe('runFlowPollOnce', () => {
     await runFlowPollOnce()
 
     expect(startFlowRun).toHaveBeenCalledTimes(1)
-    expect(startFlowRun).toHaveBeenCalledWith(FLOW, { userId: 7, trigger: { id: '48217' } })
-    expect(releaseFlowItem).toHaveBeenCalledTimes(1)
-    expect(releaseFlowItem).toHaveBeenCalledWith(3, 'ticket:48213')
+    expect(startFlowRun).toHaveBeenCalledWith(FLOW, { userId: 7, trigger: { id: '48217' }, itemKey: 'ticket:48217' })
+    expect(claimFlowItem).not.toHaveBeenCalled()
     expect(setFlowCheckedAt).toHaveBeenCalledTimes(1)
     expect(setFlowCheckedAt).toHaveBeenCalledWith(3, CHECKED_AT, CHECKED_AT)
     expect(consoleError).toHaveBeenCalledTimes(1)
@@ -167,19 +175,37 @@ describe('runFlowPollOnce', () => {
     consoleError.mockRestore()
   })
 
-  it('gives a ticket back when its run cannot start', async () => {
+  it('leaves a ticket unclaimed when its run cannot start, so the next check tries it again', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
 
     startFlowRun.mockRejectedValueOnce(new Error('DB down'))
 
     await runFlowPollOnce()
 
-    expect(releaseFlowItem).toHaveBeenCalledTimes(1)
-    expect(releaseFlowItem).toHaveBeenCalledWith(3, 'ticket:48213')
+    expect(claimFlowItem).not.toHaveBeenCalled()
     expect(setFlowCheckedAt).toHaveBeenCalledTimes(1)
     expect(setFlowCheckedAt).toHaveBeenCalledWith(3, CHECKED_AT, CHECKED_AT)
 
     consoleError.mockRestore()
+  })
+
+  it('frees the place of a ticket another check claimed while it was being read, so the next ticket can start', async () => {
+    trackRun(3, new Promise(() => {}))
+    trackRun(3, new Promise(() => {}))
+    startFlowRun
+      .mockResolvedValueOnce({ run: null, finished: null })
+      .mockResolvedValue({ run: { id: 11 }, finished: new Promise(() => {}) })
+
+    await runFlowPollOnce()
+
+    expect(startFlowRun).toHaveBeenCalledTimes(2)
+    expect(startFlowRun).toHaveBeenNthCalledWith(2, FLOW, {
+      userId: 7,
+      trigger: { id: '48217' },
+      itemKey: 'ticket:48217',
+    })
+    expect(claimFlowItem).not.toHaveBeenCalled()
+    expect(hasRoomForRun(3)).toBe(false)
   })
 
   it('starts the next ticket and moves on what it has checked without waiting for a run to end', async () => {
@@ -188,8 +214,16 @@ describe('runFlowPollOnce', () => {
     await runFlowPollOnce()
 
     expect(startFlowRun).toHaveBeenCalledTimes(2)
-    expect(startFlowRun).toHaveBeenNthCalledWith(1, FLOW, { userId: 7, trigger: { id: '48213' } })
-    expect(startFlowRun).toHaveBeenNthCalledWith(2, FLOW, { userId: 7, trigger: { id: '48217' } })
+    expect(startFlowRun).toHaveBeenNthCalledWith(1, FLOW, {
+      userId: 7,
+      trigger: { id: '48213' },
+      itemKey: 'ticket:48213',
+    })
+    expect(startFlowRun).toHaveBeenNthCalledWith(2, FLOW, {
+      userId: 7,
+      trigger: { id: '48217' },
+      itemKey: 'ticket:48217',
+    })
     expect(setFlowCheckedAt).toHaveBeenCalledTimes(1)
     expect(setFlowCheckedAt).toHaveBeenCalledWith(3, expect.any(Date), CHECKED_AT)
     expect(setFlowCheckedAt.mock.calls[0][1].getTime()).toBeGreaterThan(CHECKED_AT.getTime())
@@ -364,8 +398,16 @@ describe('runFlowPollOnce', () => {
       watchedSince: stillOn.watchedSince,
     })
     expect(startFlowRun).toHaveBeenCalledTimes(2)
-    expect(startFlowRun).toHaveBeenNthCalledWith(1, stillOn, { userId: 7, trigger: { id: '48213' } })
-    expect(startFlowRun).toHaveBeenNthCalledWith(2, stillOn, { userId: 7, trigger: { id: '48217' } })
+    expect(startFlowRun).toHaveBeenNthCalledWith(1, stillOn, {
+      userId: 7,
+      trigger: { id: '48213' },
+      itemKey: 'ticket:48213',
+    })
+    expect(startFlowRun).toHaveBeenNthCalledWith(2, stillOn, {
+      userId: 7,
+      trigger: { id: '48217' },
+      itemKey: 'ticket:48217',
+    })
     expect(setFlowCheckedAt).toHaveBeenCalledTimes(1)
     expect(setFlowCheckedAt).toHaveBeenCalledWith(4, expect.any(Date), stillOn.triggerCheckedAt)
 
@@ -425,6 +467,7 @@ describe('runFlowPollOnce', () => {
     expect(startFlowRun).toHaveBeenCalledWith(expect.objectContaining({ id: 3 }), {
       userId: 7,
       trigger: { id: '48213' },
+      itemKey: 'ticket:48213',
     })
     expect(hasRoomForRun(3)).toBe(false)
   })
@@ -438,7 +481,7 @@ describe('runFlowPollOnce', () => {
     trackRun(3, new Promise(() => {}))
     trackRun(3, new Promise(() => {}))
     findItems.mockResolvedValue({ items, checkedUntil: null })
-    claimFlowItem.mockResolvedValueOnce(false).mockResolvedValue(true)
+    isFlowItemClaimed.mockResolvedValueOnce(true).mockResolvedValue(false)
     startFlowRun.mockResolvedValue({ run: { id: 11 }, finished: new Promise(() => {}) })
 
     await runFlowPollOnce()
@@ -447,50 +490,8 @@ describe('runFlowPollOnce', () => {
     expect(startFlowRun).toHaveBeenCalledWith(expect.objectContaining({ id: 3 }), {
       userId: 7,
       trigger: { id: items[1].ref },
+      itemKey: items[1].key,
     })
-  })
-
-  it('frees the place of a start that never became a run', async () => {
-    trackRun(3, Promise.resolve(undefined))
-    trackRun(3, Promise.resolve(null))
-    trackRun(3, new Promise(() => {}))
-
-    expect(hasRoomForRun(3)).toBe(false)
-    await vi.waitFor(() => expect(hasRoomForRun(3)).toBe(true))
-  })
-
-  it('keeps three places for the tests of a flow, apart from the three of its runs', () => {
-    trackRun(3, new Promise(() => {}))
-    trackRun(3, new Promise(() => {}))
-    trackRun(3, new Promise(() => {}))
-
-    expect(hasRoomForRun(3)).toBe(false)
-    expect(hasRoomForRun(3, { isTest: true })).toBe(true)
-
-    trackRun(3, new Promise(() => {}), { isTest: true })
-    trackRun(3, new Promise(() => {}), { isTest: true })
-    trackRun(3, new Promise(() => {}), { isTest: true })
-
-    expect(hasRoomForRun(3, { isTest: true })).toBe(false)
-    expect(hasRoomForRun(4, { isTest: true })).toBe(true)
-  })
-
-  it('leaves the places of the runs of a flow free while its tests take all of theirs', () => {
-    trackRun(3, new Promise(() => {}), { isTest: true })
-    trackRun(3, new Promise(() => {}), { isTest: true })
-    trackRun(3, new Promise(() => {}), { isTest: true })
-
-    expect(hasRoomForRun(3, { isTest: true })).toBe(false)
-    expect(hasRoomForRun(3)).toBe(true)
-  })
-
-  it('frees the place of a test that ended among the tests of its flow', async () => {
-    trackRun(3, new Promise(() => {}), { isTest: true })
-    trackRun(3, new Promise(() => {}), { isTest: true })
-    trackRun(3, Promise.resolve(), { isTest: true })
-
-    expect(hasRoomForRun(3, { isTest: true })).toBe(false)
-    await vi.waitFor(() => expect(hasRoomForRun(3, { isTest: true })).toBe(true))
   })
 
   it('frees the place of a ticket that could not be read', async () => {
@@ -523,8 +524,8 @@ describe('runFlowPollOnce', () => {
 
     expect(startFlowRun).toHaveBeenCalledTimes(3)
     expect(startFlowRun.mock.calls.map(([, { trigger }]) => trigger.id)).toEqual(['1', '2', '3'])
-    expect(claimFlowItem).toHaveBeenCalledTimes(3)
-    expect(claimFlowItem.mock.calls).toEqual([
+    expect(isFlowItemClaimed).toHaveBeenCalledTimes(3)
+    expect(isFlowItemClaimed.mock.calls).toEqual([
       [3, 'ticket:1'],
       [3, 'ticket:2'],
       [3, 'ticket:3'],
@@ -535,7 +536,7 @@ describe('runFlowPollOnce', () => {
     settleRuns()
     await runsSettle
 
-    claimFlowItem.mockImplementation(async (_flowId, key) => ['ticket:4', 'ticket:5'].includes(key))
+    isFlowItemClaimed.mockImplementation(async (_flowId, key) => !['ticket:4', 'ticket:5'].includes(key))
 
     await runFlowPollOnce()
 
@@ -609,77 +610,6 @@ describe('runFlowPollOnce', () => {
     expect(startFlowRun).not.toHaveBeenCalled()
   })
 
-  it('goes on with a test answered in the side panel in the test places of its flow, while its runs take all three', async () => {
-    const graph = {
-      blocks: [
-        {
-          id: 'a',
-          type: FLOW_ZENDESK_TICKETS_BLOCK,
-          values: { view: { id: '1', title: 'Inbox' }, mode: FLOW_TICKET_MODE },
-        },
-        { id: 'b', type: FLOW_AGENT_BLOCK },
-      ],
-      lines: [],
-    }
-
-    continueFlowRun.mockReturnValue(new Promise(() => {}))
-    trackRun(3, new Promise(() => {}))
-    trackRun(3, new Promise(() => {}))
-    trackRun(3, new Promise(() => {}))
-
-    await continueAnsweredRun({ id: 21, flowId: 3, graph, isTest: true })
-    await continueAnsweredRun({ id: 22, flowId: 3, graph, isTest: true })
-    await continueAnsweredRun({ id: 23, flowId: 3, graph, isTest: true })
-    await continueAnsweredRun({ id: 24, flowId: 3, graph, isTest: true })
-
-    expect(continueFlowRun).toHaveBeenCalledTimes(3)
-    expect(continueFlowRun.mock.calls).toEqual([[21], [22], [23]])
-  })
-
-  it('holds a run answered on the web or in a direct message while its flow needs a model and there is none', async () => {
-    const start = {
-      id: 'a',
-      type: FLOW_ZENDESK_TICKETS_BLOCK,
-      values: { view: { id: '1', title: 'Inbox' }, mode: FLOW_TICKET_MODE },
-    }
-    const graph = { blocks: [start, { id: 'b', type: FLOW_AGENT_BLOCK }], lines: [] }
-    const withoutModel = { blocks: [start, { id: 'b', type: FLOW_SLACK_MESSAGE_BLOCK }], lines: [] }
-
-    isChannelConfigured.mockResolvedValue(false)
-
-    await continueAnsweredRun({ id: 11, flowId: 3, graph })
-    await continueAnsweredRun({ id: 12, flowId: 4, graph: withoutModel })
-
-    expect(continueFlowRun).toHaveBeenCalledTimes(1)
-    expect(continueFlowRun).toHaveBeenCalledWith(12)
-  })
-
-  it('logs an answered run that cannot go on because the model could not be checked', async () => {
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
-
-    const graph = {
-      blocks: [
-        {
-          id: 'a',
-          type: FLOW_ZENDESK_TICKETS_BLOCK,
-          values: { view: { id: '1', title: 'Inbox' }, mode: FLOW_TICKET_MODE },
-        },
-        { id: 'b', type: FLOW_AGENT_BLOCK },
-      ],
-      lines: [],
-    }
-
-    isChannelConfigured.mockRejectedValue(new Error('DB down'))
-
-    await continueAnsweredRun({ id: 11, flowId: 3, graph })
-
-    expect(continueFlowRun).not.toHaveBeenCalled()
-    expect(consoleError).toHaveBeenCalledTimes(1)
-    expect(consoleError).toHaveBeenCalledWith('[flows] Failed to go on with answered run 11:', 'DB down')
-
-    consoleError.mockRestore()
-  })
-
   it('frees the place of a run that has not ended after half an hour, so a stuck run does not hold the flow', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
 
@@ -695,7 +625,7 @@ describe('runFlowPollOnce', () => {
 
     await vi.advanceTimersByTimeAsync(30 * 60_000)
 
-    claimFlowItem.mockImplementation(async (_flowId, key) => key === 'ticket:4')
+    isFlowItemClaimed.mockImplementation(async (_flowId, key) => key !== 'ticket:4')
 
     await runFlowPollOnce()
 
@@ -717,11 +647,8 @@ describe('runFlowPollOnce', () => {
     await runFlowPollOnce()
     await runFlowPollOnce()
 
-    expect(releaseFlowItem).toHaveBeenCalledTimes(2)
-    expect(releaseFlowItem.mock.calls).toEqual([
-      [3, 'ticket:48213'],
-      [3, 'ticket:48213'],
-    ])
+    expect(claimFlowItem).toHaveBeenCalledTimes(1)
+    expect(claimFlowItem).toHaveBeenCalledWith(3, 'ticket:48213')
     expect(setFlowCheckedAt).toHaveBeenCalledTimes(3)
     expect(setFlowCheckedAt.mock.calls).toEqual([
       [3, CHECKED_AT, CHECKED_AT],
@@ -1043,6 +970,135 @@ describe('runFlowPollOnce', () => {
     expect(continueFlowRun).toHaveBeenCalledWith(12)
     expect(setFlowCheckedAt).toHaveBeenCalledTimes(1)
     expect(setFlowCheckedAt).toHaveBeenCalledWith(4, expect.any(Date), CHECKED_AT)
+  })
+})
+
+describe('trackRun', () => {
+  beforeEach(() => {
+    _resetFlowPollerForTests()
+  })
+
+  it('frees the place of a start that never became a run', async () => {
+    trackRun(3, Promise.resolve(undefined))
+    trackRun(3, Promise.resolve(null))
+    trackRun(3, new Promise(() => {}))
+
+    expect(hasRoomForRun(3)).toBe(false)
+    await vi.waitFor(() => expect(hasRoomForRun(3)).toBe(true))
+  })
+
+  it('keeps three places for the tests of a flow, apart from the three of its runs', () => {
+    trackRun(3, new Promise(() => {}))
+    trackRun(3, new Promise(() => {}))
+    trackRun(3, new Promise(() => {}))
+
+    expect(hasRoomForRun(3)).toBe(false)
+    expect(hasRoomForRun(3, { isTest: true })).toBe(true)
+
+    trackRun(3, new Promise(() => {}), { isTest: true })
+    trackRun(3, new Promise(() => {}), { isTest: true })
+    trackRun(3, new Promise(() => {}), { isTest: true })
+
+    expect(hasRoomForRun(3, { isTest: true })).toBe(false)
+    expect(hasRoomForRun(4, { isTest: true })).toBe(true)
+  })
+
+  it('leaves the places of the runs of a flow free while its tests take all of theirs', () => {
+    trackRun(3, new Promise(() => {}), { isTest: true })
+    trackRun(3, new Promise(() => {}), { isTest: true })
+    trackRun(3, new Promise(() => {}), { isTest: true })
+
+    expect(hasRoomForRun(3, { isTest: true })).toBe(false)
+    expect(hasRoomForRun(3)).toBe(true)
+  })
+
+  it('frees the place of a test that ended among the tests of its flow', async () => {
+    trackRun(3, new Promise(() => {}), { isTest: true })
+    trackRun(3, new Promise(() => {}), { isTest: true })
+    trackRun(3, Promise.resolve(), { isTest: true })
+
+    expect(hasRoomForRun(3, { isTest: true })).toBe(false)
+    await vi.waitFor(() => expect(hasRoomForRun(3, { isTest: true })).toBe(true))
+  })
+})
+
+describe('continueAnsweredRun', () => {
+  beforeEach(() => {
+    vi.resetAllMocks()
+    _resetFlowPollerForTests()
+    isChannelConfigured.mockResolvedValue(true)
+    continueFlowRun.mockResolvedValue()
+  })
+
+  it('goes on with a test answered in the side panel in the test places of its flow, while its runs take all three', async () => {
+    const graph = {
+      blocks: [
+        {
+          id: 'a',
+          type: FLOW_ZENDESK_TICKETS_BLOCK,
+          values: { view: { id: '1', title: 'Inbox' }, mode: FLOW_TICKET_MODE },
+        },
+        { id: 'b', type: FLOW_AGENT_BLOCK },
+      ],
+      lines: [],
+    }
+
+    continueFlowRun.mockReturnValue(new Promise(() => {}))
+    trackRun(3, new Promise(() => {}))
+    trackRun(3, new Promise(() => {}))
+    trackRun(3, new Promise(() => {}))
+
+    await continueAnsweredRun({ id: 21, flowId: 3, graph, isTest: true })
+    await continueAnsweredRun({ id: 22, flowId: 3, graph, isTest: true })
+    await continueAnsweredRun({ id: 23, flowId: 3, graph, isTest: true })
+    await continueAnsweredRun({ id: 24, flowId: 3, graph, isTest: true })
+
+    expect(continueFlowRun).toHaveBeenCalledTimes(3)
+    expect(continueFlowRun.mock.calls).toEqual([[21], [22], [23]])
+  })
+
+  it('holds a run answered on the web or in a direct message while its flow needs a model and there is none', async () => {
+    const start = {
+      id: 'a',
+      type: FLOW_ZENDESK_TICKETS_BLOCK,
+      values: { view: { id: '1', title: 'Inbox' }, mode: FLOW_TICKET_MODE },
+    }
+    const graph = { blocks: [start, { id: 'b', type: FLOW_AGENT_BLOCK }], lines: [] }
+    const withoutModel = { blocks: [start, { id: 'b', type: FLOW_SLACK_MESSAGE_BLOCK }], lines: [] }
+
+    isChannelConfigured.mockResolvedValue(false)
+
+    await continueAnsweredRun({ id: 11, flowId: 3, graph })
+    await continueAnsweredRun({ id: 12, flowId: 4, graph: withoutModel })
+
+    expect(continueFlowRun).toHaveBeenCalledTimes(1)
+    expect(continueFlowRun).toHaveBeenCalledWith(12)
+  })
+
+  it('logs an answered run that cannot go on because the model could not be checked', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    const graph = {
+      blocks: [
+        {
+          id: 'a',
+          type: FLOW_ZENDESK_TICKETS_BLOCK,
+          values: { view: { id: '1', title: 'Inbox' }, mode: FLOW_TICKET_MODE },
+        },
+        { id: 'b', type: FLOW_AGENT_BLOCK },
+      ],
+      lines: [],
+    }
+
+    isChannelConfigured.mockRejectedValue(new Error('DB down'))
+
+    await continueAnsweredRun({ id: 11, flowId: 3, graph })
+
+    expect(continueFlowRun).not.toHaveBeenCalled()
+    expect(consoleError).toHaveBeenCalledTimes(1)
+    expect(consoleError).toHaveBeenCalledWith('[flows] Failed to go on with answered run 11:', 'DB down')
+
+    consoleError.mockRestore()
   })
 })
 

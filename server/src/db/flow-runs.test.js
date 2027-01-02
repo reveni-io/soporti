@@ -55,6 +55,7 @@ function makeChain(op, columns) {
       return chain
     },
     returning: () => chain,
+    onConflictDoNothing: () => chain,
     as: name => aliased(chain, name),
     then: (resolve, reject) => Promise.resolve(queue.shift() ?? []).then(resolve, reject),
   }
@@ -69,6 +70,7 @@ vi.mock('./index.js', () => {
         select: columns => makeChain('select', columns),
         insert: () => makeChain('insert'),
         update: () => makeChain('update'),
+        transaction: work => work({ insert: () => makeChain('tx.insert') }),
       }
     },
   }
@@ -76,6 +78,7 @@ vi.mock('./index.js', () => {
 
 const {
   createFlowRun,
+  createItemFlowRun,
   finishFlowRun,
   isFlowRunLive,
   listFlowRuns,
@@ -99,6 +102,29 @@ function render(sql) {
 beforeEach(() => {
   queue = []
   calls = []
+})
+
+describe('createItemFlowRun', () => {
+  it('claims the item and inserts its run in one transaction', async () => {
+    const trigger = { id: '48213' }
+    const graph = { blocks: [{ id: 'a', ref: 'ticket' }], lines: [] }
+    const row = { id: 11, flowId: 3, status: FLOW_RUN_RUNNING, trigger }
+    queue = [[{ id: 5 }], [row]]
+
+    expect(await createItemFlowRun(3, 'ticket:48213', { trigger, graph })).toEqual(row)
+    expect(calls.map(call => call.op)).toEqual(['tx.insert', 'tx.insert'])
+    expect(calls[0].steps.values).toEqual({ flowId: 3, itemKey: 'ticket:48213' })
+    expect(calls[1].steps.values).toEqual({ flowId: 3, status: FLOW_RUN_RUNNING, trigger, graph, isTest: false })
+  })
+
+  it('inserts no run when the item was already claimed', async () => {
+    const graph = { blocks: [{ id: 'a', ref: 'ticket' }], lines: [] }
+    queue = [[]]
+
+    expect(await createItemFlowRun(3, 'ticket:48213', { trigger: { id: '48213' }, graph })).toBeNull()
+    expect(calls.map(call => call.op)).toEqual(['tx.insert'])
+    expect(calls[0].steps.values).toEqual({ flowId: 3, itemKey: 'ticket:48213' })
+  })
 })
 
 describe('createFlowRun', () => {

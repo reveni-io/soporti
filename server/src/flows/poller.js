@@ -1,5 +1,5 @@
 import { answerLateFlowAsks } from '../db/flow-asks.js'
-import { claimFlowItem, releaseFlowItem } from '../db/flow-items.js'
+import { claimFlowItem, isFlowItemClaimed } from '../db/flow-items.js'
 import { listAnsweredFlowRuns } from '../db/flow-runs.js'
 import { findEnabledFlow, listEnabledFlows, setFlowCheckedAt, turnFlowOff } from '../db/flows.js'
 import { FLOW_MAX_RUNNING, FLOW_MAX_TESTING, LLM_CHANNEL_BOTS } from '../constants.js'
@@ -71,11 +71,11 @@ async function countFailure(flow, item, err) {
 
   if (failures < MAX_ITEM_TRIES) {
     itemFailures.set(key, failures)
-    await releaseFlowItem(flow.id, item.key)
 
     return false
   }
 
+  await claimFlowItem(flow.id, item.key)
   itemFailures.delete(key)
   console.error(`[flows] Flow ${flow.id} skips ${item.key} after ${failures} failed tries.`)
   noteGaveUp(flow, item, err)
@@ -125,12 +125,12 @@ export function trackRun(flowId, finished, place = {}) {
 }
 
 async function startItem(flow, source, item) {
-  if (!(await claimFlowItem(flow.id, item.key))) return { shouldGoOn: true, finished: null }
+  if (await isFlowItemClaimed(flow.id, item.key)) return { shouldGoOn: true, finished: null }
 
   try {
     const trigger = await source.readItem(flow.userId, item)
 
-    const { finished } = await startFlowRun(flow, { userId: flow.userId, trigger })
+    const { finished } = await startFlowRun(flow, { userId: flow.userId, trigger, itemKey: item.key })
 
     itemFailures.delete(failureKey(flow, item))
 
