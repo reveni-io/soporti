@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import PullRequestLink from '../PullRequestLink/PullRequestLink.jsx'
 import { describeCommitsSinceReview, describeRound } from '../pull-request-text.js'
 import './PullRequestReviews.css'
 
@@ -20,19 +21,28 @@ export default function PullRequestReviews({ pullRequest, reviews, now }) {
           </li>
         )}
         {reviews.map((review, index) => (
-          <Round key={review.id} round={describeRound(review, { number: reviews.length - index, now })} />
+          <Round
+            key={review.id}
+            reviewId={review.id}
+            pullRequest={pullRequest}
+            round={describeRound(review, { number: reviews.length - index, now })}
+          />
         ))}
       </ol>
     </section>
   )
 }
 
-function Round({ round }) {
+function Round({ round, reviewId, pullRequest }) {
   const { title, when, result, asked, isRecovered } = round
 
   return (
     <li className="pull-request-reviews__round">
-      <p className="pull-request-reviews__name">{title}</p>
+      <p className="pull-request-reviews__name">
+        <PullRequestLink className="pull-request-reviews__link" pullRequest={pullRequest} reviewId={reviewId}>
+          {title}
+        </PullRequestLink>
+      </p>
       {when && (
         <p className="pull-request-reviews__muted">
           {when.text}

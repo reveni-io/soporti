@@ -538,6 +538,7 @@ describe('findReview', () => {
     changedFiles: 9,
     additions: 40,
     deletions: 12,
+    state: 'open',
     prHeadSha: 'b71e04d',
   }
 
@@ -571,7 +572,13 @@ describe('findReview', () => {
 
     expect(calls).toHaveLength(1)
     expect(render(select.steps.where).params).toEqual([40])
-    expect(review).toMatchObject({ id: 40, title: 'Keep the cart scroll', commit: 'b71e04d', changedFiles: 9 })
+    expect(review).toMatchObject({
+      id: 40,
+      title: 'Keep the cart scroll',
+      commit: 'b71e04d',
+      changedFiles: 9,
+      state: 'open',
+    })
     expect(review.steps).toEqual([{ name: 'code', startedAt: '2026-12-31T10:03:00.000Z', durationMs: 4000 }])
     expect(review.passes).toEqual([
       {

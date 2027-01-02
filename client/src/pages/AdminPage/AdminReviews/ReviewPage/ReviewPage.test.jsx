@@ -688,3 +688,100 @@ describe('ReviewPage cancel', () => {
     expect(postCalls()).toHaveLength(1)
   })
 })
+
+describe('ReviewPage gaps', () => {
+  const GAPPED = {
+    ...DONE,
+    state: 'open',
+    passes: [{ ...DONE.passes[0], wrappedUp: true }],
+    gaps: { codeSource: 'default_branch', notReviewed: [] },
+  }
+  const WAITING = { ...ACTIVITY, waiting: [{ reviewId: 41, repoFullName: 'acme/shop', prNumber: 1284 }] }
+
+  function gapsFetch(review) {
+    let hasAsked = false
+
+    return vi.fn(async (url, options) => {
+      if (options?.method === 'POST') {
+        hasAsked = true
+        return respond({ queued: true })
+      }
+      if (url.includes(ACTIVITY_PATH)) return respond(hasAsked ? WAITING : ACTIVITY)
+
+      return respond({ now: SERVER_NOW, review })
+    })
+  }
+
+  it('says what a finished review left out, and asks for a new review that then waits its turn', async () => {
+    global.fetch = gapsFetch(GAPPED)
+
+    render(
+      <MemoryRouter initialEntries={[reviewPath('40')]}>
+        <Routes>
+          <Route
+            path={ROUTES.ADMIN_REVIEW}
+            element={<ReviewPage token={TOKEN} onLogout={vi.fn()} onLabel={vi.fn()} />}
+          />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    const notice = await screen.findByRole('region', { name: 'Two things were left out' })
+
+    expect(
+      within(notice)
+        .getAllByRole('listitem')
+        .map(item => item.textContent)
+    ).toEqual([
+      'Security ran out of turns. The pull request was not fully reviewed.',
+      'The pull request could not be downloaded. Soporti worked with the diff and the default branch.',
+    ])
+
+    await userEvent.click(within(notice).getByRole('button', { name: 'Review again' }))
+
+    expect(await screen.findByText('acme/shop#1284 will be reviewed again.')).toHaveAttribute('role', 'status')
+    expect(postCalls()).toHaveLength(1)
+    expect(postCalls()[0][0]).toContain('/api/admin/reviews/acme/shop/1284/reviews')
+    expect(postCalls()[0][1].headers.Authorization).toBe(`Bearer ${TOKEN}`)
+    await vi.waitFor(() => expect(within(notice).queryByRole('button')).not.toBeInTheDocument())
+  })
+
+  it('does not offer a new review of a merged pull request', async () => {
+    global.fetch = gapsFetch({ ...GAPPED, state: 'merged' })
+
+    render(
+      <MemoryRouter initialEntries={[reviewPath('40')]}>
+        <Routes>
+          <Route
+            path={ROUTES.ADMIN_REVIEW}
+            element={<ReviewPage token={TOKEN} onLogout={vi.fn()} onLabel={vi.fn()} />}
+          />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    const notice = await screen.findByRole('region', { name: 'Two things were left out' })
+
+    expect(within(notice).queryByRole('button')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Review again' })).not.toBeInTheDocument()
+  })
+
+  it('shows no notice for a finished review that left nothing out', async () => {
+    global.fetch = gapsFetch({ ...GAPPED, passes: DONE.passes, gaps: { codeSource: 'pull_request', notReviewed: [] } })
+
+    render(
+      <MemoryRouter initialEntries={[reviewPath('40')]}>
+        <Routes>
+          <Route
+            path={ROUTES.ADMIN_REVIEW}
+            element={<ReviewPage token={TOKEN} onLogout={vi.fn()} onLabel={vi.fn()} />}
+          />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    await screen.findByRole('region', { name: 'From proposed to posted' })
+
+    expect(screen.queryByRole('region', { name: /left out$/ })).not.toBeInTheDocument()
+  })
+})

@@ -134,7 +134,7 @@ function commonFolder(paths) {
   return (sharedLength === -1 ? first : first.slice(0, sharedLength)).join('/')
 }
 
-function namedFolders(paths) {
+export function namedFolders(paths) {
   if (paths.some(path => !path.includes('/'))) return []
 
   const folder = commonFolder(paths)
@@ -165,7 +165,11 @@ export function lensName(lens) {
   return LENS_NAMES[lens] ?? lens
 }
 
-function describePassName(pass) {
+export function hasFixedTarget(lens) {
+  return Boolean(FIXED_TARGETS[lens])
+}
+
+export function describePassName(pass) {
   const name = lensName(pass.lens)
 
   return pass.parts ? `${name}, part ${pass.part} of ${pass.parts}` : name

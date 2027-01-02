@@ -75,3 +75,12 @@
 .pull-request-reviews__mono {
   font-family: var(--font-mono);
 }
+
+.pull-request-reviews__link {
+  font-weight: 600;
+  color: var(--link-color);
+}
+
+.pull-request-reviews__link:hover {
+  color: var(--link-hover);
+}

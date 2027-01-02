@@ -5,6 +5,7 @@ import MissingNotice from '../MissingNotice/MissingNotice.jsx'
 import PullRequestHeader from '../PullRequestHeader/PullRequestHeader.jsx'
 import ReviewDiscarded from '../ReviewDiscarded/ReviewDiscarded.jsx'
 import ReviewFacts from '../ReviewFacts/ReviewFacts.jsx'
+import ReviewGaps from '../ReviewGaps/ReviewGaps.jsx'
 import ReviewOthers from '../ReviewOthers/ReviewOthers.jsx'
 import ReviewPasses from '../ReviewPasses/ReviewPasses.jsx'
 import ReviewResult from '../ReviewResult/ReviewResult.jsx'
@@ -13,6 +14,7 @@ import { useReviewActions } from '../hooks/useReviewActions/useReviewActions.js'
 import { useReviewPage } from '../hooks/useReviewPage/useReviewPage.js'
 import { useSubpageLabel } from '../hooks/useSubpageLabel/useSubpageLabel.js'
 import { describeFacts, describeTimes } from '../review-facts-text.js'
+import { canReviewAgain, describeGaps } from '../review-gaps-text.js'
 import { describeOutcome, describeOutcomeLine } from '../review-page-text.js'
 import { isUnfinished, pullRequestName } from '../review-text.js'
 import './ReviewPage.css'
@@ -47,9 +49,14 @@ export default function ReviewPage({ token, onLogout, onLabel }) {
   const { review, activity } = data
   const outcome = describeOutcome(review, { now, waiting: activity.waiting })
   const times = describeTimes(review)
+  const gaps = describeGaps(review)
 
   function handleCancel() {
     actions.cancel({ ...review, reviewId: review.id }, CANCELLED_TEXT)
+  }
+
+  function handleReviewAgain() {
+    actions.retry(review)
   }
 
   return (
@@ -77,6 +84,14 @@ export default function ReviewPage({ token, onLogout, onLabel }) {
         </p>
       )}
       {(outcome || actions.notice) && <Outcome text={outcome} notice={actions.notice} review={review} />}
+      {gaps && (
+        <ReviewGaps
+          gaps={gaps}
+          canReviewAgain={canReviewAgain(review, activity)}
+          isSending={actions.isSending}
+          onReviewAgain={handleReviewAgain}
+        />
+      )}
       {review.result && <ReviewResult review={review} />}
       <div className="review-page__columns">
         <div className="review-page__main">

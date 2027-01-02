@@ -1,11 +1,12 @@
 import { describe, it, expect } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { formatClock } from '../review-time.js'
 import PullRequestReviews from './PullRequestReviews.jsx'
 
 const NOW = new Date(2027, 0, 2, 14)
 const FINISHED_AT = new Date(2027, 0, 2, 13, 17)
-const PULL_REQUEST = { hasCommitsSinceReview: false, commitsSinceReview: 0 }
+const PULL_REQUEST = { repoFullName: 'acme/shop', prNumber: 1284, hasCommitsSinceReview: false, commitsSinceReview: 0 }
 
 function review(fields) {
   return {
@@ -26,13 +27,15 @@ function review(fields) {
 }
 
 describe('PullRequestReviews', () => {
-  it('lists the reviews from the newest, each with its place, commit, result and who asked, and no link', () => {
+  it('lists the reviews from the newest, each with its place, commit, result and who asked', () => {
     render(
-      <PullRequestReviews
-        pullRequest={PULL_REQUEST}
-        reviews={[review({}), review({ id: 40, found: 4, checkedFixes: 0, kind: 'review_requested' })]}
-        now={NOW}
-      />
+      <MemoryRouter>
+        <PullRequestReviews
+          pullRequest={PULL_REQUEST}
+          reviews={[review({}), review({ id: 40, found: 4, checkedFixes: 0, kind: 'review_requested' })]}
+          now={NOW}
+        />
+      </MemoryRouter>
     )
 
     const rounds = within(screen.getByRole('list')).getAllByRole('listitem')
@@ -42,16 +45,21 @@ describe('PullRequestReviews', () => {
       `Second reviewToday at ${formatClock(FINISHED_AT)}, on 8c1f2ab1 new finding, 1 checked as fixedAsked by marcus-w with a mention. Waited 2 min, took 5 min.`,
       `First reviewToday at ${formatClock(FINISHED_AT)}, on 8c1f2ab4 findingsAsked by marcus-w with a review request. Waited 2 min, took 5 min.`,
     ])
-    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+    expect(screen.getAllByRole('link').map(link => [link.textContent, link.getAttribute('href')])).toEqual([
+      ['Second review', '/admin/reviews/41'],
+      ['First review', '/admin/reviews/40'],
+    ])
   })
 
   it('puts the commits that came after the last review first', () => {
     render(
-      <PullRequestReviews
-        pullRequest={{ hasCommitsSinceReview: true, commitsSinceReview: null }}
-        reviews={[review({})]}
-        now={NOW}
-      />
+      <MemoryRouter>
+        <PullRequestReviews
+          pullRequest={{ ...PULL_REQUEST, hasCommitsSinceReview: true, commitsSinceReview: null }}
+          reviews={[review({})]}
+          now={NOW}
+        />
+      </MemoryRouter>
     )
 
     expect(within(screen.getByRole('list')).getAllByRole('listitem')[0]).toHaveTextContent(
@@ -61,11 +69,13 @@ describe('PullRequestReviews', () => {
 
   it('says a review was recovered from github and leaves out what it never kept', () => {
     render(
-      <PullRequestReviews
-        pullRequest={PULL_REQUEST}
-        reviews={[review({ recovered: true, requestedBy: null, kind: null, startedAt: null })]}
-        now={NOW}
-      />
+      <MemoryRouter>
+        <PullRequestReviews
+          pullRequest={PULL_REQUEST}
+          reviews={[review({ recovered: true, requestedBy: null, kind: null, startedAt: null })]}
+          now={NOW}
+        />
+      </MemoryRouter>
     )
 
     expect(screen.getByRole('listitem')).toHaveTextContent(
@@ -74,7 +84,11 @@ describe('PullRequestReviews', () => {
   })
 
   it('draws nothing without a review', () => {
-    const { container } = render(<PullRequestReviews pullRequest={PULL_REQUEST} reviews={[]} now={NOW} />)
+    const { container } = render(
+      <MemoryRouter>
+        <PullRequestReviews pullRequest={PULL_REQUEST} reviews={[]} now={NOW} />
+      </MemoryRouter>
+    )
 
     expect(container).toBeEmptyDOMElement()
   })
