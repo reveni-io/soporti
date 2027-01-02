@@ -11,6 +11,8 @@ vi.mock('../db/api-keys.js', () => ({ findActiveApiKeyByHash, touchApiKeyLastUse
 const RESOURCE = 'https://soporti.test/api/mcp'
 const RESOURCE_METADATA_URL = 'https://soporti.test/.well-known/oauth-protected-resource/api/mcp'
 
+const REFUSAL = 'API keys cannot do this.'
+
 vi.mock('../oauth/metadata.js', () => ({
   mcpResourceUri: () => RESOURCE,
   protectedResourceMetadataUrl: () => RESOURCE_METADATA_URL,
@@ -20,6 +22,7 @@ const {
   createImpersonationSession,
   createSession,
   getSessionUser,
+  refuseApiKeys,
   refuseWhileImpersonating,
   requireAuth,
   requireAdmin,
@@ -205,6 +208,28 @@ describe('refuseWhileImpersonating', () => {
     const next = vi.fn()
 
     refuseWhileImpersonating(mockReq({ user: sampleUser }), mockRes(), next)
+
+    expect(next).toHaveBeenCalledTimes(1)
+    expect(next).toHaveBeenCalledWith()
+  })
+})
+
+describe('refuseApiKeys', () => {
+  it('refuses a request made with an API key with 403 and the reason it is given', () => {
+    const res = mockRes()
+    const next = vi.fn()
+
+    refuseApiKeys(REFUSAL)(mockReq({ apiKey: { id: 9, sources: [] } }), res, next)
+
+    expect(res.statusCode).toBe(403)
+    expect(res._json).toEqual({ error: REFUSAL })
+    expect(next).not.toHaveBeenCalled()
+  })
+
+  it('lets a request made with a session through', () => {
+    const next = vi.fn()
+
+    refuseApiKeys(REFUSAL)(mockReq({ user: sampleUser }), mockRes(), next)
 
     expect(next).toHaveBeenCalledTimes(1)
     expect(next).toHaveBeenCalledWith()

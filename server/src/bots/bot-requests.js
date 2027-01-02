@@ -8,6 +8,7 @@ import { appendToBotChat, buildBotTurnItems } from './bot-chat.js'
 import { describeRoutineSchedule, describeRunTime } from './routines.js'
 
 const FAILURE_CONTENT = 'I could not handle this request.'
+const READ_ONLY_OUTPUT = 'text'
 
 const ROUTINE_FIELDS = [
   { label: 'Title', read: routine => routine.title },
@@ -121,7 +122,7 @@ function recordInBackground(conversationStore, request, outcome) {
 }
 
 async function runRequestAgent(request) {
-  const { bot, userId, timezone, requester, message, conversation, changes, canWriteMemory } = request
+  const { bot, userId, timezone, requester, message, conversation, changes, isReadOnly, canWriteMemory } = request
   const customInstructions = await loadCustomInstructions(userId)
 
   return runUnattended(
@@ -134,14 +135,22 @@ async function runRequestAgent(request) {
       customInstructions,
       input: buildBotRequestTurn({ requester, message }),
       question: message,
-      handlingRequest: { onRoutineChanged: change => changes.push(change) },
-      canWriteMemory,
+      handlingRequest: isReadOnly ? null : { onRoutineChanged: change => changes.push(change) },
+      readOnlyOutputType: isReadOnly ? READ_ONLY_OUTPUT : null,
+      canWriteMemory: isReadOnly ? false : canWriteMemory,
     },
     { conversationId: conversation.conversationId }
   )
 }
 
-export async function askBot({ userId, timezone, from, canWriteMemory, botId, message }, conversationStore) {
+function recordUnlessSilent(conversationStore, request, outcome) {
+  if (request.isRecorded) recordInBackground(conversationStore, request, outcome)
+}
+
+export async function askBot(
+  { userId, timezone, from, canWriteMemory, botId, message, isReadOnly = false, isRecorded = true },
+  conversationStore
+) {
   const bot = await getBot(botId, userId)
   if (!bot) throw new Error(`Bot ${botId} was not found.`)
 
@@ -156,15 +165,17 @@ export async function askBot({ userId, timezone, from, canWriteMemory, botId, me
     requester: describeRequester(from),
     startedAt: new Date(),
     changes: [],
+    isReadOnly,
+    isRecorded,
   }
 
   try {
     const outcome = await runRequestAgent(request)
-    recordInBackground(conversationStore, request, outcome)
+    recordUnlessSilent(conversationStore, request, outcome)
 
     return { answer: outcome.answer }
   } catch (err) {
-    recordInBackground(conversationStore, request, null)
+    recordUnlessSilent(conversationStore, request, null)
     throw err
   }
 }

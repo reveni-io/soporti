@@ -105,6 +105,10 @@
   text-transform: uppercase;
 }
 
+.sidebar-nav__count {
+  font-weight: 600;
+}
+
 @keyframes sidebar-nav-live {
   0% {
     box-shadow: 0 0 0 0 rgba(var(--green-bright-rgb), 0.55);

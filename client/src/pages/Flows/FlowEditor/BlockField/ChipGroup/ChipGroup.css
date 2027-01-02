@@ -1,0 +1,16 @@
+.chip-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp1);
+}
+
+.chip-group__chip {
+  cursor: pointer;
+}
+
+.chip-group__chip[aria-pressed='true'] {
+  color: var(--text-on-emphasis);
+  background-color: var(--bg-emphasis);
+  border-color: var(--bg-emphasis);
+}

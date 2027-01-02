@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { GMAIL_NOT_FROM_ME } from '../constants.js'
 
 vi.mock('../gmail/client.js', () => ({
   MAX_LIST_RESULTS: 500,
@@ -11,6 +12,7 @@ const { getThread, listMessageRefs, threadLink } = await import('../gmail/client
 const { describeItem, findCandidates, linkRef, readItem, recheckCandidate } = await import('./gmail-input.js')
 
 const SINCE = new Date('2026-12-15T08:00:00Z')
+const LEGAL_SINCE_QUERY = `(label:legal) after:1797321600 ${GMAIL_NOT_FROM_ME}`
 const SETTINGS = { source: 'gmail', mode: 'each', query: 'label:legal' }
 
 function thread(threadId, messageIds, extra = {}) {
@@ -48,15 +50,35 @@ describe('gmail input', () => {
         { key: 'gmail:t2:m2', ref: 't2' },
       ],
       notices: [],
+      isTruncated: false,
       uncheckedSince: null,
     })
     expect(listMessageRefs).toHaveBeenCalledTimes(1)
     expect(listMessageRefs).toHaveBeenCalledWith(7, {
-      query: '(label:legal) after:1797321600 -from:me',
+      query: LEGAL_SINCE_QUERY,
       cursor: null,
       isBulk: true,
     })
     expect(getThread).not.toHaveBeenCalled()
+  })
+
+  it('keeps every email of a thread when asked to, so a flow runs on each new email', async () => {
+    listMessageRefs.mockResolvedValue({
+      refs: [
+        { id: 'm3', threadId: 't1' },
+        { id: 'm2', threadId: 't2' },
+        { id: 'm1', threadId: 't1' },
+      ],
+      nextCursor: null,
+    })
+
+    const found = await findCandidates(7, SETTINGS, { since: SINCE, isEveryMessage: true })
+
+    expect(found.candidates).toEqual([
+      { key: 'gmail:t1:m3', ref: 't1' },
+      { key: 'gmail:t2:m2', ref: 't2' },
+      { key: 'gmail:t1:m1', ref: 't1' },
+    ])
   })
 
   it('follows the list pages until there are no more', async () => {
@@ -77,6 +99,17 @@ describe('gmail input', () => {
     const found = await findCandidates(7, SETTINGS, { since: SINCE })
 
     expect(listMessageRefs).toHaveBeenCalledTimes(10)
+    expect(listMessageRefs).toHaveBeenNthCalledWith(1, 7, {
+      query: LEGAL_SINCE_QUERY,
+      cursor: null,
+      isBulk: true,
+    })
+    expect(listMessageRefs).toHaveBeenLastCalledWith(7, {
+      query: LEGAL_SINCE_QUERY,
+      cursor: 'more',
+      isBulk: true,
+    })
+    expect(found.isTruncated).toBe(true)
     expect(found.notices).toEqual([
       'More than 5,000 emails match the search since the last run: only the newest ones were checked.',
     ])

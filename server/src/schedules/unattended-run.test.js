@@ -141,6 +141,24 @@ describe('runUnattended', () => {
     expect(result.finalOutput).toEqual({ tickets: [] })
   })
 
+  it('runs a copy of the agent with no tools at all when the task asks for none', async () => {
+    const bare = { name: 'bare agent' }
+    const clone = vi.fn().mockReturnValue(bare)
+    createAgent.mockResolvedValue({
+      name: 'agent',
+      tools: [{ name: 'zendesk_get_ticket' }, { name: 'gmail_search' }],
+      clone,
+    })
+    const schema = { parse: vi.fn() }
+    run.mockResolvedValue({ finalOutput: { reply: 'Shorter.' }, newItems: [] })
+
+    await runUnattended({ ...TASK, readOnlyOutputType: schema, hasNoTools: true })
+
+    expect(clone).toHaveBeenCalledTimes(1)
+    expect(clone).toHaveBeenCalledWith({ tools: [], outputType: schema })
+    expect(run.mock.calls[0][0]).toBe(bare)
+  })
+
   it('returns the bare answer apart from the text with the consulted sources', async () => {
     const outcome = await runUnattended(TASK)
 

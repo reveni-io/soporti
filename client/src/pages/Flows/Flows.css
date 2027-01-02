@@ -1,0 +1,56 @@
+.flows__tile {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--sp8);
+  height: var(--sp8);
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+  background-color: var(--bg-subtle);
+}
+
+.flows__tile--start {
+  color: var(--green-bright);
+  background-color: var(--green-deep);
+}
+
+.flows__tile--think {
+  background-color: var(--bg-accent-subtle);
+}
+
+.flows__tile--decide {
+  background-color: var(--bg-subtle);
+}
+
+.flows__tile--pause {
+  color: var(--warning-text);
+  background-color: var(--warning-bg);
+}
+
+.flows__tile--do {
+  background-color: var(--bg-app);
+}
+
+.flows__text,
+.flows__values {
+  margin: 0;
+  padding: var(--sp3);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.flows__values {
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+}
+
+.react-flow.flows__diagram {
+  --xy-edge-stroke-default: var(--flow-line);
+  --xy-connectionline-stroke-default: var(--flow-line);
+}
+
+.flows__line--back path {
+  stroke-dasharray: 6 6;
+}

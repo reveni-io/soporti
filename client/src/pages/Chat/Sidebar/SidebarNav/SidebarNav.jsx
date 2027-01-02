@@ -12,6 +12,7 @@ function navLinkClassName({ isActive }) {
 export default function SidebarNav({
   isVideoGenerating,
   hasUnreadBots = false,
+  flowAsksWaiting = 0,
   wrappedYear = null,
   isWrappedNew = false,
   onOpenArtifacts,
@@ -41,6 +42,15 @@ export default function SidebarNav({
         <Icon name="clock" size={NAV_ICON_SIZE} className="sidebar-nav__icon" />
         Scheduled queries
       </NavLink>
+      <Link className="sidebar-nav__item" to={ROUTES.FLOWS}>
+        <Icon name="subagents" size={NAV_ICON_SIZE} className="sidebar-nav__icon" />
+        Flows
+        {flowAsksWaiting > 0 && (
+          <span className="sidebar-nav__badge sidebar-nav__count" aria-label={`${flowAsksWaiting} waiting for you`}>
+            {flowAsksWaiting}
+          </span>
+        )}
+      </Link>
       {wrappedYear !== null && (
         <Link className="sidebar-nav__item" to={ROUTES.WRAPPED}>
           <Icon name="spark" size={NAV_ICON_SIZE} className="sidebar-nav__icon" />

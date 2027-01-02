@@ -17,15 +17,23 @@ import {
   removeGoogleConnection,
   saveGoogleConnection,
 } from '../google-workspace/settings.js'
-import { refuseWhileImpersonating } from '../middleware/auth.js'
+import { refuseApiKeys, refuseWhileImpersonating } from '../middleware/auth.js'
 import { listViews as listZendeskViews } from '../zendesk/client.js'
+import { listTeams as listShortcutTeams } from '../shortcut/client.js'
+import { isShortcutConfigured } from '../shortcut/settings.js'
+import { listUsableGuards } from '../guards/registry.js'
 import { MAX_GOOGLE_CODE_LENGTH, MAX_INSTRUCTIONS_LENGTH } from '../constants.js'
 
 const router = Router()
 
 const ZENDESK_NOT_CONNECTED_ERROR = 'Zendesk is not connected.'
+const SHORTCUT_NOT_SET_UP_ERROR = 'Shortcut is not set up. An admin can add its token in /admin.'
 const GOOGLE_NO_REFRESH_TOKEN_ERROR = 'Google did not grant offline access. Connect Google again.'
 const GOOGLE_NO_WORKSPACE_SCOPE_ERROR = 'Google did not grant access to Gmail or Calendar. Allow at least one of them.'
+
+const FLOW_LISTS_REFUSED = 'API keys cannot read what flows pick from.'
+
+const refuseFlowListsToApiKeys = refuseApiKeys(FLOW_LISTS_REFUSED)
 
 function parseGoogleConnectionCode(body) {
   const code = body?.code
@@ -191,6 +199,30 @@ router.get('/zendesk/views', async (req, res) => {
   } catch (err) {
     console.error('Failed to list the Zendesk views:', err)
     res.status(500).json({ error: 'Failed to load the Zendesk views.' })
+  }
+})
+
+router.get('/shortcut/teams', refuseFlowListsToApiKeys, async (_req, res) => {
+  try {
+    if (!(await isShortcutConfigured())) return res.status(404).json({ error: SHORTCUT_NOT_SET_UP_ERROR })
+
+    const { teams } = await listShortcutTeams()
+
+    res.json({ teams })
+  } catch (err) {
+    console.error('Failed to list the Shortcut teams:', err)
+    res.status(500).json({ error: 'Failed to load the Shortcut teams.' })
+  }
+})
+
+router.get('/guards', refuseFlowListsToApiKeys, async (_req, res) => {
+  try {
+    const guards = await listUsableGuards()
+
+    res.json({ guards: guards.map(({ id, name }) => ({ id, name })) })
+  } catch (err) {
+    console.error('Failed to list the guards:', err)
+    res.status(500).json({ error: 'Failed to load the guards.' })
   }
 })
 

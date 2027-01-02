@@ -466,7 +466,7 @@ async function toWrittenStory(story) {
   }
 }
 
-export async function createStory({
+export async function postStory({
   name,
   description,
   storyType,
@@ -484,7 +484,7 @@ export async function createStory({
   ])
   const workflowStateId = await resolveInitialStateId(team, state)
 
-  const created = await request('POST', '/stories', {
+  return request('POST', '/stories', {
     name: redactSecrets(name),
     description: redactSecrets(description),
     story_type: storyType,
@@ -495,8 +495,10 @@ export async function createStory({
     ...(epicId ? { epic_id: epicId } : {}),
     ...(iterationId ? { iteration_id: iterationId } : {}),
   })
+}
 
-  return toWrittenStory(created)
+export async function createStory(fields) {
+  return toWrittenStory(await postStory(fields))
 }
 
 export async function updateStory(
@@ -528,19 +530,22 @@ export async function updateStory(
   return toWrittenStory(updated)
 }
 
-export async function addComment({ storyId, text, authorId = null }) {
+export async function postComment({ storyId, text, authorId = null }) {
   const author = authorId ? await requireMember(authorId) : null
 
-  const comment = await request('POST', `/stories/${storyId}/comments`, {
+  return request('POST', `/stories/${storyId}/comments`, {
     text: redactSecrets(text),
     ...(author ? { author_id: author.id } : {}),
   })
+}
 
+export async function addComment(fields) {
+  const comment = await postComment(fields)
   const members = await getMembers()
 
   return {
     id: comment.id,
-    story_id: storyId,
+    story_id: fields.storyId,
     author: members.get(comment.author_id)?.name || null,
     app_url: comment.app_url || null,
   }

@@ -1,3 +1,6 @@
+export const FLOW_ID_PARAM = ':flowId'
+export const FLOW_ASK_ID_PARAM = ':askId'
+
 export const ROUTES = {
   LANDING: '/',
   LOGIN: '/login',
@@ -33,4 +36,8 @@ export const ROUTES = {
   ANALYTICS: '/analytics',
   ANALYTICS_DASHBOARD: '/analytics/:dashboardId',
   WRAPPED: '/wrapped',
+  FLOWS: '/flows',
+  FLOW: `/flows/${FLOW_ID_PARAM}`,
+  FLOW_RUNS: `/flows/${FLOW_ID_PARAM}/runs`,
+  FLOW_ASK: `/flows/asks/${FLOW_ASK_ID_PARAM}`,
 }

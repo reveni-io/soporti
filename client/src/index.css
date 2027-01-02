@@ -121,6 +121,28 @@
   --bots-panel-width: 17rem;
   --schedules-panel-width: 20rem;
   --schedule-editor-width: 46rem;
+  --run-values-panel-width: 25rem;
+  --block-inspector-panel-width: 22.5rem;
+  --block-palette-panel-width: 22rem;
+  --test-bar-panel-width: 26rem;
+  --flow-switcher-menu-width: 20rem;
+  --flow-switcher-menu-max-height: 24rem;
+  --flow-ask-content-width: 42rem;
+  --flow-ask-panel-min-width: 15rem;
+  --flow-ask-quote-max-height: 12rem;
+  --send-back-input-width: 16rem;
+  --flow-name-input-width: 24rem;
+  --flow-canvas-stacked-height: 35rem;
+  --waiting-ask-text-width: 24rem;
+  --run-diagram-height: 20rem;
+  --run-now-ticket-width: 14rem;
+  --go-on-text-basis: 20rem;
+  --answer-form-action-basis: 8rem;
+  --flow-block-width: 13rem;
+  --flow-list-intro-width: 22rem;
+  --flow-list-text-width: 36rem;
+  --flow-list-content-width: 66rem;
+  --flow-template-min-width: 16rem;
   --export-progress-width: 14.5rem;
   --video-chat-min-width: 21rem;
   --sidebar-drawer-width: min(22rem, 88vw);
@@ -222,6 +244,10 @@
   --border-strong: var(--border-high);
   --border-hover: var(--green-mid);
 
+  --flow-block-bg: var(--white);
+  --flow-block-border: #7d8d7d;
+  --flow-line: #7d8d7d;
+
   --warning-text: var(--orange-900);
   --warning-bg: var(--orange-50);
   --warning-border: var(--orange-300);
@@ -283,6 +309,10 @@
   --border-default: #213021;
   --border-strong: #324632;
   --border-hover: #557055;
+
+  --flow-block-bg: #203020;
+  --flow-block-border: #5f7a5f;
+  --flow-line: #6a856a;
 
   --warning-text: #f5ab72;
   --warning-bg: rgba(var(--orange-500-rgb), 0.12);

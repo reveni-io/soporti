@@ -1,6 +1,13 @@
 import { SCHEDULE_INPUT_ZENDESK } from '../constants.js'
 import { mapWithConcurrency } from '../review/concurrency.js'
-import { getLatestComment, getTicket, listViewTickets, searchTickets, ticketLink } from '../zendesk/client.js'
+import {
+  getLatestComment,
+  getCommentsSince,
+  getTicket,
+  listViewTickets,
+  searchTickets,
+  ticketLink,
+} from '../zendesk/client.js'
 import { buildItemKey, messageIdOf } from './input-keys.js'
 
 const MAX_VIEW_PAGES = 10
@@ -19,7 +26,7 @@ function toCandidate(ticketId, comment) {
   return { key: buildItemKey(SCHEDULE_INPUT_ZENDESK, ticketId, comment.id), ref: String(ticketId) }
 }
 
-function isCustomerComment(comment) {
+export function isCustomerComment(comment) {
   return Boolean(comment?.public) && comment.authorRole === CUSTOMER_ROLE
 }
 
@@ -47,15 +54,27 @@ async function readView(userId, view, filters) {
   }
 }
 
-async function checkTicket(userId, ticket, since) {
-  try {
-    const comment = await getLatestComment(userId, ticket.id)
-    if (!isCustomerComment(comment) || new Date(comment.createdAt) < since) return {}
+async function findLatestIfCustomer(userId, ticketId) {
+  const comment = await getLatestComment(userId, ticketId)
 
-    return { candidate: toCandidate(ticket.id, comment) }
+  return isCustomerComment(comment) ? [comment] : []
+}
+
+async function findCustomerComments(userId, ticketId, since) {
+  const comments = await getCommentsSince(userId, ticketId, since)
+
+  return comments.filter(isCustomerComment).reverse()
+}
+
+async function checkTicket(userId, ticket, { since, findComments }) {
+  try {
+    const comments = await findComments(userId, ticket.id, since)
+    const fresh = comments.filter(comment => new Date(comment.createdAt) >= since)
+
+    return { candidates: fresh.map(comment => toCandidate(ticket.id, comment)) }
   } catch (err) {
     console.error(`[schedules] Failed to check Zendesk ticket ${ticket.id} for an input:`, err.message)
-    return { uncheckedSince: new Date(ticket.updatedAt) }
+    return { uncheckedSince: since }
   }
 }
 
@@ -79,22 +98,31 @@ function earliest(dates) {
   return new Date(Math.min(...dates.map(date => date.getTime())))
 }
 
-export async function findCandidates(userId, settings, { since }) {
+async function collectCandidates(userId, settings, { since, findComments }) {
   const filters = { statuses: settings.statuses, since }
   const views = []
   for (const view of settings.views) views.push(await readView(userId, view, filters))
 
   const checks = await mapWithConcurrency(uniqueTickets(views), CHECK_CONCURRENCY, ticket => {
-    return checkTicket(userId, ticket, since)
+    return checkTicket(userId, ticket, { since, findComments })
   })
   const unchecked = checks.filter(check => check.uncheckedSince).map(check => check.uncheckedSince)
   const notices = settings.views.filter((_, index) => views[index].truncated).map(truncationNotice)
 
   return {
-    candidates: checks.filter(check => check.candidate).map(check => check.candidate),
+    candidates: checks.flatMap(check => check.candidates ?? []),
     notices: unchecked.length > 0 ? [...notices, uncheckedNotice(unchecked.length)] : notices,
+    isTruncated: notices.length > 0,
     uncheckedSince: earliest(unchecked),
   }
+}
+
+export function findCandidates(userId, settings, { since }) {
+  return collectCandidates(userId, settings, { since, findComments: findLatestIfCustomer })
+}
+
+export function findCustomerMessages(userId, settings, { since }) {
+  return collectCandidates(userId, settings, { since, findComments: findCustomerComments })
 }
 
 export async function recheckCandidate(userId, row) {

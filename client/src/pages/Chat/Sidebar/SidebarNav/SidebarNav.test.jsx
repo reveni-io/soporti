@@ -2,7 +2,11 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
+import { ROUTES } from '../../../../router/constants.js'
 import SidebarNav from './SidebarNav.jsx'
+
+const FLOWS_LINK_RE = /^Flows/
+const WAITING_FOR_YOU_RE = /waiting for you/
 
 describe('SidebarNav', () => {
   it('opens the artifacts', async () => {
@@ -34,6 +38,14 @@ describe('SidebarNav', () => {
     })
 
     expect(screen.getByRole('link', { name: 'Analytics' })).toHaveAttribute('href', '/analytics')
+  })
+
+  it('links to the flows', () => {
+    render(<SidebarNav isVideoGenerating={false} onOpenArtifacts={vi.fn()} />, {
+      wrapper: MemoryRouter,
+    })
+
+    expect(screen.getByRole('link', { name: 'Flows' })).toHaveAttribute('href', ROUTES.FLOWS)
   })
 
   it('links to the videos without a mark when nothing is being generated', () => {
@@ -128,5 +140,25 @@ describe('SidebarNav', () => {
     )
 
     expect(screen.queryByRole('link', { name: /Wrapped/ })).toBeNull()
+  })
+
+  it('counts what the flows are waiting for next to the flows link', () => {
+    const { rerender } = render(
+      <MemoryRouter>
+        <SidebarNav isVideoGenerating={false} flowAsksWaiting={2} onOpenArtifacts={vi.fn()} />
+      </MemoryRouter>
+    )
+
+    expect(screen.getByRole('link', { name: FLOWS_LINK_RE })).toContainElement(
+      screen.getByLabelText('2 waiting for you')
+    )
+
+    rerender(
+      <MemoryRouter>
+        <SidebarNav isVideoGenerating={false} onOpenArtifacts={vi.fn()} />
+      </MemoryRouter>
+    )
+
+    expect(screen.queryByLabelText(WAITING_FOR_YOU_RE)).toBeNull()
   })
 })

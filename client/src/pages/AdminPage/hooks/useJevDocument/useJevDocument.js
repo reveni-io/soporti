@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { CONFLICT_STATUS } from '../../../../constants.js'
 import { getJevDocument, isUnauthorized, saveJevDocument } from '../../../../services/services.js'
-
-const CONFLICT_STATUS = 409
 
 export function useJevDocument(token, id, onLogout) {
   const [document, setDocument] = useState(null)

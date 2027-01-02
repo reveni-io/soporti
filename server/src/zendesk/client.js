@@ -5,6 +5,7 @@ import { getZendeskConnection, isZendeskConfigured } from './settings.js'
 const REQUEST_TIMEOUT_MS = 15_000
 const PAGE_SIZE = 100
 const MAX_COMMENT_PAGES = 5
+const TICKET_COMMENT_LIMIT = 5000
 const MAX_VIEW_PAGES = 5
 const MAX_SEARCH_PAGE = 10
 const SEARCH_PAGE_LIMIT_ERROR =
@@ -38,6 +39,10 @@ async function describeFailure(res, path) {
   return `Zendesk API ${path} failed (${res.status}): ${text}`
 }
 
+async function requestFailure(res, path) {
+  return Object.assign(new Error(await describeFailure(res, path)), { status: res.status })
+}
+
 async function request(connection, path, { method = 'GET', body } = {}) {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
@@ -54,7 +59,7 @@ async function request(connection, path, { method = 'GET', body } = {}) {
       ...(body ? { body: JSON.stringify(body) } : {}),
     })
 
-    if (!res.ok) throw new Error(await describeFailure(res, path))
+    if (!res.ok) throw await requestFailure(res, path)
 
     return res.json()
   } finally {
@@ -75,13 +80,15 @@ async function requireConnection(userId) {
   return connection
 }
 
+export class TicketReferenceError extends Error {}
+
 function parseTicketId(reference, subdomain) {
   const raw = String(reference ?? '').trim()
 
   const urlMatch = raw.match(TICKET_URL_RE)
   if (urlMatch) {
     if (urlMatch[1].toLowerCase() !== subdomain) {
-      throw new Error(
+      throw new TicketReferenceError(
         `That ticket belongs to ${urlMatch[1]}.zendesk.com, but this connection is ${subdomain}.zendesk.com.`
       )
     }
@@ -91,7 +98,7 @@ function parseTicketId(reference, subdomain) {
   const idMatch = raw.match(TICKET_ID_RE)
   if (idMatch) return idMatch[1]
 
-  throw new Error(`"${raw}" is neither a Zendesk ticket id nor a ticket url.`)
+  throw new TicketReferenceError(`"${raw}" is neither a Zendesk ticket id nor a ticket url.`)
 }
 
 function pagePath(path, cursor) {
@@ -165,16 +172,60 @@ async function fetchComments(connection, ticketId) {
   return { comments, users, capped }
 }
 
-export async function getLatestComment(userId, ticketId) {
+async function fetchNewestComments(userId, ticketId, count) {
   const connection = await requireConnection(userId)
   const data = await request(
     connection,
-    `/tickets/${ticketId}/comments.json?include=users&sort=-created_at&page[size]=1`
+    `/tickets/${ticketId}/comments.json?include=users&sort=-created_at&page[size]=${count}`
   )
-  const [comment] = data.comments || []
-  if (!comment) return null
+  const users = indexUsers(data.users)
 
-  return toComment(comment, indexUsers(data.users))
+  return (data.comments || []).map(comment => toComment(comment, users))
+}
+
+export async function getLatestComment(userId, ticketId) {
+  const [comment] = await fetchNewestComments(userId, ticketId, 1)
+
+  return comment ?? null
+}
+
+export function getNewestComments(userId, ticketId, count = PAGE_SIZE) {
+  return fetchNewestComments(userId, ticketId, count)
+}
+
+async function* newestCommentPages(userId, ticketId) {
+  const connection = await requireConnection(userId)
+  const path = `/tickets/${ticketId}/comments.json?include=users&sort=-created_at`
+
+  for await (const page of paginate(connection, path, TICKET_COMMENT_LIMIT / PAGE_SIZE)) {
+    const users = indexUsers(page.data.users)
+
+    yield (page.data.comments || []).map(comment => toComment(comment, users))
+  }
+}
+
+export async function findComment(userId, ticketId, commentId) {
+  for await (const comments of newestCommentPages(userId, ticketId)) {
+    const comment = comments.find(candidate => String(candidate.id) === String(commentId))
+
+    if (comment) return comment
+  }
+
+  return null
+}
+
+export async function getCommentsSince(userId, ticketId, since) {
+  const found = []
+
+  for await (const comments of newestCommentPages(userId, ticketId)) {
+    const fresh = comments.filter(comment => new Date(comment.createdAt) >= since)
+
+    found.push(...fresh)
+
+    if (fresh.length < comments.length) break
+  }
+
+  return found
 }
 
 export async function getTicket(userId, reference) {

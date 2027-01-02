@@ -30,6 +30,7 @@ vi.mock('./middleware/auth.js', () => ({
   requireAdmin: vi.fn((_req, _res, next) => next()),
   createSession: vi.fn(() => 'valid-token-123'),
   refuseWhileImpersonating: vi.fn((_req, _res, next) => next()),
+  refuseApiKeys: vi.fn(() => (_req, _res, next) => next()),
 }))
 
 vi.mock('./langfuse/tracing.js', () => ({
@@ -48,6 +49,8 @@ vi.mock('./db/leader-lock.js', () => ({
 vi.mock('./db/users.js', () => ({
   countAdmins: vi.fn().mockResolvedValue(1),
 }))
+
+vi.mock('./flows/poller.js', () => ({ startFlowPoller: vi.fn().mockResolvedValue(undefined), stopFlowPoller: vi.fn() }))
 
 vi.mock('./video/storyboard.js', () => {
   return { recoverInterruptedDrafts: vi.fn().mockResolvedValue(0) }
@@ -239,6 +242,13 @@ describe('index.js app setup', () => {
       const { startVideoRunner } = await import('./video/runner.js')
 
       await vi.waitFor(() => expect(startVideoRunner).toHaveBeenCalledTimes(1))
+    })
+
+    it('starts the flow poller when the server boots', async () => {
+      const { startFlowPoller } = await import('./flows/poller.js')
+
+      await vi.waitFor(() => expect(startFlowPoller).toHaveBeenCalledTimes(1))
+      expect(startFlowPoller).toHaveBeenCalledWith()
     })
 
     it('fails the chart generations a restart interrupted', async () => {

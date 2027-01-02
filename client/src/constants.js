@@ -1,3 +1,6 @@
+const FLOW_TIME_TEN_MINUTES = 'ten_minutes'
+const FLOW_TIME_WEEK = 'week'
+
 export const YOLO_SOURCE = 'yolo'
 
 export const BROWSER_TIMEZONE = Intl.DateTimeFormat().resolvedOptions().timeZone
@@ -8,6 +11,8 @@ export const SHARED_PARAM = 'shared'
 
 export const SHARE_CACHE_NAME = 'soporti-share-target'
 export const SHARE_PAYLOAD_PATH = '/share-target/payload'
+
+export const CONFLICT_STATUS = 409
 
 const SKILL_NAME_CHARS = '[a-z0-9-]'
 
@@ -76,6 +81,107 @@ export const SCHEDULE_MONTHLY = 'monthly'
 export const SCHEDULE_WEEKDAYS = 'weekdays'
 export const SCHEDULE_ONCE = 'once'
 
+export const FLOW_ZENDESK_TICKETS_BLOCK = 'zendesk_tickets'
+export const FLOW_GMAIL_EMAILS_BLOCK = 'gmail_emails'
+export const FLOW_SCHEDULE_BLOCK = 'schedule'
+export const FLOW_AGENT_BLOCK = 'agent'
+export const FLOW_WAIT_BLOCK = 'wait'
+export const FLOW_BOT_BLOCK = 'bot'
+export const FLOW_CONDITION_BLOCK = 'condition'
+export const FLOW_GUARD_BLOCK = 'guard'
+export const FLOW_APPROVAL_BLOCK = 'approval'
+export const FLOW_QUESTION_BLOCK = 'question'
+export const FLOW_SLACK_MESSAGE_BLOCK = 'slack_message'
+export const FLOW_ZENDESK_NOTE_BLOCK = 'zendesk_note'
+export const FLOW_SHORTCUT_STORY_BLOCK = 'shortcut_story'
+export const FLOW_GMAIL_REPLY_BLOCK = 'gmail_reply'
+export const FLOW_GMAIL_LABEL_BLOCK = 'gmail_label'
+
+export const FLOW_OPERATOR_IS = 'is'
+export const FLOW_OPERATOR_IS_NOT = 'is_not'
+export const FLOW_OPERATOR_CONTAINS = 'contains'
+
+export const FLOW_START_KIND = 'start'
+export const FLOW_THINK_KIND = 'think'
+export const FLOW_DECIDE_KIND = 'decide'
+export const FLOW_PAUSE_KIND = 'pause'
+export const FLOW_DO_KIND = 'do'
+
+export const FLOW_ZENDESK_TICKETS_TITLE = 'Zendesk tickets'
+export const FLOW_NEW_EMAILS_TITLE = 'New emails'
+
+export const FLOW_TEXT_FIELD = 'text'
+export const FLOW_TIME_FIELD = 'time'
+export const FLOW_AREA_FIELD = 'area'
+export const FLOW_PICK_FIELD = 'pick'
+export const FLOW_REF_FIELD = 'ref'
+export const FLOW_DAY_FIELD = 'day'
+export const FLOW_VIEW_FIELD = 'view'
+export const FLOW_BOT_FIELD = 'bot'
+export const FLOW_TEAM_FIELD = 'team'
+export const FLOW_GUARD_FIELD = 'guard'
+export const FLOW_SOURCES_FIELD = 'sources'
+export const FLOW_OUTPUTS_FIELD = 'outputs'
+
+export const FLOW_OUT_PORT = 'out'
+export const FLOW_SPENT_PORT = 'spent'
+export const FLOW_YES_PORT = 'yes'
+export const FLOW_NO_PORT = 'no'
+export const FLOW_AGAIN_PORT = 'again'
+export const FLOW_PASS_PORT = 'pass'
+export const FLOW_WARN_PORT = 'warn'
+
+export const FLOW_INTEGRATION_PREFIX = 'integration:'
+
+export const FLOW_TICKET_MODE = 'ticket'
+export const FLOW_THREAD_MODE = 'thread'
+export const FLOW_EACH_MESSAGE_MODE = 'message'
+
+export const FLOW_GMAIL_SEND = 'send'
+export const FLOW_GMAIL_DRAFT = 'draft'
+
+export const FLOW_SHORTCUT_BUG = 'bug'
+export const FLOW_SHORTCUT_FEATURE = 'feature'
+export const FLOW_SHORTCUT_COMMENT = 'comment'
+
+export const FLOW_RUN_RUNNING = 'running'
+export const FLOW_RUN_WAITING = 'waiting'
+export const FLOW_RUN_DONE = 'done'
+export const FLOW_RUN_STOPPED = 'stopped'
+export const FLOW_RUN_FAILED = 'failed'
+
+export const FLOW_RUN_LABELS = {
+  [FLOW_RUN_RUNNING]: 'Running',
+  [FLOW_RUN_WAITING]: 'Waiting',
+  [FLOW_RUN_DONE]: 'Done',
+  [FLOW_RUN_STOPPED]: 'Stopped',
+  [FLOW_RUN_FAILED]: 'Failed',
+}
+
+export const FLOW_ASK_APPROVAL = 'approval'
+export const FLOW_ASK_QUESTION = 'question'
+export const FLOW_WAITING_FOR_YOU = 'Waiting for you'
+
+export const FLOW_VIEW_EDITOR = 'editor'
+export const FLOW_VIEW_RUNS = 'runs'
+export const FLOW_VIEW_ASK = 'ask'
+
+export const FLOW_RUN_PARAM = 'run'
+
+export const FLOW_FIRST_DAY = 1
+
+export const FLOW_DEFAULT_TRIES = 2
+
+export const FLOW_SAVE_DELAY_MS = 700
+
+export const FLOW_CHANGE_KEY_PREFIX = 'change:'
+
+export const FLOW_KEEPALIVE_MAX_BYTES = 65_536
+
+export const FLOW_NAME_PATTERN = '[a-z][a-z0-9_]{0,29}'
+export const FLOW_REFERENCE_PREFIX = '@'
+export const FLOW_REFERENCE_PATTERN = `${FLOW_REFERENCE_PREFIX}(${FLOW_NAME_PATTERN})\\.(${FLOW_NAME_PATTERN})`
+
 export const SCHEDULE_INTERVAL_MINUTES = {
   [SCHEDULE_EVERY_15_MINUTES]: 15,
   [SCHEDULE_EVERY_30_MINUTES]: 30,
@@ -93,6 +199,39 @@ export const SCHEDULE_FREQUENCY_OPTIONS = [
 ]
 
 export const ROUTINE_FREQUENCY_OPTIONS = [...SCHEDULE_FREQUENCY_OPTIONS, { value: SCHEDULE_ONCE, label: 'Once' }]
+
+export const FLOW_TIME_HOUR = 'hour'
+export const FLOW_TIME_DAY = 'day'
+export const FLOW_TIME_NONE = 'none'
+
+export const FLOW_NAME_MAX_LENGTH = 80
+export const FLOW_BLOCK_TITLE_MAX_LENGTH = 80
+
+export const FLOW_SHARED_TEMPLATE_USES = 'Shared in Soporti'
+
+export const FLOW_CUSTOMER_FIELD = 'customer'
+export const FLOW_SUBJECT_FIELD = 'subject'
+export const FLOW_BODY_FIELD = 'body'
+
+export const FLOW_RUNS_POLL_MS = 3000
+export const FLOW_QUIET_RUNS_POLL_MS = 30000
+export const FLOW_TEST_POLL_MS = 1500
+export const FLOW_CHECK_MINUTES = 5
+
+export const FLOW_WAIT_TIMES = [
+  { value: FLOW_TIME_TEN_MINUTES, name: '10 minutes' },
+  { value: FLOW_TIME_HOUR, name: '1 hour' },
+  { value: FLOW_TIME_DAY, name: '1 day' },
+  { value: FLOW_TIME_WEEK, name: '1 week' },
+]
+
+export const FLOW_REPEATS = {
+  [SCHEDULE_HOURLY]: 'Every hour',
+  [SCHEDULE_DAILY]: 'Every day',
+  [SCHEDULE_WEEKDAYS]: 'Weekdays',
+  [SCHEDULE_WEEKLY]: 'Every week',
+  [SCHEDULE_MONTHLY]: 'Every month',
+}
 
 export const SCHEDULE_INPUT_ZENDESK = 'zendesk'
 export const SCHEDULE_INPUT_GMAIL = 'gmail'
@@ -219,6 +358,7 @@ export const STATS_RANGE_OPTIONS = [
 ]
 
 export const SHARE_ID_RE = /^[a-f0-9]{32}$/
+export const NUMERIC_ID_RE = /^\d{1,9}$/
 export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
 export const HUBSPOT_LEVEL_LABELS = { off: 'Off', read: 'Read', write: 'Write', full: 'Full', reply: 'Reply' }
@@ -233,7 +373,12 @@ export const VIDEO_MAX_ATTACHMENTS = 5
 export const VIDEO_MAX_MESSAGE_INSTANTS = 5
 export const VIDEO_PREVIEW_SOURCE = 'soporti-preview'
 export const VIDEO_PREVIEW_MESSAGES = { STATE: 'state', SEEK: 'seek', PAUSE: 'pause' }
+
 export const MS_PER_SECOND = 1000
+export const MS_PER_MINUTE = 60 * MS_PER_SECOND
+export const MS_PER_HOUR = 60 * MS_PER_MINUTE
+export const MS_PER_DAY = 24 * MS_PER_HOUR
+
 export const VIDEO_MIN_DURATION_SECONDS = 5
 export const VIDEO_MAX_DURATION_SECONDS = 90
 export const VIDEO_MAX_REPOS = 5
@@ -310,3 +455,12 @@ export const REVIEW_STEP_STATE_NEXT = 'next'
 
 export const WRAPPED_SEEN_KEY = 'soporti_wrapped_seen'
 export const WRAPPED_BANNER_DISMISSED_KEY = 'soporti_wrapped_banner_dismissed'
+
+export const FLOW_MIN_ZOOM = 0.25
+
+export const FLOW_NODE_TYPE = 'block'
+export const FLOW_CANVAS_FIRST_X = 48
+export const FLOW_CANVAS_FIRST_Y = 200
+export const FLOW_CANVAS_COLUMN_WIDTH = 280
+
+export const FLOW_FIT_VIEW_OPTIONS = { padding: 0.2, maxZoom: 1, minZoom: FLOW_MIN_ZOOM }

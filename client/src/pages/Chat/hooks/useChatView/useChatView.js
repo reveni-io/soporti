@@ -1,11 +1,9 @@
 import { generatePath, useLocation, useMatch, useNavigate } from 'react-router-dom'
-import { BOT_SKILLS_ORIGIN, SKILL_NAME_RE } from '../../../../constants.js'
+import { BOT_SKILLS_ORIGIN, NUMERIC_ID_RE, SKILL_NAME_RE } from '../../../../constants.js'
 import { ROUTES } from '../../../../router/constants.js'
 
-const ID_RE = /^\d{1,9}$/
-
 function parseId(match, param) {
-  if (!match || !ID_RE.test(match.params[param])) return null
+  if (!match || !NUMERIC_ID_RE.test(match.params[param])) return null
 
   return Number(match.params[param])
 }

@@ -1,4 +1,5 @@
 import {
+  GMAIL_LOOK_BACK_MS,
   SCHEDULE_DAILY,
   SCHEDULE_EVERY_15_MINUTES,
   SCHEDULE_EVERY_30_MINUTES,
@@ -11,6 +12,7 @@ import {
   SCHEDULE_ONCE,
   SCHEDULE_WEEKDAYS,
   SCHEDULE_WEEKLY,
+  ZENDESK_LOOK_BACK_MS,
 } from '../constants.js'
 import {
   deferItems,
@@ -45,7 +47,7 @@ const FIRST_WINDOW_MS = {
   [SCHEDULE_MONTHLY]: 31 * DAY_MS,
   [SCHEDULE_ONCE]: DAY_MS,
 }
-const WINDOW_MARGIN_MS = { [SCHEDULE_INPUT_ZENDESK]: 10 * MINUTE_MS, [SCHEDULE_INPUT_GMAIL]: 6 * HOUR_MS }
+const WINDOW_MARGIN_MS = { [SCHEDULE_INPUT_ZENDESK]: ZENDESK_LOOK_BACK_MS, [SCHEDULE_INPUT_GMAIL]: GMAIL_LOOK_BACK_MS }
 const INPUT_SOURCES = { [SCHEDULE_INPUT_ZENDESK]: zendeskInput, [SCHEDULE_INPUT_GMAIL]: gmailInput }
 
 export function inputWindowStart(schedule, now) {
@@ -159,10 +161,12 @@ export function hasInputToReport(collected) {
   return collected.items.length > 0 || collected.failedReads > 0
 }
 
-function checkedAt(found, now) {
+function checkedAt(found, { now, previous }) {
   if (!found.uncheckedSince) return now
 
-  return new Date(Math.min(now.getTime(), found.uncheckedSince.getTime()))
+  const unchecked = Math.min(now.getTime(), found.uncheckedSince.getTime())
+
+  return new Date(previous ? Math.max(unchecked, new Date(previous).getTime()) : unchecked)
 }
 
 async function pickFresh(schedule, candidatesFound) {
@@ -181,7 +185,7 @@ async function recordProgress(schedule, { found, reads, now }) {
 
   await retireItems(schedule.id, goneKeys)
   await settleTemporaryFailures(schedule.id, busyKeys, now)
-  await markInputChecked(schedule.id, checkedAt(found, now))
+  await markInputChecked(schedule.id, checkedAt(found, { now, previous: schedule.inputCheckedAt }))
   await pruneItems(schedule.id, new Date(now.getTime() - LEDGER_RETENTION_MS))
 }
 

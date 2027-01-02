@@ -4,7 +4,6 @@ import { REVIEWED_PR_TAB_OPEN, REVIEW_POLL_INTERVAL_MS } from '../../../../../co
 import { listReviewedPullRequests } from '../../../../../services/services.js'
 import { fetchWithActivity } from '../../fetch-with-activity.js'
 import { isUnfinished } from '../../review-text.js'
-import { useRetryAfterFailedLoad } from '../useRetryAfterFailedLoad/useRetryAfterFailedLoad.js'
 
 const SEARCH_DEBOUNCE_MS = 300
 const FIRST_PAGE = 1
@@ -58,14 +57,12 @@ export function useReviewList({ token, onLogout }) {
     return isActive(screen.activity) || hasLiveRow(screen.list) || !isSameFilters(screen.filters, filters)
   }
 
-  const { data, loading, error, reload } = usePolledResource(fetchScreen, {
+  const { data, loading, error } = usePolledResource(fetchScreen, {
     token,
     intervalMs: REVIEW_POLL_INTERVAL_MS,
     shouldPoll: needsPolling,
     onLogout,
   })
-
-  useRetryAfterFailedLoad({ hasData: Boolean(data), error, reload, intervalMs: REVIEW_POLL_INTERVAL_MS })
 
   const isUpdating = Boolean(data) && !isSameFilters(data.filters, filters)
   const lastPage = data ? lastPageOf(data.list) : FIRST_PAGE

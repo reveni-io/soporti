@@ -1,0 +1,4 @@
+.sources-input__loading {
+  color: var(--text-secondary);
+  font-size: var(--fs-sm);
+}

@@ -1,8 +1,13 @@
-import { SCHEDULE_INTERVAL_MINUTES, SCHEDULE_MONTHLY, SCHEDULE_MONTH_DAY_MAX, SCHEDULE_WEEKLY } from '../constants.js'
+import {
+  SCHEDULE_INTERVAL_MINUTES,
+  SCHEDULE_MONTHLY,
+  SCHEDULE_MONTH_DAY_MAX,
+  SCHEDULE_WEEKDAY_MAX,
+  SCHEDULE_WEEKLY,
+} from '../constants.js'
 
 const MINUTE_MAX = 59
 const HOUR_MAX = 23
-const WEEKDAY_MAX = 6
 
 function isIntegerInRange(value, min, max) {
   return Number.isInteger(value) && value >= min && value <= max
@@ -10,8 +15,8 @@ function isIntegerInRange(value, min, max) {
 
 function parseDayOfPeriod(frequency, { weekday, monthDay }) {
   if (frequency === SCHEDULE_WEEKLY) {
-    if (!isIntegerInRange(weekday, 0, WEEKDAY_MAX)) {
-      return { error: `Weekday must be an integer between 0 (Sunday) and ${WEEKDAY_MAX} (Saturday).` }
+    if (!isIntegerInRange(weekday, 0, SCHEDULE_WEEKDAY_MAX)) {
+      return { error: `Weekday must be an integer between 0 (Sunday) and ${SCHEDULE_WEEKDAY_MAX} (Saturday).` }
     }
     return { value: { weekday, monthDay: null } }
   }

@@ -60,6 +60,17 @@ vi.mock('../pages/VideoBrief/VideoBrief.jsx', () => ({
 vi.mock('../pages/Analytics/Analytics.jsx', () => ({
   default: ({ dashboardId }) => <div data-testid="analytics-page">{dashboardId}</div>,
 }))
+vi.mock('../pages/Flows/Flows.jsx', () => ({
+  default: function Flows({ flowId, askId, view }) {
+    return (
+      <div data-testid="flows-page">
+        {flowId}
+        {askId}
+        {view}
+      </div>
+    )
+  },
+}))
 vi.mock('../pages/Wrapped/Wrapped.jsx', () => ({
   default: () => <div data-testid="wrapped-page" />,
 }))
@@ -256,6 +267,27 @@ describe('Router', () => {
     renderAt('/analytics/42')
     expect(screen.getByTestId('auth-gate')).toContainElement(screen.getByTestId('analytics-page'))
     expect(screen.getByTestId('analytics-page')).toBeEmptyDOMElement()
+  })
+
+  it('renders the flows behind the sign-in gate, with the flow of the link when its id is a number', () => {
+    renderAt('/flows/3')
+    expect(screen.getByTestId('auth-gate')).toContainElement(screen.getByTestId('flows-page'))
+    expect(screen.getByTestId('flows-page')).toHaveTextContent('3')
+  })
+
+  it('renders the runs of the flow of the link', () => {
+    renderAt('/flows/3/runs')
+    expect(screen.getByTestId('flows-page')).toHaveTextContent('3runs')
+  })
+
+  it('renders the question a flow asks', () => {
+    renderAt('/flows/asks/5')
+    expect(screen.getByTestId('flows-page')).toHaveTextContent('5ask')
+  })
+
+  it('renders the list of flows for a flow id that is not a number', () => {
+    renderAt('/flows/abc')
+    expect(screen.getByTestId('flows-page')).toBeEmptyDOMElement()
   })
 
   it('renders the landing page at the root', () => {

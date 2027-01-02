@@ -14,6 +14,7 @@ import adminVoiceRouter from './admin-voice.js'
 import adminJevRouter from './admin-jev.js'
 import adminImpersonationsRouter from './admin-impersonations.js'
 import adminWebSearchRouter from './admin-web-search.js'
+import adminFlowTemplatesRouter from './admin-flow-templates.js'
 import { hashPassword, validatePassword } from '../auth/password.js'
 import { verifySetupCode, announceSetupCode } from '../auth/setup-code.js'
 import { getAllowedDomains, setAllowedDomains } from '../auth/allowed-domains.js'
@@ -400,6 +401,7 @@ router.use('/config/voice', adminVoiceRouter)
 router.use('/config/wrapped', adminWrappedRouter)
 router.use('/config/jev', adminJevRouter)
 router.use('/impersonations', adminImpersonationsRouter)
+router.use('/flow-templates', adminFlowTemplatesRouter)
 
 router.get('/users', async (_req, res) => {
   try {

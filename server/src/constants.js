@@ -1,3 +1,5 @@
+const FLOW_NAME_PATTERN = '[a-z][a-z0-9_]{0,29}'
+
 export const DEFAULT_TIMEZONE = 'UTC'
 export const MAX_INSTRUCTIONS_LENGTH = 50_000
 export const MAX_DESCRIPTION_LENGTH = 200
@@ -26,12 +28,97 @@ export const SCHEDULE_INTERVAL_MINUTES = {
   [SCHEDULE_EVERY_30_MINUTES]: 30,
   [SCHEDULE_HOURLY]: 60,
 }
+export const SCHEDULE_WEEKDAY_MAX = 6
 export const SCHEDULE_MONTH_DAY_MAX = 28
 export const SCHEDULE_QUESTION_MAX_LENGTH = 150_000
 export const SCHEDULE_TITLE_MAX_LENGTH = 80
 export const SCHEDULE_STATUS_OK = 'ok'
 export const SCHEDULE_STATUS_ERROR = 'error'
 export const SCHEDULE_ERROR_MAX_LENGTH = 500
+
+export const RUN_NOT_FOUND = 'Run not found.'
+export const INVALID_RUN_ID = 'Invalid run ID.'
+
+export const FLOW_NOT_FOUND = 'Flow not found.'
+
+export const FLOW_MAX_BLOCKS = 30
+export const FLOW_MAX_LINES = 60
+export const FLOW_MAX_LOOP_TIMES = 5
+export const FLOW_MAX_OUTPUTS = 3
+
+export const FLOW_MAX_RUNNING = 3
+export const FLOW_MAX_TESTING = 3
+export const FLOW_MAX_PER_USER = 20
+
+export const FLOW_RUN_RUNNING = 'running'
+export const FLOW_RUN_DONE = 'done'
+export const FLOW_RUN_STOPPED = 'stopped'
+export const FLOW_RUN_FAILED = 'failed'
+export const FLOW_RUN_WAITING = 'waiting'
+
+export const FLOW_ASK_WAITS = { day: 86_400_000, hour: 3_600_000, none: null }
+export const FLOW_WAIT_TIMES = { ten_minutes: 600_000, hour: 3_600_000, day: 86_400_000, week: 604_800_000 }
+
+export const FLOW_WAIT_BLOCK = 'wait'
+export const FLOW_APPROVAL_BLOCK = 'approval'
+export const FLOW_QUESTION_BLOCK = 'question'
+export const FLOW_AGENT_BLOCK = 'agent'
+export const FLOW_BOT_BLOCK = 'bot'
+export const FLOW_GUARD_BLOCK = 'guard'
+export const FLOW_GMAIL_REPLY_BLOCK = 'gmail_reply'
+export const FLOW_ZENDESK_TICKETS_BLOCK = 'zendesk_tickets'
+export const FLOW_GMAIL_EMAILS_BLOCK = 'gmail_emails'
+export const FLOW_SCHEDULE_BLOCK = 'schedule'
+export const FLOW_CONDITION_BLOCK = 'condition'
+export const FLOW_SLACK_MESSAGE_BLOCK = 'slack_message'
+export const FLOW_ZENDESK_NOTE_BLOCK = 'zendesk_note'
+export const FLOW_SHORTCUT_STORY_BLOCK = 'shortcut_story'
+export const FLOW_GMAIL_LABEL_BLOCK = 'gmail_label'
+
+export const FLOW_START_KIND = 'start'
+export const FLOW_THINK_KIND = 'think'
+export const FLOW_DECIDE_KIND = 'decide'
+export const FLOW_PAUSE_KIND = 'pause'
+export const FLOW_DO_KIND = 'do'
+
+export const FLOW_EACH_MESSAGE_MODE = 'message'
+export const FLOW_TICKET_MODE = 'ticket'
+export const FLOW_THREAD_MODE = 'thread'
+
+export const FLOW_LONG_TEXT_MAX_LENGTH = 4000
+
+export const FLOW_AGAIN_PORT = 'again'
+export const FLOW_OUT_PORT = 'out'
+export const FLOW_YES_PORT = 'yes'
+export const FLOW_NO_PORT = 'no'
+export const FLOW_PASS_PORT = 'pass'
+export const FLOW_WARN_PORT = 'warn'
+export const FLOW_SPENT_PORT = 'spent'
+
+export const FLOW_NOTES_KEY = '_notes'
+
+export const FLOWS_PATH = '/flows'
+export const FLOW_ASKS_PATH = `${FLOWS_PATH}/asks`
+
+export const FLOW_GMAIL_SEND = 'send'
+export const FLOW_SHORTCUT_BUG = 'bug'
+export const FLOW_SHORTCUT_FEATURE = 'feature'
+export const FLOW_SHORTCUT_COMMENT = 'comment'
+
+export const FLOW_NAME_RE = new RegExp(`^${FLOW_NAME_PATTERN}$`)
+export const FLOW_REFERENCE_SIGN = '@'
+export const FLOW_REFERENCE_SEPARATOR = '.'
+export const FLOW_REFERENCE_PATTERN = `${FLOW_REFERENCE_SIGN}(${FLOW_NAME_PATTERN})\\${FLOW_REFERENCE_SEPARATOR}(${FLOW_NAME_PATTERN})`
+export const FLOW_WHOLE_REFERENCE_RE = new RegExp(`^${FLOW_REFERENCE_PATTERN}$`)
+
+export const FLOW_OPERATOR_IS = 'is'
+export const FLOW_OPERATOR_IS_NOT = 'is_not'
+export const FLOW_OPERATOR_CONTAINS = 'contains'
+
+export const FLOW_NAME_MAX_LENGTH = 80
+
+export const FLOW_TEMPLATE_ID_BYTES = 4
+
 export const MAX_SCHEDULES_PER_USER = 20
 export const MAX_SCHEDULE_SHARES = 100
 export const SCHEDULE_RUNS_LIMIT = 20
@@ -50,6 +137,10 @@ export const SCHEDULE_INPUT_NOUNS = {
   [SCHEDULE_INPUT_ZENDESK]: { one: 'ticket', many: 'tickets', origin: 'Zendesk' },
   [SCHEDULE_INPUT_GMAIL]: { one: 'email thread', many: 'email threads', origin: 'Gmail' },
 }
+
+export const ZENDESK_LOOK_BACK_MS = 10 * 60_000
+export const GMAIL_LOOK_BACK_MS = 6 * 60 * 60_000
+export const GMAIL_NOT_FROM_ME = '-from:me'
 
 export const MAX_BOTS_PER_USER = 10
 export const MAX_ROUTINES_PER_BOT = 10
@@ -91,6 +182,7 @@ export const GUARD_CHECK_PART = 'guard-check'
 export const GUARD_RESULT_CASE = 'case'
 export const GUARD_RESULT_CHECK = 'check'
 export const GUARD_IDS_SEPARATOR = ','
+export const GUARD_NO_ANSWER_TEXT = 'no answer'
 export const REPO_NAME_RE = /^[\w.-]+\/[\w.-]+$/
 export const DEFAULT_COMMIT_RESULTS = 50
 export const MAX_COMMIT_RESULTS = 100
@@ -175,6 +267,10 @@ export const MERMAID_RENDER_COLORS = { bg: '#ffffff', fg: '#042503' }
 export const SHARE_TTL_MS = 30 * 24 * 60 * 60 * 1000
 export const SHARE_ID_BYTES = 16
 export const SHARE_ID_RE = /^[a-f0-9]{32}$/
+
+export const ID_RE = /^\d{1,9}$/
+
+export const SERVER_ERROR_STATUS = 500
 
 export const MCP_ENDPOINT_PATH = '/api/mcp'
 export const PROTECTED_RESOURCE_METADATA_PATH = `/.well-known/oauth-protected-resource${MCP_ENDPOINT_PATH}`

@@ -6,6 +6,7 @@ import { processMessage } from './handler.js'
 import { getSlackSettings } from './settings.js'
 import { startAutoDiagnose, stopAutoDiagnose } from './auto-diagnose-poller.js'
 import { describeToolCall } from './task-labels.js'
+import { registerFlowAskActions } from '../flows/slack-asks.js'
 import { DEFAULT_PROFILE } from '../agent/system-prompt.js'
 import { isConfigured as isLlmConfigured } from '../llm/model.js'
 import { upsertSlackUser, getCustomInstructions, updateCustomInstructions } from '../db/users.js'
@@ -345,6 +346,8 @@ export async function startSlackBot(store) {
 
     await runAndReply({ client, channelId, threadTs, question, displayQuestion, slackUserId, teamId })
   })
+
+  registerFlowAskActions(slackApp)
 
   slackApp.command('/soporti', async ({ command, ack, respond }) => {
     await ack()

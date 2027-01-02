@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { FLOW_ASK_ID_PARAM, FLOW_ID_PARAM, ROUTES } from './constants.js'
 import { pageKey } from './page-key.js'
 
 describe('pageKey', () => {
@@ -25,6 +26,13 @@ describe('pageKey', () => {
   it('keeps every analytics dashboard on the same page', () => {
     expect(pageKey('/analytics')).toBe('analytics')
     expect(pageKey('/analytics/0b9c7f5e-6a1d-4c2b-9e8f-3a4b5c6d7e8f')).toBe('analytics')
+  })
+
+  it('keeps the list of flows and each flow on the same page', () => {
+    expect(pageKey(ROUTES.FLOWS)).toBe('flows')
+    expect(pageKey(ROUTES.FLOW.replace(FLOW_ID_PARAM, '3'))).toBe('flows')
+    expect(pageKey(ROUTES.FLOW_RUNS.replace(FLOW_ID_PARAM, '3'))).toBe('flows')
+    expect(pageKey(ROUTES.FLOW_ASK.replace(FLOW_ASK_ID_PARAM, '5'))).toBe('flows')
   })
 
   it('keeps every admin section on the same page', () => {

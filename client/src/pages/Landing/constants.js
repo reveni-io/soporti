@@ -7,6 +7,7 @@ export const SECTION_IDS = {
   PRODUCT: 'product',
   INTEGRATIONS: 'integrations',
   AUTOMATIONS: 'automations',
+  FLOWS: 'flows',
   GUARDS: 'guards',
   MCP: 'mcp',
   VOICE: 'voice',

@@ -995,6 +995,51 @@ describe('labelThreads', () => {
       .map(([url, options]) => ({ url, method: options.method, body: JSON.parse(options.body) }))
   }
 
+  it('changes nothing when a label to take off does not exist and it was not asked to skip it', async () => {
+    routeLabels(LABELS)
+
+    await expect(labelThreads(7, { threadIds: ['t1'], add: ['Customs'], remove: ['Old label'] })).rejects.toThrow(
+      'No label named "Old label" in this Gmail, so nothing was changed.'
+    )
+    expect(modifyCalls()).toEqual([])
+  })
+
+  it('skips a label to take off that no longer exists when asked to, and still adds the other', async () => {
+    routeLabels(LABELS)
+
+    const result = await labelThreads(7, {
+      threadIds: ['t1'],
+      add: ['Customs'],
+      remove: ['Old label', 'Legal/Contracts'],
+      isMissingRemovalSkipped: true,
+    })
+
+    expect(modifyCalls()).toEqual([
+      {
+        url: `${BASE_URL}/threads/t1/modify`,
+        method: 'POST',
+        body: { addLabelIds: ['Label_1'], removeLabelIds: ['Label_2'] },
+      },
+    ])
+    expect(result.removed).toEqual(['Legal/Contracts'])
+  })
+
+  it('refuses a system label to take off even when asked to skip the missing ones, and changes nothing', async () => {
+    routeLabels(LABELS)
+
+    await expect(
+      labelThreads(7, {
+        threadIds: ['t1'],
+        add: ['Customs'],
+        remove: ['Old label', 'inbox'],
+        isMissingRemovalSkipped: true,
+      })
+    ).rejects.toThrow(
+      '"inbox" is a Gmail system label, and only your own labels can be put or taken off here, so nothing was changed.'
+    )
+    expect(modifyCalls()).toEqual([])
+  })
+
   it('adds and removes the named labels on every thread, matching names without case', async () => {
     routeLabels(LABELS)
 

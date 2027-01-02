@@ -1,0 +1,37 @@
+import {
+  FLOW_ASK_APPROVAL,
+  FLOW_ASK_QUESTION,
+  FLOW_RUN_DONE,
+  FLOW_RUN_LABELS,
+  FLOW_RUN_RUNNING,
+  FLOW_RUN_WAITING,
+} from '../../../constants.js'
+import { flowAskPath, flowRunsPath, formatWhen } from '../block-catalog.js'
+
+const AT = 'at'
+
+const ASK_LABELS = { [FLOW_ASK_APPROVAL]: 'Waiting for your yes', [FLOW_ASK_QUESTION]: 'Waiting for your answer' }
+
+const LIVE_LABELS = {
+  [FLOW_RUN_RUNNING]: 'Running now',
+  [FLOW_RUN_WAITING]: FLOW_RUN_LABELS[FLOW_RUN_WAITING],
+  [FLOW_RUN_DONE]: 'See what it did',
+}
+
+function outcomeLabel(flow) {
+  const run = flow.lastRun
+  const verb = FLOW_RUN_LABELS[run.status]
+
+  if (LIVE_LABELS[run.status]) return LIVE_LABELS[run.status]
+
+  return run.blockTitle ? `${verb} ${AT} “${run.blockTitle}”` : verb
+}
+
+export function describeLastRun(flow) {
+  const run = flow.lastRun
+
+  if (!run) return null
+  if (run.askId) return { when: formatWhen(run.startedAt), label: ASK_LABELS[run.askKind], to: flowAskPath(run.askId) }
+
+  return { when: formatWhen(run.startedAt), label: outcomeLabel(flow), to: flowRunsPath(flow.id) }
+}

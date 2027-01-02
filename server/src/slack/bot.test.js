@@ -1,7 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { FLOW_APPROVAL_BLOCK, FLOW_YES_PORT } from '../constants.js'
+import { legalReplyYesFixture } from '../__fixtures__/flow-asks.js'
 
 let registeredEventHandlers = {}
 let registeredCommandHandlers = {}
+let registeredActionHandlers = []
 let _mockAppInstance = null
 
 vi.mock('@slack/bolt', () => ({
@@ -17,12 +20,19 @@ vi.mock('@slack/bolt', () => ({
       command(name, handler) {
         registeredCommandHandlers[name] = handler
       }
+      action(id, handler) {
+        registeredActionHandlers.push([id, handler])
+      }
       async start() {}
       async stop() {}
     },
     LogLevel: { WARN: 'warn' },
   },
 }))
+
+vi.mock('../db/flow-asks.js', () => ({ answerFlowAsk: vi.fn(), findAnswerRefusal: vi.fn(), getFlowAsk: vi.fn() }))
+
+vi.mock('../flows/poller.js', () => ({ continueAnsweredRun: vi.fn() }))
 
 vi.mock('../config.js', () => ({
   default: {
@@ -63,6 +73,7 @@ vi.mock('../agent/system-prompt.js', () => ({
 }))
 
 vi.mock('../db/users.js', () => ({
+  findUserByEmail: vi.fn(),
   upsertSlackUser: vi.fn(async ({ slackId, name }) => ({ id: 7, slackId, name: name ?? null })),
   getCustomInstructions: vi.fn(async () => null),
   updateCustomInstructions: vi.fn(async (_userId, value) => (value && value.trim().length > 0 ? value : null)),
@@ -70,6 +81,12 @@ vi.mock('../db/users.js', () => ({
 
 const { processMessage } = await import('./handler.js')
 const { isConfigured } = await import('../llm/model.js')
+
+function findActionHandler(actionId) {
+  const [, handler] = registeredActionHandlers.find(([id]) => id.test(actionId))
+
+  return handler
+}
 
 function buildMockStreamer() {
   return {
@@ -137,6 +154,7 @@ describe('Slack bot', () => {
     vi.resetModules()
     registeredEventHandlers = {}
     registeredCommandHandlers = {}
+    registeredActionHandlers = []
     _mockAppInstance = null
     slackSettingsState.current = { botToken: 'xoxb-test', appToken: 'xapp-test', signingSecret: 'secret' }
 
@@ -165,6 +183,53 @@ describe('Slack bot', () => {
       expect(app).not.toBeNull()
       expect(registeredEventHandlers).toHaveProperty('app_mention')
       expect(registeredEventHandlers).toHaveProperty('message')
+    })
+
+    it('answers a flow question from the buttons it registers on its app', async () => {
+      const { answerFlowAsk, getFlowAsk } = await import('../db/flow-asks.js')
+      const { findUserByEmail } = await import('../db/users.js')
+
+      const ask = {
+        id: 21,
+        runId: 11,
+        userId: 9,
+        kind: FLOW_APPROVAL_BLOCK,
+        title: 'You say yes',
+        text: 'Refund the order.',
+        isEditable: false,
+        flowId: 3,
+        graph: { blocks: [], lines: [] },
+        flowName: 'Legal reply',
+      }
+      const yes = { action_id: 'flow_ask_yes', value: '21' }
+      const body = { user: { id: 'U9' } }
+
+      const client = {
+        users: { info: vi.fn().mockResolvedValue({ user: { profile: { email: 'lead@example.com' } } }) },
+      }
+
+      const ack = vi.fn()
+      const respond = vi.fn()
+
+      findUserByEmail.mockResolvedValue({ id: 9 })
+      getFlowAsk.mockResolvedValue(ask)
+      answerFlowAsk.mockResolvedValue({ answer: {} })
+
+      await startSlackBot(buildMockConversationStore())
+
+      expect(registeredActionHandlers).toHaveLength(1)
+
+      await findActionHandler(yes.action_id)({ ack, action: yes, body, client, respond })
+
+      expect(ack).toHaveBeenCalledTimes(1)
+      expect(ack).toHaveBeenCalledWith()
+      expect(answerFlowAsk).toHaveBeenCalledTimes(1)
+      expect(answerFlowAsk).toHaveBeenCalledWith(21, 9, { port: FLOW_YES_PORT })
+      expect(respond).toHaveBeenCalledTimes(1)
+      expect(respond).toHaveBeenCalledWith({
+        replace_original: true,
+        text: legalReplyYesFixture,
+      })
     })
 
     it('returns null when not configured', async () => {

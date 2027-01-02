@@ -2,9 +2,11 @@ import { Router } from 'express'
 import { isSourceList } from '../agent/sources.js'
 import { VALID_PROFILES } from '../agent/system-prompt.js'
 import {
+  INVALID_RUN_ID,
   LLM_NOT_CONFIGURED_ERROR,
   MAX_SCHEDULES_PER_USER,
   MAX_SOURCES,
+  RUN_NOT_FOUND,
   SCHEDULE_FREQUENCIES,
   SCHEDULE_QUESTION_MAX_LENGTH,
   SCHEDULE_TITLE_MAX_LENGTH,
@@ -36,7 +38,6 @@ import { parseScheduleTiming } from '../schedules/timing.js'
 const ID_RE = /^\d{1,9}$/
 const SCHEDULE_NOT_FOUND = 'Scheduled query not found.'
 const OWNER_ONLY_ERROR = 'Only the owner of a scheduled query can edit, share or delete it.'
-const RUN_NOT_FOUND = 'Run not found.'
 
 function parseQuestion(question) {
   if (typeof question !== 'string' || question.trim().length === 0) {
@@ -283,7 +284,7 @@ export default function schedulesRoute(conversationStore) {
   })
 
   router.get('/:id/runs/:runId', async (req, res) => {
-    if (!UUID_RE.test(req.params.runId)) return res.status(400).json({ error: 'Invalid run ID.' })
+    if (!UUID_RE.test(req.params.runId)) return res.status(400).json({ error: INVALID_RUN_ID })
 
     try {
       const schedule = await getSchedule(req.scheduleId, req.user.id)

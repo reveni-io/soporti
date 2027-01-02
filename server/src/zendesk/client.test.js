@@ -6,6 +6,9 @@ vi.mock('./settings.js', () => ({ getZendeskConnection, isZendeskConfigured }))
 
 const {
   getLatestComment,
+  getNewestComments,
+  getCommentsSince,
+  findComment,
   getTicket,
   listViews,
   listViewTickets,
@@ -14,11 +17,14 @@ const {
   postPublicReply,
   ticketLink,
   isConfigured,
+  TicketReferenceError,
 } = await import('./client.js')
 
 const API_TOKEN = 'abcdefghijklmnopqrstuvwxyz0123456789ABCD'
 const CONNECTION = { subdomain: 'acme', email: 'ana@acme.com', apiToken: API_TOKEN, writesEnabled: true }
 const BASE_URL = 'https://acme.zendesk.com/api/v2'
+const TOO_MANY_REQUESTS_STATUS = 429
+const COMMENTS_URL = `${BASE_URL}/tickets/123/comments.json?include=users&sort=-created_at`
 const REQUESTER = { id: 11, name: 'Carla Customer', email: 'carla@example.com', role: 'end-user' }
 const AGENT = { id: 22, name: 'Ana Agent', email: 'ana@acme.com', role: 'agent' }
 const TICKET = {
@@ -83,14 +89,18 @@ describe('ticket references', () => {
   })
 
   it('refuses a ticket url of another Zendesk account', async () => {
-    await expect(getTicket(7, 'https://globex.zendesk.com/agent/tickets/123')).rejects.toThrow(
-      /globex\.zendesk\.com.*acme\.zendesk\.com/
-    )
+    const refusal = getTicket(7, 'https://globex.zendesk.com/agent/tickets/123')
+
+    await expect(refusal).rejects.toThrow(/globex\.zendesk\.com.*acme\.zendesk\.com/)
+    await expect(refusal).rejects.toBeInstanceOf(TicketReferenceError)
     expect(global.fetch).not.toHaveBeenCalled()
   })
 
   it('refuses anything that is not a ticket reference', async () => {
-    await expect(getTicket(7, 'refund')).rejects.toThrow(/neither a Zendesk ticket id nor a ticket url/)
+    const refusal = getTicket(7, 'refund')
+
+    await expect(refusal).rejects.toThrow(/neither a Zendesk ticket id nor a ticket url/)
+    await expect(refusal).rejects.toBeInstanceOf(TicketReferenceError)
     expect(global.fetch).not.toHaveBeenCalled()
   })
 })
@@ -104,9 +114,7 @@ describe('getLatestComment', () => {
     const latest = await getLatestComment(7, 123)
 
     expect(global.fetch).toHaveBeenCalledTimes(1)
-    expect(global.fetch.mock.calls[0][0]).toBe(
-      `${BASE_URL}/tickets/123/comments.json?include=users&sort=-created_at&page[size]=1`
-    )
+    expect(global.fetch.mock.calls[0][0]).toBe(`${COMMENTS_URL}&page[size]=1`)
     expect(latest).toMatchObject({ id: 9, author: 'Carla Customer', authorRole: 'end-user', public: true })
   })
 
@@ -114,6 +122,99 @@ describe('getLatestComment', () => {
     routeFetch({ '/tickets/123/comments.json': jsonResponse({ comments: [], users: [] }) })
 
     expect(await getLatestComment(7, 123)).toBeNull()
+  })
+})
+
+describe('getCommentsSince', () => {
+  it('reads the comments newest first, page after page, until one is older than the time it is given', async () => {
+    function at(id, createdAt) {
+      return { ...comment(id, 11, `Message ${id}`), created_at: createdAt }
+    }
+
+    routeFetch({
+      '/tickets/123/comments.json': path => {
+        if (!path.includes('page[after]')) {
+          return jsonResponse({
+            comments: [at(9, '2026-12-15T09:00:00Z'), at(8, '2026-12-15T08:30:00Z')],
+            users: [REQUESTER],
+            meta: { has_more: true, after_cursor: 'older' },
+          })
+        }
+        return jsonResponse({
+          comments: [at(7, '2026-12-15T08:00:00Z'), at(6, '2026-12-15T07:00:00Z')],
+          users: [REQUESTER],
+          meta: { has_more: true, after_cursor: 'oldest' },
+        })
+      },
+    })
+
+    const found = await getCommentsSince(7, 123, new Date('2026-12-15T08:00:00Z'))
+
+    expect(found.map(item => item.id)).toEqual([9, 8, 7])
+    expect(found[0]).toMatchObject({ author: 'Carla Customer', authorRole: 'end-user', body: 'Message 9' })
+    expect(global.fetch.mock.calls.map(([url]) => url)).toEqual([
+      `${COMMENTS_URL}&page[size]=100`,
+      `${COMMENTS_URL}&page[size]=100&page[after]=older`,
+    ])
+  })
+})
+
+describe('findComment', () => {
+  it('looks for a comment newest first, page after page, and stops at the page holding it', async () => {
+    routeFetch({
+      '/tickets/123/comments.json': path => {
+        if (!path.includes('page[after]')) {
+          return jsonResponse({
+            comments: [comment(9, 11, 'Newest')],
+            users: [REQUESTER],
+            meta: { has_more: true, after_cursor: 'older' },
+          })
+        }
+        return jsonResponse({
+          comments: [comment(5, 11, 'Older')],
+          users: [REQUESTER],
+          meta: { has_more: true, after_cursor: 'oldest' },
+        })
+      },
+    })
+
+    expect(await findComment(7, 123, '5')).toMatchObject({ id: 5, author: 'Carla Customer', body: 'Older' })
+    expect(global.fetch).toHaveBeenCalledTimes(2)
+    expect(global.fetch.mock.calls.map(([url]) => url)).toEqual([
+      `${COMMENTS_URL}&page[size]=100`,
+      `${COMMENTS_URL}&page[size]=100&page[after]=older`,
+    ])
+  })
+
+  it('gives null when the ticket no longer holds the comment', async () => {
+    routeFetch({ '/tickets/123/comments.json': jsonResponse({ comments: [comment(9, 11, 'Newest')], users: [] }) })
+
+    expect(await findComment(7, 123, '5')).toBeNull()
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(global.fetch.mock.calls[0][0]).toBe(`${COMMENTS_URL}&page[size]=100`)
+  })
+})
+
+describe('getNewestComments', () => {
+  it('asks for a page of comments, newest first, with their author roles', async () => {
+    routeFetch({
+      '/tickets/123/comments.json': jsonResponse({ comments: [comment(9, 11, 'Still waiting')], users: [REQUESTER] }),
+    })
+
+    const newest = await getNewestComments(7, 123)
+
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(global.fetch.mock.calls[0][0]).toBe(`${COMMENTS_URL}&page[size]=100`)
+    expect(newest).toHaveLength(1)
+    expect(newest[0]).toMatchObject({ id: 9, author: 'Carla Customer', authorRole: 'end-user', body: 'Still waiting' })
+  })
+
+  it('asks for only as many comments as it is told', async () => {
+    routeFetch({ '/tickets/123/comments.json': jsonResponse({ comments: [], users: [] }) })
+
+    expect(await getNewestComments(7, 123, 20)).toEqual([])
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(global.fetch.mock.calls[0][0]).toBe(`${COMMENTS_URL}&page[size]=20`)
   })
 })
 
@@ -232,6 +333,28 @@ describe('getTicket', () => {
       '/tickets/123/comments.json': jsonResponse({ comments: [], users: [], meta: { has_more: false } }),
     })
     await expect(getTicket(7, '123')).rejects.toThrow(/failed \(404\)/)
+  })
+
+  it('keeps the status Zendesk answered with on the error', async () => {
+    const comments = jsonResponse({ comments: [], users: [], meta: { has_more: false } })
+
+    routeFetch({ '/tickets/123.json': jsonResponse({ error: 'Down' }, 503), '/tickets/123/comments.json': comments })
+
+    await expect(getTicket(7, '123')).rejects.toMatchObject({ status: 503 })
+
+    routeFetch({
+      '/tickets/123.json': jsonResponse({ error: 'Slow down' }, TOO_MANY_REQUESTS_STATUS),
+      '/tickets/123/comments.json': comments,
+    })
+
+    await expect(getTicket(7, '123')).rejects.toMatchObject({ status: TOO_MANY_REQUESTS_STATUS })
+
+    routeFetch({
+      '/tickets/123.json': jsonResponse({ error: 'RecordNotFound' }, 404),
+      '/tickets/123/comments.json': comments,
+    })
+
+    await expect(getTicket(7, '123')).rejects.toMatchObject({ status: 404 })
   })
 
   it('fails clearly when the user has not connected Zendesk', async () => {

@@ -46,7 +46,8 @@ export default function AdminSlack({ token, onLogout }) {
             and never direct or group messages.
           </li>
           <li>
-            Subscribe to the bot events <code>app_mention</code> and <code>message.im</code>.
+            Subscribe to the bot events <code>app_mention</code> and <code>message.im</code>, and turn on{' '}
+            <strong>Interactivity</strong> so the Yes and No buttons of flows work.
           </li>
           <li>
             Paste the <strong>Bot User OAuth Token</strong> (<code>xoxb-</code>) and an <strong>App-Level Token</strong>{' '}

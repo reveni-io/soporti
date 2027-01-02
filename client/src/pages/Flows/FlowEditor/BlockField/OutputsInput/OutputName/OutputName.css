@@ -1,0 +1,13 @@
+.output-name {
+  display: flex;
+  gap: var(--sp1);
+}
+
+.input.output-name__input {
+  font-family: var(--font-mono);
+}
+
+.output-name__help {
+  color: var(--text-secondary);
+  font-size: var(--fs-sm);
+}

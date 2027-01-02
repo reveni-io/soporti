@@ -55,6 +55,8 @@ import {
   getVideoPreview,
   getVideoThumbnail,
   getSceneVoice,
+  isConflict,
+  isTemporaryFailure,
   isUnauthorized,
   listVideos,
   markBotRead,
@@ -123,11 +125,203 @@ import {
   saveVoiceEnabled,
   uploadVoiceAvatar,
   deleteVoiceAvatar,
+  answerFlowAsk,
+  createFlow,
+  deleteFlow,
+  deleteFlowTemplate,
+  getFlow,
+  getFlowAsk,
+  getFlowTemplates,
+  getFlowTest,
+  getShortcutTeams,
+  getUsableGuards,
+  goOnFlowRun,
+  listFlowAsks,
+  listFlowRuns,
+  listFlows,
+  runFlow,
+  setFlowEnabled,
+  shareFlowTemplate,
+  stopFlowTest,
+  testFlow,
+  updateFlow,
 } from './services.js'
+import { CONFLICT_STATUS } from '../constants.js'
 
 const ORIGINAL_BASE = import.meta.env.VITE_API_URL
 const REJECTED_KEY =
   'HubSpot rejected the key (401): it is invalid, expired or was revoked. An admin has to add a Service Key in /admin → HubSpot.'
+const FLOW_GRAPH = { blocks: [], lines: [] }
+const FLOW_ENDPOINTS = [
+  {
+    name: 'lists the flows',
+    call: token => listFlows(token),
+    path: '/api/flows',
+    method: 'GET',
+    body: undefined,
+    errorMessage: 'Failed to load your flows',
+  },
+  {
+    name: 'lists the flows shared with everyone',
+    call: token => getFlowTemplates(token),
+    path: '/api/flows/templates',
+    method: 'GET',
+    body: undefined,
+    errorMessage: 'Failed to load the flows shared with everyone',
+  },
+  {
+    name: 'shares a flow as a template',
+    call: token => shareFlowTemplate(token, { flowId: 3, about: 'Sorts tickets.' }),
+    path: '/api/admin/flow-templates',
+    method: 'POST',
+    body: { flowId: 3, about: 'Sorts tickets.' },
+    errorMessage: 'Failed to share the flow',
+  },
+  {
+    name: 'deletes a template, with its id made safe for the path',
+    call: token => deleteFlowTemplate(token, 'triage tickets'),
+    path: '/api/admin/flow-templates/triage%20tickets',
+    method: 'DELETE',
+    body: undefined,
+    errorMessage: 'Failed to delete the template',
+  },
+  {
+    name: 'creates a flow',
+    call: token => createFlow(token, { name: 'Triage', graph: FLOW_GRAPH }),
+    path: '/api/flows',
+    method: 'POST',
+    body: { name: 'Triage', graph: FLOW_GRAPH },
+    errorMessage: 'Failed to create the flow',
+  },
+  {
+    name: 'loads a flow',
+    call: token => getFlow(token, 3),
+    path: '/api/flows/3',
+    method: 'GET',
+    body: undefined,
+    errorMessage: 'Failed to load the flow',
+  },
+  {
+    name: 'saves a flow',
+    call: token => updateFlow(token, 3, { name: 'Triage', graph: FLOW_GRAPH }),
+    path: '/api/flows/3',
+    method: 'PUT',
+    body: { name: 'Triage', graph: FLOW_GRAPH },
+    errorMessage: 'Failed to save the flow',
+  },
+  {
+    name: 'deletes a flow',
+    call: token => deleteFlow(token, 3),
+    path: '/api/flows/3',
+    method: 'DELETE',
+    body: undefined,
+    errorMessage: 'Failed to delete the flow',
+  },
+  {
+    name: 'turns a flow on',
+    call: token => setFlowEnabled(token, 3, true),
+    path: '/api/flows/3',
+    method: 'PATCH',
+    body: { enabled: true },
+    errorMessage: 'Failed to turn the flow on or off',
+  },
+  {
+    name: 'lists the runs of a flow',
+    call: token => listFlowRuns(token, 3),
+    path: '/api/flows/3/runs',
+    method: 'GET',
+    body: undefined,
+    errorMessage: 'Failed to load the runs of the flow',
+  },
+  {
+    name: 'goes on with a run',
+    call: token => goOnFlowRun(token, 3, 8),
+    path: '/api/flows/3/runs/8/go-on',
+    method: 'POST',
+    body: undefined,
+    errorMessage: 'Failed to go on with the run',
+  },
+  {
+    name: 'runs a flow on a ticket',
+    call: token => runFlow(token, 3, '123'),
+    path: '/api/flows/3/runs',
+    method: 'POST',
+    body: { ticket: '123' },
+    errorMessage: 'Failed to run the flow',
+  },
+  {
+    name: 'tests a flow on a sample',
+    call: token => testFlow(token, 3, { subject: 'Wrong size' }),
+    path: '/api/flows/3/tests',
+    method: 'POST',
+    body: { sample: { subject: 'Wrong size' } },
+    errorMessage: 'Failed to test the flow',
+  },
+  {
+    name: 'loads a test',
+    call: token => getFlowTest(token, 3, 8),
+    path: '/api/flows/3/tests/8',
+    method: 'GET',
+    body: undefined,
+    errorMessage: 'Failed to load the test',
+  },
+  {
+    name: 'stops a test',
+    call: token => stopFlowTest(token, 3),
+    path: '/api/flows/3/tests',
+    method: 'DELETE',
+    body: undefined,
+    errorMessage: 'Failed to stop the test',
+  },
+  {
+    name: 'lists what the flows ask',
+    call: token => listFlowAsks(token),
+    path: '/api/flow-asks',
+    method: 'GET',
+    body: undefined,
+    errorMessage: 'Failed to load what your flows ask you',
+  },
+  {
+    name: 'loads a question',
+    call: token => getFlowAsk(token, 21),
+    path: '/api/flow-asks/21',
+    method: 'GET',
+    body: undefined,
+    errorMessage: 'Failed to load the question',
+  },
+  {
+    name: 'answers with the text as changed',
+    call: token => answerFlowAsk(token, 21, { port: 'yes', text: 'We delete it.' }),
+    path: '/api/flow-asks/21/answer',
+    method: 'POST',
+    body: { answer: 'yes', text: 'We delete it.' },
+    errorMessage: 'Failed to send your answer',
+  },
+  {
+    name: 'answers without a text the person could not change',
+    call: token => answerFlowAsk(token, 21, { port: 'yes', text: 'We delete it.', isEditable: false }),
+    path: '/api/flow-asks/21/answer',
+    method: 'POST',
+    body: { answer: 'yes' },
+    errorMessage: 'Failed to send your answer',
+  },
+  {
+    name: 'lists the usable guards',
+    call: token => getUsableGuards(token),
+    path: '/api/user/guards',
+    method: 'GET',
+    body: undefined,
+    errorMessage: 'Failed to load the guards',
+  },
+  {
+    name: 'lists the Shortcut teams',
+    call: token => getShortcutTeams(token),
+    path: '/api/user/shortcut/teams',
+    method: 'GET',
+    body: undefined,
+    errorMessage: 'Failed to load the Shortcut teams',
+  },
+]
 
 function ok(body = {}) {
   return { ok: true, status: 200, json: async () => body }
@@ -265,6 +459,25 @@ describe('isUnauthorized', () => {
   })
 })
 
+describe('isConflict', () => {
+  it('is true only for a conflict', () => {
+    expect(isConflict(new ApiError('taken', CONFLICT_STATUS))).toBe(true)
+    expect(isConflict(new ApiError('nope', 404))).toBe(false)
+    expect(isConflict(null)).toBe(false)
+  })
+})
+
+describe('isTemporaryFailure', () => {
+  it('is true for a failure that can pass on a retry: no answer, too many requests or a server error', () => {
+    expect(isTemporaryFailure(new TypeError('Failed to fetch'))).toBe(true)
+    expect(isTemporaryFailure(new ApiError('slow down', 429))).toBe(true)
+    expect(isTemporaryFailure(new ApiError('down', 503))).toBe(true)
+    expect(isTemporaryFailure(new ApiError('bad name', 400))).toBe(false)
+    expect(isTemporaryFailure(new ApiError('read only', 403))).toBe(false)
+    expect(isTemporaryFailure(new ApiError('gone', 404))).toBe(false)
+  })
+})
+
 describe('streamChat', () => {
   it('returns the raw response so the caller can read the stream', async () => {
     const response = { ok: true, status: 200, body: { getReader: () => 'reader' } }
@@ -286,6 +499,24 @@ describe('streamChat', () => {
     const error = await streamChat('tok', {}).catch(err => err)
     expect(error.status).toBe(401)
     expect(error.message).toBe('Server error')
+  })
+})
+
+describe('flow endpoints', () => {
+  it.each(FLOW_ENDPOINTS)('$name', async ({ call, path, method, body, errorMessage }) => {
+    await call('tok')
+
+    const [url, options] = lastCall()
+
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(url).toBe(path)
+    expect(options.method).toBe(method)
+    expect(options.headers.Authorization).toBe('Bearer tok')
+    expect(options.body === undefined ? undefined : JSON.parse(options.body)).toEqual(body)
+
+    global.fetch = vi.fn().mockResolvedValue(fail(500))
+
+    await expect(call('tok')).rejects.toMatchObject({ message: errorMessage })
   })
 })
 

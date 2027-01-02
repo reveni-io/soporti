@@ -6,7 +6,7 @@ vi.mock('./settings.js', () => ({ getSlackBotToken }))
 const mockFetch = vi.fn()
 global.fetch = mockFetch
 
-const { callSlack, postDirectMessage, postMessage } = await import('./client.js')
+const { callSlack, postDirectBlocks, postDirectMessage, postMessage } = await import('./client.js')
 
 function slackResponse(data, { ok = true, status = 200 } = {}) {
   return { ok, status, json: async () => data }
@@ -51,6 +51,20 @@ describe('postMessage', () => {
     expect(sentParams(0)).toEqual({ channel: '#support', markdown_text: '**3 new issues** since yesterday' })
     expect(mockFetch.mock.calls[1][0]).toBe('https://slack.com/api/chat.getPermalink')
     expect(sentParams(1)).toEqual({ channel: 'C0123ABCD', message_ts: '1730000000.000100' })
+  })
+
+  it('asks Slack for no link or media previews when told to', async () => {
+    mockFetch.mockResolvedValueOnce(postedResponse()).mockResolvedValueOnce(permalinkResponse())
+
+    await postMessage('#support', 'See https://example.com/a.png', { hasPreviews: false })
+
+    expect(mockFetch).toHaveBeenCalledTimes(2)
+    expect(sentParams(0)).toEqual({
+      channel: '#support',
+      markdown_text: 'See https://example.com/a.png',
+      unfurl_links: 'false',
+      unfurl_media: 'false',
+    })
   })
 
   it('adds the leading # to a bare channel name and lowercases it', async () => {
@@ -220,5 +234,57 @@ describe('callSlack', () => {
 
     await expect(callSlack('auth.test', {})).rejects.toThrow('Slack is not configured.')
     expect(mockFetch).not.toHaveBeenCalled()
+  })
+})
+
+describe('postDirectBlocks', () => {
+  it('posts the blocks with the text as what Slack shows in notifications', async () => {
+    const blocks = [{ type: 'section', text: { type: 'mrkdwn', text: 'Send it?' } }]
+
+    mockFetch.mockResolvedValueOnce(slackResponse({ ok: true, channel: 'D0123ABCD', ts: '1730000000.000400' }))
+
+    const result = await postDirectBlocks({ slackId: 'U0123ABCD' }, { text: 'Send it?', blocks })
+
+    expect(result).toEqual({ channel: 'D0123ABCD', ts: '1730000000.000400' })
+    expect(mockFetch).toHaveBeenCalledTimes(1)
+    expect(sentParams(0)).toEqual({
+      channel: 'U0123ABCD',
+      text: 'Send it?',
+      blocks: JSON.stringify(blocks),
+      unfurl_links: 'false',
+      unfurl_media: 'false',
+    })
+  })
+
+  it('redacts credential-shaped strings in every field of every block, and leaves the rest alone', async () => {
+    const secret = 'ghp_abcdefghijklmnopqrstuvwxyz123456'
+    const blocks = [
+      { type: 'section', text: { type: 'mrkdwn', text: `The token is ${secret}` } },
+      { type: 'image', image_url: 'https://example.com/chart.png', alt_text: `Chart for ${secret}` },
+      {
+        type: 'actions',
+        elements: [
+          { type: 'button', text: { type: 'plain_text', text: 'Yes' }, action_id: 'flow_answer:yes', value: '21' },
+          { type: 'button', text: { type: 'plain_text', text: 'Open' }, url: `https://example.com/?key=${secret}` },
+        ],
+      },
+    ]
+
+    mockFetch.mockResolvedValueOnce(slackResponse({ ok: true, channel: 'D0123ABCD', ts: '1730000000.000400' }))
+
+    await postDirectBlocks({ slackId: 'U0123ABCD' }, { text: 'Send it?', blocks })
+
+    expect(mockFetch).toHaveBeenCalledTimes(1)
+    expect(JSON.parse(sentParams(0).blocks)).toEqual([
+      { type: 'section', text: { type: 'mrkdwn', text: 'The token is [redacted]' } },
+      { type: 'image', image_url: 'https://example.com/chart.png', alt_text: 'Chart for [redacted]' },
+      {
+        type: 'actions',
+        elements: [
+          blocks[2].elements[0],
+          { type: 'button', text: { type: 'plain_text', text: 'Open' }, url: 'https://example.com/?key=[redacted]' },
+        ],
+      },
+    ])
   })
 })

@@ -1,0 +1,8 @@
+.flow-editor__muted {
+  padding: var(--sp6) var(--sp4);
+  color: var(--text-secondary);
+}
+
+.flow-editor__notice {
+  margin: var(--sp6) var(--sp4);
+}

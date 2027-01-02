@@ -16,6 +16,7 @@ const LEGAL = { id: 5, name: 'Legal', description: 'Answer the disputes.', profi
 const TRIAGER = { id: 4, name: 'Ticket triager' }
 const SESSION = { id: 'legal-session' }
 const MESSAGE = 'Draft a reply to dispute 4821.'
+const READ_ONLY_OUTPUT = 'text'
 const REQUEST = { userId: 7, timezone: 'Europe/Madrid', from: TRIAGER, botId: 5, message: MESSAGE }
 const OUTCOME = {
   answer: 'Reply drafted for dispute 4821.',
@@ -93,6 +94,7 @@ describe('askBot', () => {
       customInstructions: 'Be brief.',
       question: MESSAGE,
       handlingRequest: { onRoutineChanged: expect.any(Function) },
+      readOnlyOutputType: null,
     })
     expect(task.askBot).toBeUndefined()
     expect(task.botRoutines).toBeUndefined()
@@ -100,6 +102,35 @@ describe('askBot', () => {
     expect(task.input).toContain("Ticket triager, another of the user's bots, sends you this request.")
     expect(task.input).toContain(`<request>\n${MESSAGE}\n</request>`)
     expect(options).toEqual({ conversationId: 'legal-conversation' })
+  })
+
+  it('runs the bot without write tools, memory writes or routine changes when the request comes from a flow', async () => {
+    await askBot({ ...REQUEST, isReadOnly: true, canWriteMemory: true }, makeStore())
+
+    expect(runUnattended).toHaveBeenCalledTimes(1)
+    expect(runUnattended.mock.calls[0][0]).toMatchObject({
+      handlingRequest: null,
+      readOnlyOutputType: READ_ONLY_OUTPUT,
+      canWriteMemory: false,
+    })
+  })
+
+  it('leaves the chat of the bot as it was when asked to keep no record', async () => {
+    const store = makeStore()
+
+    const result = await askBot({ ...REQUEST, isReadOnly: true, isRecorded: false }, store)
+
+    expect(runUnattended).toHaveBeenCalledTimes(1)
+    expect(runUnattended.mock.calls[0][0]).toMatchObject({
+      readOnlyOutputType: READ_ONLY_OUTPUT,
+      canWriteMemory: false,
+    })
+    expect(result.answer).toBe(OUTCOME.answer)
+
+    await new Promise(resolve => setTimeout(resolve, 0))
+
+    expect(store.saveTurn).not.toHaveBeenCalled()
+    expect(incrementBotUnread).not.toHaveBeenCalled()
   })
 
   it('keeps the request and its answer in the chat of the bot as unread, without a push', async () => {

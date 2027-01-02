@@ -65,13 +65,13 @@ function isReadOnlyTool(tool) {
   return !WRITE_TOOL_NAMES.includes(tool.name) && !tool.name.startsWith(SUBAGENT_TOOL_PREFIX)
 }
 
-function asReadOnly(agent, outputType) {
-  return agent.clone({ tools: agent.tools.filter(isReadOnlyTool), outputType })
+function asReadOnly(agent, { outputType, hasNoTools }) {
+  return agent.clone({ tools: hasNoTools ? [] : agent.tools.filter(isReadOnlyTool), outputType })
 }
 
 export async function runUnattended(task, { session = undefined, conversationId = null, guardCases = null } = {}) {
   const { sources, profile, userId, timezone, bot, customInstructions, input, question, readOnlyOutputType } = task
-  const { askBot = null, handlingRequest = null, botRoutines = null, canWriteMemory } = task
+  const { askBot = null, handlingRequest = null, botRoutines = null, canWriteMemory, hasNoTools = false } = task
   const nestedToolCalls = []
   const nestedUsage = []
   const gmailWrites = []
@@ -94,7 +94,7 @@ export async function runUnattended(task, { session = undefined, conversationId 
     gmailWrites,
     onBotSkill: event => botSkillEvents.push(event),
   })
-  const agent = readOnlyOutputType ? asReadOnly(created, readOnlyOutputType) : created
+  const agent = readOnlyOutputType ? asReadOnly(created, { outputType: readOnlyOutputType, hasNoTools }) : created
 
   const { maxTurns } = config.schedules
   const state = { wrappedUp: false }

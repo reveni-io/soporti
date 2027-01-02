@@ -13,12 +13,13 @@ import VideoStudio from '../pages/VideoStudio/VideoStudio.jsx'
 import VideoBrief from '../pages/VideoBrief/VideoBrief.jsx'
 import Analytics from '../pages/Analytics/Analytics.jsx'
 import Wrapped from '../pages/Wrapped/Wrapped.jsx'
+import Flows from '../pages/Flows/Flows.jsx'
 import AuthGate from '../common/AuthGate/AuthGate.jsx'
 import ScreenTransition from '../common/ScreenTransition/ScreenTransition.jsx'
 import UpdateToast from '../common/UpdateToast/UpdateToast.jsx'
 import ImpersonationBanner from '../common/ImpersonationBanner/ImpersonationBanner.jsx'
 import { useServiceWorkerNavigation } from '../hooks/useServiceWorkerNavigation/useServiceWorkerNavigation.js'
-import { QUESTION_PARAM, SHARE_ID_RE, UUID_RE } from '../constants.js'
+import { FLOW_VIEW_ASK, FLOW_VIEW_RUNS, NUMERIC_ID_RE, QUESTION_PARAM, SHARE_ID_RE, UUID_RE } from '../constants.js'
 import { ROUTES } from './constants.js'
 import { pageKey } from './page-key.js'
 
@@ -86,6 +87,20 @@ function AnalyticsRoute() {
   )
 }
 
+function parseFlowId(raw) {
+  return NUMERIC_ID_RE.test(raw ?? '') ? Number(raw) : null
+}
+
+function FlowsRoute({ view }) {
+  const { flowId, askId } = useParams()
+
+  return (
+    <AuthGate>
+      <Flows flowId={parseFlowId(flowId)} askId={parseFlowId(askId)} view={view} />
+    </AuthGate>
+  )
+}
+
 export default function Router() {
   const location = useLocation()
 
@@ -143,6 +158,10 @@ export default function Router() {
               </AuthGate>
             }
           />
+          <Route path={ROUTES.FLOWS} element={<FlowsRoute />} />
+          <Route path={ROUTES.FLOW} element={<FlowsRoute />} />
+          <Route path={ROUTES.FLOW_RUNS} element={<FlowsRoute view={FLOW_VIEW_RUNS} />} />
+          <Route path={ROUTES.FLOW_ASK} element={<FlowsRoute view={FLOW_VIEW_ASK} />} />
           <Route path="*" element={<Landing />} />
         </Routes>
       </ScreenTransition>

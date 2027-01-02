@@ -1,6 +1,8 @@
 import { redactSecrets } from '../review/output-guard.js'
 import { getSlackBotToken } from './settings.js'
 
+const NO_PREVIEWS = { unfurl_links: false, unfurl_media: false }
+
 const API_URL = 'https://slack.com/api'
 const REQUEST_TIMEOUT_MS = 15_000
 const MAX_MESSAGE_CHARS = 12_000
@@ -105,10 +107,32 @@ export async function postDirectMessage(recipient, text) {
   return { channel: posted.channel, ts: posted.ts }
 }
 
-export async function postMessage(channel, text) {
+function redactBlockStrings(value) {
+  if (typeof value === 'string') return redactSecrets(value)
+  if (Array.isArray(value)) return value.map(redactBlockStrings)
+  if (!value || typeof value !== 'object') return value
+
+  return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, redactBlockStrings(item)]))
+}
+
+export async function postDirectBlocks(recipient, { text, blocks }) {
+  const body = toMessageBody(text)
+  const channel = await resolveDirectChannel(recipient)
+  const posted = await callSlack('chat.postMessage', {
+    channel,
+    text: body,
+    blocks: JSON.stringify(redactBlockStrings(blocks)),
+    ...NO_PREVIEWS,
+  })
+
+  return { channel: posted.channel, ts: posted.ts }
+}
+
+export async function postMessage(channel, text, { hasPreviews = true } = {}) {
   const target = toChannelArgument(channel)
   const body = toMessageBody(text)
-  const posted = await callSlack('chat.postMessage', { channel: target, markdown_text: body })
+  const previews = hasPreviews ? {} : NO_PREVIEWS
+  const posted = await callSlack('chat.postMessage', { channel: target, markdown_text: body, ...previews })
 
   return { channel: posted.channel, ts: posted.ts, permalink: await findPermalink(posted.channel, posted.ts) }
 }

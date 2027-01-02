@@ -6,6 +6,7 @@ import { THEME } from '../../constants.js'
 import AnswersSection from './AnswersSection/AnswersSection.jsx'
 import AutomationsSection from './AutomationsSection/AutomationsSection.jsx'
 import BentoSection from './BentoSection/BentoSection.jsx'
+import FlowsSection from './FlowsSection/FlowsSection.jsx'
 import GuardsSection from './GuardsSection/GuardsSection.jsx'
 import IntegrationsSection from './IntegrationsSection/IntegrationsSection.jsx'
 import LandingCta from './LandingCta/LandingCta.jsx'
@@ -47,6 +48,7 @@ export default function Landing({ hideCta = false }) {
         <BentoSection />
         <IntegrationsSection />
         <AutomationsSection />
+        <FlowsSection />
         <GuardsSection />
         <McpSection />
         <SecuritySection />

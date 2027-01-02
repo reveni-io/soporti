@@ -312,6 +312,17 @@ describe('collectInputItems', () => {
     expect(markInputChecked).toHaveBeenCalledWith(4, new Date('2026-12-15T09:20:00Z'))
   })
 
+  it('never moves the window back before where the last run left it, when a ticket keeps failing', async () => {
+    const schedule = { ...SCHEDULE, inputCheckedAt: '2026-12-15T09:30:00Z' }
+
+    zendeskInput.findCandidates.mockResolvedValue(found([], { uncheckedSince: new Date('2026-12-15T09:20:00Z') }))
+
+    await collectInputItems(schedule, NOW)
+
+    expect(markInputChecked).toHaveBeenCalledTimes(1)
+    expect(markInputChecked).toHaveBeenCalledWith(4, new Date('2026-12-15T09:30:00Z'))
+  })
+
   it('keeps no ledger for a one-off routine, whose row is gone once it is claimed', async () => {
     const candidates = Array.from({ length: 201 }, (_, index) => candidate(index + 1, index + 1))
     zendeskInput.findCandidates.mockResolvedValue(found(candidates))

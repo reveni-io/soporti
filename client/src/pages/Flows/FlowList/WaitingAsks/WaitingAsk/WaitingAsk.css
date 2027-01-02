@@ -1,0 +1,47 @@
+.waiting-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp2) var(--sp4);
+}
+
+.waiting-ask__text {
+  display: flex;
+  flex: 1 1 var(--waiting-ask-text-width);
+  flex-direction: column;
+  gap: var(--sp1);
+  min-width: 0;
+}
+
+.waiting-ask__meta {
+  color: var(--text-secondary);
+  font-size: var(--fs-sm);
+}
+
+.waiting-ask__name {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.waiting-ask__name:hover {
+  color: var(--link-hover);
+}
+
+.waiting-ask__excerpt {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--text-secondary);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.waiting-ask__actions {
+  display: flex;
+  gap: var(--sp2);
+}
+
+.waiting-ask__said {
+  font-weight: 600;
+}

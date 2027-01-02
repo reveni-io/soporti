@@ -1,0 +1,12 @@
+.run-diagram {
+  flex: none;
+  height: var(--run-diagram-height);
+  overflow: hidden;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+}
+
+.run-diagram .react-flow__node {
+  cursor: pointer;
+}

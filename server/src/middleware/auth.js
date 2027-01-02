@@ -182,6 +182,14 @@ export function refuseWhileImpersonating(req, res, next) {
   next()
 }
 
+export function refuseApiKeys(error) {
+  return function refuseApiKey(req, res, next) {
+    if (req.apiKey) return res.status(403).json({ error })
+
+    next()
+  }
+}
+
 export async function requireAdmin(req, res, next) {
   try {
     const user = req.user ? await findUserById(req.user.id) : null

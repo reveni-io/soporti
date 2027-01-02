@@ -1,6 +1,7 @@
 import Icon from '../../../common/Icon/Icon.jsx'
 import { useConversations } from '../hooks/useConversations/useConversations.js'
 import { useDrawerSwipe } from '../hooks/useDrawerSwipe/useDrawerSwipe.js'
+import { useFlowAsks } from '../../../hooks/useFlowAsks/useFlowAsks.js'
 import { useVideos } from '../../../hooks/useVideos/useVideos.js'
 import { useWrappedPromo } from '../../../hooks/useWrappedPromo/useWrappedPromo.js'
 import ConversationList from './ConversationList/ConversationList.jsx'
@@ -40,6 +41,7 @@ export default function Sidebar({
   onCollapse,
 }) {
   const { isGenerating: isVideoGenerating } = useVideos(token, onLogout)
+  const { asks: flowAsks } = useFlowAsks(token, onLogout)
   const {
     conversations,
     remove,
@@ -82,6 +84,7 @@ export default function Sidebar({
           <SidebarNav
             isVideoGenerating={isVideoGenerating}
             hasUnreadBots={hasUnreadBots}
+            flowAsksWaiting={flowAsks.length}
             wrappedYear={wrappedYear}
             isWrappedNew={isWrappedNew}
             onNavigate={onClose}

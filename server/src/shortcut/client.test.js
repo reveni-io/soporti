@@ -27,16 +27,22 @@ const {
   listTeams,
   getMyMember,
   createStory,
+  postStory,
   updateStory,
   addComment,
+  postComment,
   isConfigured,
   _resetShortcutClientCachesForTests,
 } = await import('./client.js')
 const { runAsImpersonation } = await import('../auth/impersonation.js')
 
 const API_ROOT = 'https://api.app.shortcut.com/api/v3'
+const STORY_LOOKUP_RE = /^\/(epics|iterations)/
 const SIGNALLED_STORY_ID = 5
 const SIGNALLED_STORY_PATH = `/stories/${SIGNALLED_STORY_ID}`
+
+const COMMENTED_STORY_ID = 4321
+const COMMENTS_PATH = `/stories/${COMMENTED_STORY_ID}/comments`
 
 const WORKFLOWS = [
   {
@@ -932,6 +938,49 @@ describe('updateStory', () => {
 
     await expect(updateStory(4321, {})).rejects.toThrow('Nothing to update')
     await expect(updateStory(4321, { state: 'Shipped' })).rejects.toThrow('Ready for Dev, In Progress, Done')
+  })
+})
+
+describe('postStory', () => {
+  it('gives back the story Shortcut wrote without reading the epics or iterations, which could fail after the write', async () => {
+    mockApi([['/stories', CREATED_STORY, 'POST']])
+
+    const answer = mockFetch.getMockImplementation()
+
+    mockFetch.mockImplementation(async (url, options) => {
+      if (STORY_LOOKUP_RE.test(toPath(url))) throw new Error('Shortcut is down')
+
+      return answer(url, options)
+    })
+
+    const story = await postStory({ name: 'Bug', description: 'x', storyType: 'bug', teamId: 'team-1' })
+
+    expect(story).toEqual(CREATED_STORY)
+    expect(sentBody('POST')).toEqual({
+      name: 'Bug',
+      description: 'x',
+      story_type: 'bug',
+      group_id: 'team-1',
+      workflow_state_id: 500,
+      owner_ids: [],
+    })
+    expect(requestedPaths().filter(path => STORY_LOOKUP_RE.test(path))).toEqual([])
+  })
+})
+
+describe('postComment', () => {
+  it('gives back the comment Shortcut wrote without reading the members, which could fail after the write', async () => {
+    const written = {
+      id: 99,
+      author_id: 'user-1',
+      app_url: `https://app.shortcut.com/story/${COMMENTED_STORY_ID}#comment-99`,
+    }
+
+    mockApi([[COMMENTS_PATH, written, 'POST']])
+
+    expect(await postComment({ storyId: COMMENTED_STORY_ID, text: 'Filed automatically' })).toEqual(written)
+    expect(sentBody('POST')).toEqual({ text: 'Filed automatically' })
+    expect(requestedPaths()).toEqual([COMMENTS_PATH])
   })
 })
 

@@ -1,0 +1,32 @@
+.flow-runs {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  background: var(--bg-app);
+}
+
+.flow-runs__name {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-heading);
+  font-size: var(--fs-lg);
+}
+
+.flow-runs__notice {
+  margin: var(--sp3) var(--sp4) 0;
+}
+
+.flow-runs__wait {
+  padding: var(--sp6) var(--sp4);
+  color: var(--text-secondary);
+}
+
+.flow-runs__muted {
+  color: var(--text-secondary);
+}
+
+@media (max-width: 960px) {
+  .flow-runs {
+    height: auto;
+  }
+}

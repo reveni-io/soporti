@@ -596,10 +596,10 @@ function assertLabelChange({ add, remove }) {
   if (conflict) throw new Error(`"${conflict}" cannot be added and removed in the same call.`)
 }
 
-async function listUserLabels(userId) {
+async function listLabels(userId) {
   const { labels = [] } = await gmailRequest(userId, '/labels', { units: QUOTA_UNITS.labelsList })
 
-  return labels.filter(label => label.type === USER_LABEL_TYPE)
+  return labels
 }
 
 function describeUserLabels(labels) {
@@ -643,12 +643,35 @@ function modifyThreads(userId, threadIds, change) {
   })
 }
 
-export async function labelThreads(userId, { threadIds, add, remove }) {
+function keepExistingLabels(names, labels) {
+  const known = new Set(labels.map(label => normalizeLabelName(label.name)))
+
+  return names.filter(name => known.has(normalizeLabelName(name)))
+}
+
+function assertOwnLabels(names, allLabels) {
+  const system = new Set(
+    allLabels.filter(label => label.type !== USER_LABEL_TYPE).map(label => normalizeLabelName(label.name))
+  )
+  const found = names.find(name => system.has(normalizeLabelName(name)))
+
+  if (!found) return
+
+  throw new Error(
+    `"${found}" is a Gmail system label, and only your own labels can be put or taken off here, so nothing was changed.`
+  )
+}
+
+export async function labelThreads(userId, { threadIds, add, remove, isMissingRemovalSkipped = false }) {
   assertLabelChange({ add, remove })
 
-  const [labels, email] = await Promise.all([listUserLabels(userId), resolveAccountEmail(userId)])
+  const [allLabels, email] = await Promise.all([listLabels(userId), resolveAccountEmail(userId)])
+  const labels = allLabels.filter(label => label.type === USER_LABEL_TYPE)
+
+  if (isMissingRemovalSkipped) assertOwnLabels([...add, ...remove], allLabels)
+
   const added = resolveLabels(add, labels)
-  const removed = resolveLabels(remove, labels)
+  const removed = resolveLabels(isMissingRemovalSkipped ? keepExistingLabels(remove, labels) : remove, labels)
   const change = { addLabelIds: added.map(label => label.id), removeLabelIds: removed.map(label => label.id), email }
 
   return {
