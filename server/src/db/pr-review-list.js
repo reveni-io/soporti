@@ -43,7 +43,7 @@ const ACTIVITY_COLUMNS = {
   repoFullName: sql`${reviewJobs.job}->>'repoFullName'`,
   prNumber: sql`(${reviewJobs.job}->>'prNumber')::int`,
   jobTitle: sql`${reviewJobs.job}->>'title'`,
-  commentAuthor: sql`${reviewJobs.job}->>'commentAuthor'`,
+  mentionRequestedBy: sql`${reviewJobs.job}->>'requestedBy'`,
   reviewId: prReviews.id,
   requestedBy: prReviews.requestedBy,
   restarts: prReviews.restarts,
@@ -113,7 +113,7 @@ function countDonePasses(passes) {
 }
 
 function whoAsked(row) {
-  if (row.kind === REVIEW_KIND_MENTION) return row.commentAuthor ?? null
+  if (row.kind === REVIEW_KIND_MENTION) return row.mentionRequestedBy ?? null
   if (row.kind === REVIEW_KIND_SYNCHRONIZE) return null
 
   return row.requestedBy ?? null

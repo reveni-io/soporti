@@ -5,6 +5,7 @@ import {
   PR_ACTION_SYNCHRONIZE,
   REVIEW_KIND_SYNCHRONIZE,
 } from '../constants.js'
+import { isSameLogin } from '../github/sanitize.js'
 
 const REPO_FULL_NAME = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/
 const PULL_REQUEST_EVENT = 'pull_request'
@@ -61,10 +62,16 @@ function hasLabel(pr, label) {
   return pr.labels.some(candidate => candidate?.name?.toLowerCase() === wanted)
 }
 
+export function requesterOtherThanAuthor(login, authorLogin) {
+  if (!login || isSameLogin(login, authorLogin)) return null
+
+  return login
+}
+
 export function buildTrigger(kind, repoFullName, pr, requestedBy) {
   return {
     kind,
-    requestedBy: requestedBy ?? null,
+    requestedBy: requesterOtherThanAuthor(requestedBy, pr.user?.login),
     repoFullName,
     prNumber: pr.number,
     headSha: pr.head.sha,

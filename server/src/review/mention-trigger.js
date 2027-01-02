@@ -5,7 +5,7 @@ import {
   REVIEW_KIND_MENTION,
   REVIEW_KIND_MENTION_COMMAND,
 } from '../constants.js'
-import { buildTrigger } from './trigger.js'
+import { buildTrigger, requesterOtherThanAuthor } from './trigger.js'
 import { redactSecrets } from './output-guard.js'
 
 const REPO_FULL_NAME = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/
@@ -25,6 +25,10 @@ function isReviewCommand(comment, login) {
 
 function resolveTitle(payload) {
   return redactSecrets(payload.issue?.title ?? payload.pull_request?.title ?? '')
+}
+
+function resolvePrAuthor(payload) {
+  return payload.issue?.user?.login ?? payload.pull_request?.user?.login ?? ''
 }
 
 function resolvePrNumber(eventName, payload) {
@@ -53,7 +57,7 @@ export function detectMention({ eventName, payload, reviewerLogin }) {
   if (!prNumber) return null
 
   const channel = eventName === 'issue_comment' ? 'issue' : 'review_thread'
-  const pr = { number: prNumber, title: resolveTitle(payload) }
+  const pr = { number: prNumber, title: resolveTitle(payload), authorLogin: resolvePrAuthor(payload) }
 
   if (isReviewCommand(comment, reviewerLogin)) return buildReviewCommand(channel, repoFullName, pr, comment)
   if (channel === 'issue') return buildMention(channel, repoFullName, pr, comment)
@@ -69,15 +73,16 @@ export function detectMention({ eventName, payload, reviewerLogin }) {
 
 function buildReviewCommand(channel, repoFullName, pr, comment) {
   const current = { ...pr, head: { sha: PR_HEAD_PLACEHOLDER } }
+  const requestedBy = requesterOtherThanAuthor(comment.user?.login, pr.authorLogin)
 
   return {
-    ...buildTrigger(REVIEW_KIND_MENTION_COMMAND, repoFullName, current, comment.user?.login),
+    ...buildTrigger(REVIEW_KIND_MENTION_COMMAND, repoFullName, current, requestedBy),
     channel,
     commentId: comment.id,
   }
 }
 
-function buildMention(channel, repoFullName, { number: prNumber, title }, comment) {
+function buildMention(channel, repoFullName, { number: prNumber, title, authorLogin }, comment) {
   return {
     kind: REVIEW_KIND_MENTION,
     channel,
@@ -87,6 +92,7 @@ function buildMention(channel, repoFullName, { number: prNumber, title }, commen
     commentId: comment.id,
     commentBody: comment.body,
     commentAuthor: comment.user?.login ?? '',
+    requestedBy: requesterOtherThanAuthor(comment.user?.login, authorLogin),
     dedupeKey: `${repoFullName}#${prNumber}@mention-${comment.id}`,
   }
 }
