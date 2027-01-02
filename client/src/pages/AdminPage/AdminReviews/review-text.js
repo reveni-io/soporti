@@ -134,7 +134,7 @@ export function describePlace(position) {
   return word ? `${word} in line` : `Number ${position} in line`
 }
 
-function describeStart(job, now) {
+export function describeStart(job, now) {
   const waitMs = new Date(job.startsAt) - now
 
   return waitMs >= MS_PER_SECOND ? `starts in ${formatDuration(waitMs)}` : null

@@ -7,6 +7,8 @@ const MS_PER_HOUR = MS_PER_SECOND * SECONDS_PER_HOUR
 const HOURS_PER_DAY = 24
 const MS_PER_DAY = MS_PER_HOUR * HOURS_PER_DAY
 const CLOCK_OPTIONS = { hour: 'numeric', minute: '2-digit' }
+const DAY_AND_CLOCK_OPTIONS = { ...CLOCK_OPTIONS, month: 'short', day: 'numeric' }
+const YEAR_DAY_AND_CLOCK_OPTIONS = { ...DAY_AND_CLOCK_OPTIONS, year: 'numeric' }
 
 function elapsedMs(from, to) {
   return Math.max(0, new Date(to) - new Date(from))
@@ -70,6 +72,16 @@ export function formatPreciseElapsed(from, to) {
 
 export function formatClock(value) {
   return new Date(value).toLocaleTimeString([], CLOCK_OPTIONS)
+}
+
+export function formatWhen(value, now) {
+  const date = new Date(value)
+  const today = new Date(now)
+
+  if (date.toDateString() === today.toDateString()) return formatClock(value)
+  if (date.getFullYear() !== today.getFullYear()) return date.toLocaleString([], YEAR_DAY_AND_CLOCK_OPTIONS)
+
+  return date.toLocaleString([], DAY_AND_CLOCK_OPTIONS)
 }
 
 export function capitalize(text) {

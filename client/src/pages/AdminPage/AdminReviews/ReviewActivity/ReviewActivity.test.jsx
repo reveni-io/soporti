@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter, generatePath } from 'react-router-dom'
+import { ROUTES } from '../../../../router/constants.js'
 import ReviewActivity from './ReviewActivity.jsx'
 import { runningReviewFixture } from '../__fixtures__/review-activity.js'
 
@@ -60,12 +62,16 @@ function activityWith(fields) {
 
 describe('ReviewActivity', () => {
   it('shows what is being reviewed, its step in words and how long it has been running', () => {
-    render(<ReviewActivity activity={activityWith({ running: [runningReviewFixture] })} now={NOW} />)
+    render(
+      <MemoryRouter>
+        <ReviewActivity activity={activityWith({ running: [runningReviewFixture] })} now={NOW} />
+      </MemoryRouter>
+    )
 
     expect(screen.getByRole('heading', { name: 'Reviewing now' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Refund the shipping cost on partial returns' })).toHaveAttribute(
       'href',
-      'https://github.com/acme/shop/pull/1284'
+      generatePath(ROUTES.ADMIN_REVIEW, { reviewId: '40' })
     )
     expect(screen.getByText('acme/shop#1284')).toBeInTheDocument()
     expect(screen.getByText('42 files')).toBeInTheDocument()
@@ -80,15 +86,27 @@ describe('ReviewActivity', () => {
   it('says a review started again after an update of Soporti', () => {
     const restarted = { ...runningReviewFixture, restarts: 1 }
 
-    render(<ReviewActivity activity={activityWith({ running: [restarted] })} now={NOW} />)
+    render(
+      <MemoryRouter>
+        <ReviewActivity activity={activityWith({ running: [restarted] })} now={NOW} />
+      </MemoryRouter>
+    )
 
     expect(screen.getByText(RESTART_TEXT_RE)).toBeInTheDocument()
   })
 
   it('shows an answer to a question as such, without steps, and says it takes a place', () => {
-    render(<ReviewActivity activity={activityWith({ running: [QUESTION] })} now={NOW} />)
+    render(
+      <MemoryRouter>
+        <ReviewActivity activity={activityWith({ running: [QUESTION] })} now={NOW} />
+      </MemoryRouter>
+    )
 
     expect(screen.getByRole('heading', { name: 'Answering a question' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: QUESTION.title })).toHaveAttribute(
+      'href',
+      'https://github.com/acme/shop/pull/1290'
+    )
     expect(screen.getAllByText('Answering a question')).toHaveLength(1)
     expect(screen.getByText('asked by ana-lopez')).toBeInTheDocument()
     expect(screen.getByText('It takes the only place while it runs.')).toBeInTheDocument()
@@ -97,10 +115,12 @@ describe('ReviewActivity', () => {
 
   it('keeps the review heading when a review and a question run together, and names the question as one', () => {
     render(
-      <ReviewActivity
-        activity={activityWith({ concurrency: 2, running: [runningReviewFixture, QUESTION] })}
-        now={NOW}
-      />
+      <MemoryRouter>
+        <ReviewActivity
+          activity={activityWith({ concurrency: 2, running: [runningReviewFixture, QUESTION] })}
+          now={NOW}
+        />
+      </MemoryRouter>
     )
 
     expect(screen.getByRole('heading', { name: 'Reviewing now' })).toBeInTheDocument()
@@ -109,7 +129,11 @@ describe('ReviewActivity', () => {
   })
 
   it('lists who is waiting in the order they will run, with a push that waits for more pushes', () => {
-    render(<ReviewActivity activity={activityWith({ running: [runningReviewFixture], waiting: WAITING })} now={NOW} />)
+    render(
+      <MemoryRouter>
+        <ReviewActivity activity={activityWith({ running: [runningReviewFixture], waiting: WAITING })} now={NOW} />
+      </MemoryRouter>
+    )
 
     const rows = within(screen.getByRole('list', { name: 'Waiting' })).getAllByRole('listitem')
 
@@ -119,7 +143,11 @@ describe('ReviewActivity', () => {
   })
 
   it('says when nothing is running or waiting, and when the last review finished', () => {
-    render(<ReviewActivity activity={activityWith({ lastFinishedAt: '2027-01-01T11:48:00Z' })} now={NOW} />)
+    render(
+      <MemoryRouter>
+        <ReviewActivity activity={activityWith({ lastFinishedAt: '2027-01-01T11:48:00Z' })} now={NOW} />
+      </MemoryRouter>
+    )
 
     expect(screen.getByText('Nothing to review.')).toBeInTheDocument()
     expect(screen.getByText('The last one finished 12 min ago.', { exact: false })).toBeInTheDocument()
@@ -128,7 +156,11 @@ describe('ReviewActivity', () => {
   })
 
   it('opens and closes the waiting list from its toggle', async () => {
-    render(<ReviewActivity activity={activityWith({ waiting: WAITING })} now={NOW} />)
+    render(
+      <MemoryRouter>
+        <ReviewActivity activity={activityWith({ waiting: WAITING })} now={NOW} />
+      </MemoryRouter>
+    )
 
     const toggle = screen.getByRole('button', { name: '2 waiting' })
 

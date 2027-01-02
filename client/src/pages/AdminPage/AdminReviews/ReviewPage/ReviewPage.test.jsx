@@ -58,9 +58,9 @@ function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
 }
 
-function routeFetch(review) {
+function routeFetch(review, activity = ACTIVITY) {
   return vi.fn(async url => {
-    if (url.includes(ACTIVITY_PATH)) return respond(ACTIVITY)
+    if (url.includes(ACTIVITY_PATH)) return respond(activity)
 
     return review()
   })
@@ -126,6 +126,61 @@ describe('ReviewPage', () => {
     )
 
     expect(await screen.findByText('Running, 5 min 5 s')).toBeInTheDocument()
+  })
+
+  it('shows the facts of the review beside its passes, and what else waits while it runs', async () => {
+    const waiting = [
+      {
+        jobId: 3,
+        reviewId: 42,
+        position: 1,
+        repoFullName: 'acme/ui',
+        prNumber: 348,
+        requestedAt: SERVER_NOW,
+        startsAt: SERVER_NOW,
+      },
+    ]
+
+    global.fetch = routeFetch(() => respond({ now: SERVER_NOW, review: REVIEW }), { ...ACTIVITY, waiting })
+
+    render(
+      <MemoryRouter initialEntries={[reviewPath('40')]}>
+        <Routes>
+          <Route path={ROUTES.ADMIN_REVIEW} element={<ReviewPage token="tok" onLogout={vi.fn()} onLabel={vi.fn()} />} />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    expect(await screen.findByRole('region', { name: 'This review' })).toHaveTextContent('Asked byjun-park')
+    expect(screen.getByRole('region', { name: '1 more waiting' })).toHaveTextContent('acme/ui#348')
+  })
+
+  it('leaves out what else waits once the review has finished', async () => {
+    const waiting = [
+      {
+        jobId: 3,
+        reviewId: 42,
+        position: 1,
+        repoFullName: 'acme/ui',
+        prNumber: 348,
+        requestedAt: SERVER_NOW,
+        startsAt: SERVER_NOW,
+      },
+    ]
+    const done = { ...REVIEW, status: 'done', finishedAt: SERVER_NOW }
+
+    global.fetch = routeFetch(() => respond({ now: SERVER_NOW, review: done }), { ...ACTIVITY, waiting })
+
+    render(
+      <MemoryRouter initialEntries={[reviewPath('40')]}>
+        <Routes>
+          <Route path={ROUTES.ADMIN_REVIEW} element={<ReviewPage token="tok" onLogout={vi.fn()} onLabel={vi.fn()} />} />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    expect(await screen.findByRole('region', { name: 'This review' })).toHaveTextContent('Took6 min')
+    expect(screen.queryByRole('region', { name: '1 more waiting' })).not.toBeInTheDocument()
   })
 
   it('polls while the review runs, then says it finished, links to it and stops', async () => {
