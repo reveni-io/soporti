@@ -188,6 +188,7 @@ describe('startReviewRecovery', () => {
     await vi.advanceTimersByTimeAsync(11 * 60_000)
 
     expect(getPullRequest).toHaveBeenCalledTimes(1)
+    expect(getPullRequest).toHaveBeenCalledWith('acme/shop', 1)
     expect(progress()).toMatchObject({ deferred: ['acme/shop#1'], failures: { 'acme/shop#1': 1 }, finishedAt: null })
 
     await vi.runAllTimersAsync()
