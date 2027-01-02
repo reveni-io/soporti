@@ -17,7 +17,7 @@ function pullRequest(fields, attention) {
       noticeAt: '2027-01-03T10:00:00Z',
       findings: 1,
       bySeverity: { ...NO_SEVERITY, major: 1 },
-      waitingSince: '2027-01-02T10:00:00Z',
+      waitingSince: '2027-01-02T12:00:00Z',
       findingId: 91,
       hasFailed: false,
       ...attention,

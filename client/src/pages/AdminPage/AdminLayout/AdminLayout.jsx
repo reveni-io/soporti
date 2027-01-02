@@ -30,7 +30,7 @@ export default function AdminLayout({ token, user, onLogout }) {
     initialValue: null,
     reloadKey: section.path,
   })
-  const attention = useAttentionCount({ token, reloadKey: section.path })
+  const attention = useAttentionCount({ token, onLogout, reloadKey: section.path })
 
   const closeMenu = useCallback(() => setIsMenuOpen(false), [])
 

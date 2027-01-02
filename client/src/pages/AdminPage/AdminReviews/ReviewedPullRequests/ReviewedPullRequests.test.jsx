@@ -365,11 +365,11 @@ describe('ReviewedPullRequests', () => {
   it('tells why a pull request needs attention under its name and moves a failed review there from its review', async () => {
     const failed = { status: 'failed', reason: 'github_unavailable', finishedAt: '2027-01-01T11:20:00Z' }
     const findings = pullRequest(1, {
-      review: review(31, { finishedAt: '2026-12-31T09:00:00Z' }),
+      review: review(31, { finishedAt: '2026-12-31T12:00:00Z' }),
       attention: attentionOf({
         findings: 1,
         bySeverity: { ...NO_SEVERITY, major: 1 },
-        waitingSince: '2026-12-31T09:00:00Z',
+        waitingSince: '2026-12-31T12:00:00Z',
         findingId: 91,
         hasFailed: false,
       }),
@@ -380,7 +380,7 @@ describe('ReviewedPullRequests', () => {
       attention: attentionOf({
         findings: 2,
         bySeverity: { ...NO_SEVERITY, minor: 2 },
-        waitingSince: '2026-12-30T09:00:00Z',
+        waitingSince: '2026-12-30T12:00:00Z',
         findingId: 95,
       }),
     })

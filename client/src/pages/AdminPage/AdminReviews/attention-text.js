@@ -1,12 +1,11 @@
 import {
-  MS_PER_DAY,
   REVIEWED_PR_STATE_MERGED,
   REVIEW_SEVERITIES,
   REVIEW_SEVERITY_CRITICAL,
   REVIEW_SEVERITY_MAJOR,
 } from '../../../constants.js'
 import { describeFailure } from './review-text.js'
-import { capitalize } from './review-time.js'
+import { calendarDaysBetween, capitalize } from './review-time.js'
 
 const BLOCKING_SEVERITIES = [REVIEW_SEVERITY_CRITICAL, REVIEW_SEVERITY_MAJOR]
 
@@ -31,7 +30,7 @@ function describeBlocking(count, bySeverity) {
 }
 
 function describeWait(waitingSince, now) {
-  const days = Math.floor((new Date(now) - new Date(waitingSince)) / MS_PER_DAY)
+  const days = calendarDaysBetween(waitingSince, now)
 
   return days <= 1 ? 'since yesterday' : `for ${days} days`
 }

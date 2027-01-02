@@ -334,12 +334,12 @@ describe('AdminLayout', () => {
   })
 
   it('keeps in the menu the count of the list it shows over one asked for before', async () => {
-    let answerCount
+    let resolveAttentionRequest
 
     global.fetch = vi.fn(url => {
       if (url.includes('/api/admin/reviews/attention')) {
         return new Promise(resolve => {
-          answerCount = resolve
+          resolveAttentionRequest = resolve
         })
       }
       if (url.includes('/api/admin/reviews/activity')) {
@@ -370,7 +370,7 @@ describe('AdminLayout', () => {
 
     expect(await screen.findByRole('link', { name: 'PR reviews 4 pull requests need attention' })).toBeInTheDocument()
 
-    await act(async () => answerCount(respondWith({ count: 5 })))
+    await act(async () => resolveAttentionRequest(respondWith({ count: 5 })))
 
     expect(screen.getByRole('link', { name: 'PR reviews 4 pull requests need attention' })).toBeInTheDocument()
   })

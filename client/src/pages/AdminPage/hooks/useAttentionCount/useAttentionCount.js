@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { getReviewAttention } from '../../../../services/services.js'
+import { getReviewAttention, isUnauthorized } from '../../../../services/services.js'
 
-export function useAttentionCount({ token, reloadKey }) {
+export function useAttentionCount({ token, onLogout, reloadKey }) {
   const [count, setCount] = useState(null)
   const latestRef = useRef(0)
 
@@ -17,14 +17,16 @@ export function useAttentionCount({ token, reloadKey }) {
         const data = await getReviewAttention(token)
         if (!active || request !== latestRef.current) return
         setCount(data.count)
-      } catch {}
+      } catch (err) {
+        if (active && isUnauthorized(err)) onLogout?.()
+      }
     }
     load()
 
     return () => {
       active = false
     }
-  }, [token, reloadKey])
+  }, [token, onLogout, reloadKey])
 
   const report = useCallback(next => {
     latestRef.current += 1

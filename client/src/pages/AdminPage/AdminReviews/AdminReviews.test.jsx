@@ -561,12 +561,12 @@ describe('AdminReviews actions', () => {
   it('dismisses the notice that was shown, says so with the focus on that sentence and reports the new count', async () => {
     const noticed = {
       ...REVIEWED_PR,
-      review: { ...REVIEWED_PR.review, status: 'done', finishedAt: '2026-12-31T10:30:00Z' },
+      review: { ...REVIEWED_PR.review, status: 'done', finishedAt: '2026-12-31T12:00:00Z' },
       attention: {
         noticeAt: '2027-01-01T10:30:00Z',
         findings: 1,
         bySeverity: { critical: 0, major: 1, minor: 0, nit: 0 },
-        waitingSince: '2026-12-31T10:30:00Z',
+        waitingSince: '2026-12-31T12:00:00Z',
         findingId: 91,
         hasFailed: false,
       },

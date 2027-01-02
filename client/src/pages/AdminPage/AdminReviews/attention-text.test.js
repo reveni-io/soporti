@@ -1,14 +1,14 @@
 import { describe, it, expect } from 'vitest'
 import { describeAttention, isFailureNotice } from './attention-text.js'
 
-const NOW = '2027-01-03T12:00:00Z'
+const NOW = new Date(2027, 0, 3, 12)
 const NO_SEVERITY = { critical: 0, major: 0, minor: 0, nit: 0 }
 
 function openWith(fields) {
   return {
     state: 'open',
     review: { status: 'done', reason: null },
-    attention: { findings: 1, bySeverity: NO_SEVERITY, waitingSince: '2027-01-02T10:00:00Z', ...fields },
+    attention: { findings: 1, bySeverity: NO_SEVERITY, waitingSince: new Date(2027, 0, 2, 10), ...fields },
   }
 }
 
@@ -23,10 +23,23 @@ describe('describeAttention', () => {
     const pr = openWith({
       findings: 3,
       bySeverity: { ...NO_SEVERITY, critical: 1, minor: 2 },
-      waitingSince: '2027-01-01T09:00:00Z',
+      waitingSince: new Date(2027, 0, 1, 9),
     })
 
     expect(describeAttention(pr, NOW)).toBe('3 findings have no answer for 2 days, one of them critical')
+  })
+
+  it('counts the wait in calendar days, so one that began the day before yesterday is not called yesterday', () => {
+    const dayBeforeYesterday = openWith({
+      bySeverity: { ...NO_SEVERITY, major: 1 },
+      waitingSince: new Date(2027, 0, 1, 13),
+    })
+    const lateYesterday = openWith({ bySeverity: { ...NO_SEVERITY, major: 1 }, waitingSince: new Date(2027, 0, 2, 23) })
+
+    expect(describeAttention(dayBeforeYesterday, NOW)).toBe('A major finding has no answer for 2 days')
+    expect(describeAttention(lateYesterday, new Date(2027, 0, 3, 0, 30))).toBe(
+      'A major finding has no answer since yesterday'
+    )
   })
 
   it('names the severity when every finding shares it', () => {
