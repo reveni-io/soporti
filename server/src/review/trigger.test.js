@@ -4,6 +4,7 @@ import { detectPullRequestChange, detectTrigger } from './trigger.js'
 const REVIEWER = 'soporti-bot'
 const LABEL = 'soporti-review'
 const DEBOUNCE_MS = 120_000
+const AUTHOR = 'dev-user'
 
 function basePayload(overrides = {}) {
   return {
@@ -17,7 +18,7 @@ function basePayload(overrides = {}) {
       draft: false,
       title: 'Add checkout retries',
       body: 'Retries the payment call three times.',
-      user: { login: 'dev-user' },
+      user: { login: AUTHOR },
       head: { sha: 'abc123' },
       base: { ref: 'main' },
       additions: 10,
@@ -56,7 +57,7 @@ describe('detectTrigger', () => {
       prNumber: 42,
       headSha: 'abc123',
       baseRef: 'main',
-      authorLogin: 'dev-user',
+      authorLogin: AUTHOR,
       changedLines: 12,
       dedupeKey: 'acme-io/app#42@abc123',
       supersedeKey: 'acme-io/app#42',
@@ -67,7 +68,14 @@ describe('detectTrigger', () => {
     ['a review request', basePayload()],
     ['a label', basePayload({ action: 'labeled', label: { name: LABEL } })],
   ])('records who asked for %s, not who wrote the PR', (_label, payload) => {
-    expect(detect(payload)).toMatchObject({ requestedBy: 'lead-user', authorLogin: 'dev-user' })
+    expect(detect(payload)).toMatchObject({ requestedBy: 'lead-user', authorLogin: AUTHOR })
+  })
+
+  it.each([
+    ['a review request', basePayload({ sender: { login: AUTHOR.toUpperCase() } })],
+    ['a label', basePayload({ action: 'labeled', label: { name: LABEL }, sender: { login: AUTHOR } })],
+  ])('names nobody as who asked for %s that the author of the pull request made', (_label, payload) => {
+    expect(detect(payload)).toMatchObject({ requestedBy: null, authorLogin: AUTHOR })
   })
 
   it('records who pushed as the one asking for the review of a push', () => {

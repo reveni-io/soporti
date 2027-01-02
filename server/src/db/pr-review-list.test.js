@@ -80,7 +80,7 @@ describe('listReviewActivity', () => {
     repoFullName: 'acme/shop',
     prNumber: 12,
     jobTitle: 'Raw title from the webhook',
-    commentAuthor: null,
+    mentionRequestedBy: null,
     reviewId: 40,
     requestedBy: 'priya',
     restarts: 1,
@@ -102,7 +102,7 @@ describe('listReviewActivity', () => {
     repoFullName: 'acme/shop',
     prNumber: 15,
     jobTitle: 'Retry webhooks with backoff',
-    commentAuthor: 'jun',
+    mentionRequestedBy: 'jun',
     reviewId: null,
     requestedBy: null,
     restarts: null,
@@ -119,7 +119,7 @@ describe('listReviewActivity', () => {
     kind: 'synchronize',
     prNumber: 16,
     jobTitle: 'Rotate ghp_abcdefghijklmnopqrstuvwxyz0123',
-    commentAuthor: null,
+    mentionRequestedBy: null,
     startsAt: new Date('2026-12-31T10:05:00Z'),
   }
 
