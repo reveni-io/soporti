@@ -39,4 +39,18 @@ describe('usePullRequestFindings', () => {
 
     expect(result.current.title).toBe('1 of 1 finding answered')
   })
+
+  it('opens the first finding, and opens or closes any other', () => {
+    const { result } = renderHook(() => usePullRequestFindings(FINDINGS))
+
+    expect([...result.current.openIds]).toEqual([1])
+
+    act(() => result.current.toggleFinding(3))
+
+    expect([...result.current.openIds]).toEqual([1, 3])
+
+    act(() => result.current.toggleFinding(1))
+
+    expect([...result.current.openIds]).toEqual([3])
+  })
 })

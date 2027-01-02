@@ -24,6 +24,15 @@ function findingsIn(findings, tab) {
   return findings.filter(finding => tab.states.includes(finding.state))
 }
 
+function toggled(ids, id) {
+  const next = new Set(ids)
+
+  if (next.has(id)) next.delete(id)
+  else next.add(id)
+
+  return next
+}
+
 function describeTitle(findings, byAnswer) {
   const noun = findings.length === 1 ? 'finding' : 'findings'
 
@@ -32,6 +41,7 @@ function describeTitle(findings, byAnswer) {
 
 export function usePullRequestFindings(findings) {
   const [tab, setTab] = useState(TAB_ALL)
+  const [openIds, setOpenIds] = useState(() => new Set(findings.slice(0, 1).map(finding => finding.id)))
   const byAnswer = countByAnswer(findings)
   const tabs = TABS.map(option => ({ ...option, count: findingsIn(findings, option).length }))
   const shown = findingsIn(
@@ -39,5 +49,18 @@ export function usePullRequestFindings(findings) {
     TABS.find(option => option.value === tab)
   )
 
-  return { tab, selectTab: setTab, tabs, byAnswer, title: describeTitle(findings, byAnswer), shown }
+  function toggleFinding(id) {
+    setOpenIds(ids => toggled(ids, id))
+  }
+
+  return {
+    tab,
+    selectTab: setTab,
+    tabs,
+    byAnswer,
+    title: describeTitle(findings, byAnswer),
+    shown,
+    openIds,
+    toggleFinding,
+  }
 }
