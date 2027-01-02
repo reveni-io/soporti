@@ -61,11 +61,6 @@ export const FLOW_RUN_STOPPED = 'stopped'
 export const FLOW_RUN_FAILED = 'failed'
 export const FLOW_RUN_WAITING = 'waiting'
 
-export const FLOW_STOPPED_TEST = 'You stopped the test.'
-export const FLOW_RUN_BROKE =
-  'Soporti hit an error of its own while running the flow. Run it again, and if it fails the same way, tell an admin: the server logs say what broke.'
-export const FLOW_RUN_GONE = 'The run was stopped, or its flow deleted, before this block.'
-
 export const FLOW_ASK_WAITS = { day: 86_400_000, hour: 3_600_000, none: null }
 export const FLOW_WAIT_TIMES = { ten_minutes: 600_000, hour: 3_600_000, day: 86_400_000, week: 604_800_000 }
 
@@ -114,7 +109,6 @@ export const FLOW_WARN_PORT = 'warn'
 export const FLOW_SPENT_PORT = 'spent'
 
 export const FLOW_NOTES_KEY = '_notes'
-export const FLOW_TEMPLATES_KEY = 'flow_templates'
 
 export const FLOWS_PATH = '/flows'
 export const FLOW_ASKS_PATH = `${FLOWS_PATH}/asks`

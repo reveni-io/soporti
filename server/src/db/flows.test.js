@@ -191,7 +191,7 @@ describe('updateFlow', () => {
 
     queue = [[row]]
 
-    await updateFlow(3, 7, { name: row.name, graph, isReady: true, restartsTrigger: true, receivedAt })
+    await updateFlow(3, 7, { name: row.name, graph, isReady: true, isTriggerChanged: true, receivedAt })
 
     const { updatedAt, triggerCheckedAt, watchedSince } = calls[0].steps.set
 

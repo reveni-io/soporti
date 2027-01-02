@@ -18,6 +18,8 @@ const APPROVAL_PORTS = [FLOW_YES_PORT, FLOW_NO_PORT]
 const ALREADY_ANSWERED = 'This question already has an answer.'
 const INVALID_ASK_ID = 'Invalid question ID.'
 const ASK_NOT_FOUND = 'Question not found.'
+const LOAD_FAILED = 'Failed to load the question.'
+const LOAD_FAILED_LOG = 'Failed to load a flow question:'
 
 function parseText(body) {
   const text = typeof body?.text === 'string' ? body.text.trim() : ''
@@ -101,8 +103,8 @@ async function loadAsk(req, res, next) {
 
     next()
   } catch (err) {
-    console.error('Failed to load a flow question:', err)
-    res.status(500).json({ error: 'Failed to load the question.' })
+    console.error(LOAD_FAILED_LOG, err)
+    res.status(500).json({ error: LOAD_FAILED })
   }
 }
 
@@ -125,8 +127,8 @@ router.get('/:id', loadAsk, (req, res) => {
   try {
     res.json({ ask: toAskView(req.ask, req.user.id) })
   } catch (err) {
-    console.error('Failed to load a flow question:', err)
-    res.status(500).json({ error: 'Failed to load the question.' })
+    console.error(LOAD_FAILED_LOG, err)
+    res.status(500).json({ error: LOAD_FAILED })
   }
 })
 

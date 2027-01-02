@@ -8,7 +8,6 @@ import {
   FLOW_SHORTCUT_BUG,
   FLOW_SHORTCUT_STORY_BLOCK,
   FLOW_SLACK_MESSAGE_BLOCK,
-  FLOW_TEMPLATES_KEY,
   FLOW_TICKET_MODE,
   FLOW_ZENDESK_TICKETS_BLOCK,
   SCHEDULE_WEEKDAYS,
@@ -21,6 +20,7 @@ const { addFlowTemplate, listFlowTemplates, removeFlowTemplate } = await import(
 
 const TEMPLATE_ID_RE = /^[a-f0-9]{8}$/
 const SLOW_SAVE_MS = 5
+const TEMPLATES_KEY = 'flow_templates'
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -40,7 +40,7 @@ describe('flow templates', () => {
     expect(await listFlowTemplates()).toEqual([])
     expect(await listFlowTemplates()).toEqual([template])
     expect(getConfigValue).toHaveBeenCalledTimes(2)
-    expect(getConfigValue).toHaveBeenCalledWith(FLOW_TEMPLATES_KEY)
+    expect(getConfigValue).toHaveBeenCalledWith(TEMPLATES_KEY)
   })
 
   it('adds a template with a new id after the ones already shared', async () => {
@@ -58,7 +58,7 @@ describe('flow templates', () => {
       graph,
     })
     expect(setConfigValue).toHaveBeenCalledTimes(1)
-    expect(setConfigValue).toHaveBeenCalledWith(FLOW_TEMPLATES_KEY, [template, added])
+    expect(setConfigValue).toHaveBeenCalledWith(TEMPLATES_KEY, [template, added])
   })
 
   it('keeps every template when two admins share one at the same time', async () => {
@@ -79,8 +79,8 @@ describe('flow templates', () => {
 
     expect(setConfigValue).toHaveBeenCalledTimes(2)
     expect(setConfigValue.mock.calls).toEqual([
-      [FLOW_TEMPLATES_KEY, [template, added[0]]],
-      [FLOW_TEMPLATES_KEY, [template, ...added]],
+      [TEMPLATES_KEY, [template, added[0]]],
+      [TEMPLATES_KEY, [template, ...added]],
     ])
     expect(stored).toEqual([template, ...added])
   })
@@ -101,8 +101,8 @@ describe('flow templates', () => {
     expect(results.map(result => result.status)).toEqual(['rejected', 'fulfilled'])
     expect(setConfigValue).toHaveBeenCalledTimes(2)
     expect(setConfigValue.mock.calls).toEqual([
-      [FLOW_TEMPLATES_KEY, []],
-      [FLOW_TEMPLATES_KEY, []],
+      [TEMPLATES_KEY, []],
+      [TEMPLATES_KEY, []],
     ])
   })
 
@@ -119,7 +119,7 @@ describe('flow templates', () => {
     expect(await removeFlowTemplate('a1b2c3d4')).toBe(true)
     expect(await removeFlowTemplate('ffffffff')).toBe(false)
     expect(setConfigValue).toHaveBeenCalledTimes(1)
-    expect(setConfigValue).toHaveBeenCalledWith(FLOW_TEMPLATES_KEY, [])
+    expect(setConfigValue).toHaveBeenCalledWith(TEMPLATES_KEY, [])
   })
 
   it('keeps out the picks and the people that belong to whoever shared the flow', async () => {

@@ -47,7 +47,6 @@ describe('constants', () => {
       FLOW_OPERATOR_CONTAINS: 'contains',
       FLOW_GMAIL_SEND: 'send',
       GMAIL_WRITE_DRAFT: 'draft',
-      FLOW_TEMPLATES_KEY: 'flow_templates',
       FLOW_NOTES_KEY: '_notes',
     }
 

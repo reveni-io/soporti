@@ -60,11 +60,11 @@ export async function createFlow(userId, { name, graph }) {
   })
 }
 
-function savedChanges({ name, graph, isReady, restartsTrigger, receivedAt }, now) {
+function savedChanges({ name, graph, isReady, isTriggerChanged, receivedAt }, now) {
   const saved = { name, graph, savedAt: receivedAt, updatedAt: now }
   const changes = isReady ? saved : { ...saved, enabled: false }
 
-  return restartsTrigger ? { ...changes, triggerCheckedAt: now, watchedSince: now } : changes
+  return isTriggerChanged ? { ...changes, triggerCheckedAt: now, watchedSince: now } : changes
 }
 
 function notSavedLater(receivedAt) {

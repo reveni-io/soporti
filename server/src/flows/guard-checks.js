@@ -5,10 +5,8 @@ import { listUsableGuards } from '../guards/registry.js'
 const DEFAULT_REQUEST = 'Check this text before it goes out.'
 const NO_ANSWER_TEXT = 'no answer'
 
-function describeWarnings(result) {
-  if (!result.review) return `It could not check it: ${result.reason}.`
-
-  return result.review.rows
+function describeWarnings(review) {
+  return review.rows
     .filter(row => row.flagged || row.unsure)
     .map(row => `${row.question}: ${row.answer ?? NO_ANSWER_TEXT}`)
     .join('\n')
@@ -26,9 +24,16 @@ export async function checkWithGuard(block, run) {
   }
 
   const result = await checkContent(guard, { request: run.trigger.body?.trim() || DEFAULT_REQUEST, content: text })
-  const passes = Boolean(result.review) && result.warnings === 0
 
-  return { values: { warnings: describeWarnings(result) }, port: passes ? FLOW_PASS_PORT : FLOW_WARN_PORT, got: text }
+  if (!result.review) throw new Error(`The ${picked.title} guard could not check the text: ${result.reason}.`)
+
+  const isClean = result.warnings === 0
+
+  return {
+    values: { warnings: describeWarnings(result.review) },
+    port: isClean ? FLOW_PASS_PORT : FLOW_WARN_PORT,
+    got: text,
+  }
 }
 
 export function summarizeGuardChecks(graph, steps) {

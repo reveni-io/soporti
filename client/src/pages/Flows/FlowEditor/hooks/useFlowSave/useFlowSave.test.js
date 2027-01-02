@@ -286,9 +286,9 @@ describe('useFlowSave', () => {
     await act(() => vi.advanceTimersByTimeAsync(FLOW_SAVE_DELAY_MS))
 
     expect(global.fetch).toHaveBeenCalledTimes(3)
-    expect(global.fetch.mock.calls.slice(1).map(([, options]) => options.body)).toEqual([
-      JSON.stringify(next),
-      JSON.stringify(refused),
+    expect(global.fetch.mock.calls.slice(1).map(([url, options]) => [url, options.body])).toEqual([
+      [expect.stringMatching(FLOW_URL_RE), JSON.stringify(next)],
+      [expect.stringMatching(FLOW_URL_RE), JSON.stringify(refused)],
     ])
     expect(result.current).toMatchObject({ isSaving: false, error: null })
   })
@@ -577,7 +577,13 @@ describe('useFlowSave', () => {
 
     expect(onLogout).toHaveBeenCalledTimes(1)
     expect(onLogout).toHaveBeenCalledWith()
-    expect(global.fetch.mock.calls.map(([url]) => url)).toEqual(Array(2).fill(expect.stringMatching(FLOW_URL_RE)))
+    expect(global.fetch.mock.calls.map(([url, options]) => [url, options.method, options.body])).toEqual(
+      Array(2).fill([
+        expect.stringMatching(FLOW_URL_RE),
+        'PUT',
+        JSON.stringify({ name: 'Triage tickets', graph: { blocks: [], lines: [] } }),
+      ])
+    )
   })
 
   it('keeps the change that failed to save as the editor closed, saves it when the flow opens again and then forgets it', async () => {

@@ -43,6 +43,7 @@ import { TicketReferenceError } from '../zendesk/client.js'
 
 const SAMPLE_FIELDS = [FLOW_SUBJECT_FIELD, FLOW_CUSTOMER_FIELD, FLOW_BODY_FIELD]
 
+const INVALID_FLOW_ID = 'Invalid flow ID.'
 const INVALID_TEST_ID = 'Invalid test ID.'
 const TEST_NOT_FOUND = 'Test not found.'
 const FLOW_CHANGED = 'The flow changed while it was being turned on. Turn it on again.'
@@ -202,7 +203,7 @@ function parseRunId(raw, invalid) {
 }
 
 function parseIdParam(req, res, next, raw) {
-  if (!ID_RE.test(raw)) return res.status(400).json({ error: 'Invalid flow ID.' })
+  if (!ID_RE.test(raw)) return res.status(400).json({ error: INVALID_FLOW_ID })
 
   req.flowId = Number(raw)
   next()
@@ -277,8 +278,8 @@ router.put('/:id', refuseWhileImpersonating, async (req, res) => {
     if (!saved) return res.status(404).json({ error: FLOW_NOT_FOUND })
 
     const isReady = !findFlowProblem(value.graph)
-    const restartsTrigger = !isDeepStrictEqual(startSettingsOf(saved.graph), startSettingsOf(value.graph))
-    const flow = await updateFlow(req.flowId, req.user.id, { ...value, isReady, restartsTrigger, receivedAt })
+    const isTriggerChanged = !isDeepStrictEqual(startSettingsOf(saved.graph), startSettingsOf(value.graph))
+    const flow = await updateFlow(req.flowId, req.user.id, { ...value, isReady, isTriggerChanged, receivedAt })
 
     if (flow) return res.json({ flow, turnedOff: saved.enabled && !isReady })
 

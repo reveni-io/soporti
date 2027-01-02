@@ -285,7 +285,7 @@ describe('flows routes', () => {
         name: flow.name,
         graph: readyGraph,
         isReady: true,
-        restartsTrigger: false,
+        isTriggerChanged: false,
         receivedAt: expect.any(Date),
       })
     })
@@ -306,7 +306,7 @@ describe('flows routes', () => {
         name: flow.name,
         graph: emptyGraph,
         isReady: false,
-        restartsTrigger: false,
+        isTriggerChanged: false,
         receivedAt: expect.any(Date),
       })
     })
@@ -382,7 +382,7 @@ describe('flows routes', () => {
         name: flow.name,
         graph: { ...readyGraph, blocks: [otherView] },
         isReady: true,
-        restartsTrigger: true,
+        isTriggerChanged: true,
         receivedAt: expect.any(Date),
       })
     })

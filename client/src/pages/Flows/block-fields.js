@@ -104,6 +104,7 @@ const REPEAT_OPTIONS = Object.entries(FLOW_REPEATS).map(([value, name]) => ({ va
 
 const RUN_THE_FLOW_LABEL = 'Run the flow'
 const WAIT_FOR_LABEL = 'Wait for'
+const WHAT_TO_DO_LABEL = 'What to do'
 
 const WHO_HELP = 'The email they sign in to Soporti with. Leave it empty to answer yourself.'
 
@@ -235,7 +236,7 @@ const BLOCK_FIELDS = {
   ],
   [FLOW_ZENDESK_NOTE_BLOCK]: [{ key: 'text', label: 'Note', kind: FLOW_AREA_FIELD }],
   [FLOW_SHORTCUT_STORY_BLOCK]: [
-    { key: 'how', label: 'What to do', kind: FLOW_PICK_FIELD, options: SHORTCUT_OPTIONS },
+    { key: 'how', label: WHAT_TO_DO_LABEL, kind: FLOW_PICK_FIELD, options: SHORTCUT_OPTIONS },
     { key: 'team', label: 'Team', kind: FLOW_TEAM_FIELD, shown: values => values.how !== FLOW_SHORTCUT_COMMENT },
     {
       key: 'story',
@@ -254,7 +255,7 @@ const BLOCK_FIELDS = {
   [FLOW_GMAIL_REPLY_BLOCK]: [
     {
       key: 'how',
-      label: 'What to do',
+      label: WHAT_TO_DO_LABEL,
       kind: FLOW_PICK_FIELD,
       options: GMAIL_ACTION_OPTIONS,
       help: 'It answers the email that started the flow, from your Gmail. To send what an earlier block wrote, put an Ask for a yes on the way to it, after any agent or bot whose fields it sends.',

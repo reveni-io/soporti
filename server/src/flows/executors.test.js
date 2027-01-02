@@ -1038,7 +1038,7 @@ describe('createExecutor', () => {
     expect(interrupt).toHaveBeenCalledWith({ blockId: 'w', userId: 7, text: '', isEditable: false })
 
     expect(await createExecutor(testRun)(wait, outputs)).toEqual({ values: {}, port: FLOW_OUT_PORT })
-    expect(interrupt).toHaveBeenCalledTimes(1)
+    expect(interrupt.mock.calls).toEqual([[{ blockId: 'w', userId: 7, text: '', isEditable: false }]])
   })
 
   describe('asking someone', () => {

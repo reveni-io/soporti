@@ -87,7 +87,7 @@ describe('checkWithGuard', () => {
     expect(checkContent.mock.calls[0][1].request).toBe('Check this text before it goes out.')
   })
 
-  it('warns when the guard could not check it, and fails when the guard is gone', async () => {
+  it('fails instead of warning when the guard could not check it, and when the guard is gone', async () => {
     const block = {
       id: 'g',
       type: FLOW_GUARD_BLOCK,
@@ -106,10 +106,9 @@ describe('checkWithGuard', () => {
       review: null,
     })
 
-    expect(await checkWithGuard(block, run)).toMatchObject({
-      values: { warnings: 'It could not check it: the review could not run.' },
-      port: FLOW_WARN_PORT,
-    })
+    await expect(checkWithGuard(block, run)).rejects.toThrow(
+      'The Legal guard could not check the text: the review could not run.'
+    )
 
     listUsableGuards.mockResolvedValue([])
 

@@ -13,6 +13,7 @@ import {
   FLOW_CONDITION_BLOCK,
   FLOW_GMAIL_EMAILS_BLOCK,
   FLOW_RUN_FAILED,
+  FLOW_RUN_LABELS,
   FLOW_RUN_WAITING,
   FLOW_SHARED_TEMPLATE_USES,
   FLOW_SLACK_MESSAGE_BLOCK,
@@ -121,7 +122,7 @@ describe('FlowList', () => {
     )
     expect(screen.getByRole('link', { name: 'Waiting for your yes' })).toHaveAttribute('href', flowAskPath(8))
     expect(screen.getByText('Not run yet')).toBeInTheDocument()
-    expect(screen.getByText('Failed')).toBeInTheDocument()
+    expect(screen.getByText(FLOW_RUN_LABELS[FLOW_RUN_FAILED])).toBeInTheDocument()
     expect(screen.getAllByText('On')).toHaveLength(2)
   })
 

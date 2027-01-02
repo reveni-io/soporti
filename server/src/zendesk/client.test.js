@@ -127,7 +127,9 @@ describe('getLatestComment', () => {
 
 describe('getCommentsSince', () => {
   it('reads the comments newest first, page after page, until one is older than the time it is given', async () => {
-    const at = (id, createdAt) => ({ ...comment(id, 11, `Message ${id}`), created_at: createdAt })
+    function at(id, createdAt) {
+      return { ...comment(id, 11, `Message ${id}`), created_at: createdAt }
+    }
 
     routeFetch({
       '/tickets/123/comments.json': path => {
