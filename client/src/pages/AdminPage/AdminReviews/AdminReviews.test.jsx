@@ -3,6 +3,7 @@ import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import AdminReviews from './AdminReviews.jsx'
+import { runningReviewFixture } from './__fixtures__/review-activity.js'
 
 const SERVER_NOW = '2027-01-01T12:00:00.000Z'
 const POLL_INTERVAL_MS = 5000
@@ -10,24 +11,6 @@ const ACTIVITY_PATH = '/api/admin/reviews/activity'
 const OPEN_FIRST_PAGE_PATH = '/api/admin/reviews?tab=open&page=1'
 const CLOSED_FIRST_PAGE_PATH = '/api/admin/reviews?tab=closed&page=1'
 const API_PREFIX_RE = /^.*\/api/
-
-const RUNNING_REVIEW = {
-  jobId: 7,
-  reviewId: 40,
-  kind: 'review_requested',
-  repoFullName: 'acme/shop',
-  prNumber: 1284,
-  title: 'Refund the shipping cost on partial returns',
-  requestedBy: 'jun-park',
-  restarts: 0,
-  startedAt: '2027-01-01T11:54:00Z',
-  step: 'finding',
-  passesDone: 6,
-  passesTotal: 49,
-  checksDone: 0,
-  checksTotal: 0,
-  changedFiles: 42,
-}
 
 const REVIEWED_PR = {
   id: 3,
@@ -102,7 +85,7 @@ afterEach(() => {
 describe('AdminReviews', () => {
   it('loads the reviewed pull requests and what runs with the token', async () => {
     global.fetch = routeFetch({
-      activity: () => respond(activityBody({ running: [RUNNING_REVIEW] })),
+      activity: () => respond(activityBody({ running: [runningReviewFixture] })),
       list: () => respond(listBody()),
     })
 
@@ -112,7 +95,7 @@ describe('AdminReviews', () => {
       </MemoryRouter>
     )
 
-    expect(await screen.findByRole('link', { name: 'Refund the shipping cost on partial returns' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Reviewing now' })).toBeInTheDocument()
     expect(screen.getByText('Reviewing')).toBeInTheDocument()
     expect(screen.getByText('6 of 49 passes')).toBeInTheDocument()
     expect(global.fetch).toHaveBeenCalledTimes(2)
@@ -139,6 +122,21 @@ describe('AdminReviews', () => {
     )
 
     expect(await screen.findByText('1 h ago')).toBeInTheDocument()
+  })
+
+  it('counts the running time from the clock of the server, not the one of the browser', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    vi.setSystemTime(new Date('2027-01-01T12:30:00Z'))
+
+    global.fetch = routeFetch({ activity: () => respond(activityBody({ running: [runningReviewFixture] })) })
+
+    render(
+      <MemoryRouter>
+        <AdminReviews token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+
+    expect(await screen.findByText('6 min')).toBeInTheDocument()
   })
 
   it('asks for the picked tab from its first page', async () => {
@@ -187,8 +185,8 @@ describe('AdminReviews', () => {
     const queued = { ...REVIEWED_PR, review: { ...REVIEWED_PR.review, status: 'queued' } }
     const reviewed = { ...REVIEWED_PR, review: { ...REVIEWED_PR.review, status: 'done', finishedAt: SERVER_NOW } }
     const activities = [
-      activityBody({ running: [RUNNING_REVIEW] }),
-      activityBody({ waiting: [{ ...RUNNING_REVIEW, position: 1, startsAt: SERVER_NOW }] }),
+      activityBody({ running: [runningReviewFixture] }),
+      activityBody({ waiting: [{ ...runningReviewFixture, position: 1, startsAt: SERVER_NOW }] }),
       activityBody(),
     ]
     const rows = [REVIEWED_PR, queued, reviewed]
@@ -278,6 +276,22 @@ describe('AdminReviews', () => {
     expect(await screen.findByRole('heading', { name: 'Reviews are off' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Set up GitHub' })).toHaveAttribute('href', '/admin/github')
     expect(screen.getByRole('link', { name: 'Refund the shipping cost on partial returns' })).toBeInTheDocument()
+    expect(screen.queryByText('Nothing to review.')).not.toBeInTheDocument()
+  })
+
+  it('still shows what runs when the webhook secret was removed in the meantime', async () => {
+    global.fetch = routeFetch({
+      activity: () => respond(activityBody({ webhookConfigured: false, running: [runningReviewFixture] })),
+    })
+
+    render(
+      <MemoryRouter>
+        <AdminReviews token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+
+    expect(await screen.findByRole('heading', { name: 'Reviews are off' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Reviewing now' })).toBeInTheDocument()
   })
 
   it('logs out when the session expired', async () => {

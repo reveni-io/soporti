@@ -1,11 +1,15 @@
 import {
   MS_PER_SECOND,
+  PERCENT,
   REVIEW_MARK_APPROVED,
   REVIEW_MARK_CANCELLED,
   REVIEW_MARK_FAILED,
   REVIEW_MARK_LIVE,
   REVIEW_MARK_QUEUED,
   REVIEW_MARK_REVIEWED,
+  REVIEW_STEP_CHECKING,
+  REVIEW_STEP_FINDING,
+  REVIEW_STEPS,
 } from '../../../constants.js'
 import { capitalize, describeAgo, formatDuration } from './review-time.js'
 
@@ -13,21 +17,12 @@ const REVIEW_STATUS_QUEUED = 'queued'
 const REVIEW_STATUS_RUNNING = 'running'
 const REVIEW_STATUS_DONE = 'done'
 const REVIEW_STATUS_FAILED = 'failed'
-
-const REVIEW_STEP_FINDING = 'finding'
-const REVIEW_STEP_CHECKING = 'checking'
-
-const REVIEW_STEPS = [
-  { id: 'code', label: 'Getting the code' },
-  { id: 'reading', label: 'Reading the pull request' },
-  { id: REVIEW_STEP_FINDING, label: 'Looking for problems' },
-  { id: REVIEW_STEP_CHECKING, label: 'Checking the findings' },
-  { id: 'posting', label: 'Posting' },
-]
+const REVIEW_KIND_MENTION = 'mention'
 
 const GITHUB_URL = 'https://github.com'
 const PR_STATE_OPEN = 'open'
 const STARTING = 'Starting'
+const STEP_ORDINALS = ['First', 'Second', 'Third', 'Fourth', 'Last']
 const PLACE_WORDS = ['Next', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth', 'Ninth', 'Tenth']
 
 const FAILURE_REASONS = {
@@ -74,8 +69,20 @@ export function pullRequestName({ repoFullName, prNumber }) {
   return `${repoFullName}#${prNumber}`
 }
 
+export function isQuestion(job) {
+  return job.kind === REVIEW_KIND_MENTION
+}
+
+export function countFiles(count) {
+  return count === 1 ? '1 file' : `${count} files`
+}
+
+export function stepIndex(step) {
+  return REVIEW_STEPS.findIndex(entry => entry.id === step)
+}
+
 function describeStep(step) {
-  return REVIEW_STEPS.find(entry => entry.id === step)?.label ?? STARTING
+  return REVIEW_STEPS[stepIndex(step)]?.label ?? STARTING
 }
 
 function countsOf(run) {
@@ -95,6 +102,20 @@ export function describeProgress(run, { isShort = false } = {}) {
   return texts[run.step](counts.done, counts.total)
 }
 
+export function stepFillPercent(run) {
+  const counts = countsOf(run)
+
+  if (!counts?.total) return 0
+
+  return Math.round((counts.done / counts.total) * PERCENT)
+}
+
+export function describePhases(run) {
+  const ordinal = STEP_ORDINALS[Math.max(0, stepIndex(run.step))]
+
+  return `${ordinal} of five steps. ${describeProgress(run)}`
+}
+
 export function describePlace(position) {
   const word = PLACE_WORDS[position - 1]
 
@@ -111,6 +132,16 @@ function describeWait(job, now) {
   const start = describeStart(job, now)
 
   return start ? capitalize(start) : describePlace(job.position)
+}
+
+export function describeQueueTime(job, now) {
+  return describeStart(job, now) ?? `asked ${describeAgo(job.requestedAt, now)}`
+}
+
+export function describePlaces(concurrency) {
+  if (concurrency === 1) return 'It takes the only place while it runs.'
+
+  return `It takes one of the ${concurrency} places while it runs.`
 }
 
 export function describeOpened(pr, now) {
