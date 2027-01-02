@@ -3,11 +3,11 @@
   flex-direction: column;
   align-items: flex-start;
   gap: var(--sp5);
-  padding: 0 var(--sp5) var(--sp5) calc(var(--sp5) + 4.25rem + var(--sp4));
+  padding: 0 var(--sp5) var(--sp5) calc(var(--sp5) + var(--finding-severity-width) + var(--sp4));
 }
 
 .finding-detail > * {
-  max-width: 44rem;
+  max-width: var(--admin-text-width);
 }
 
 .finding-detail__text,

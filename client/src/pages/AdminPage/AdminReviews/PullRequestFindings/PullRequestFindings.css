@@ -74,7 +74,7 @@
 
 .pull-request-findings__severity {
   flex: none;
-  width: 4.25rem;
+  width: var(--finding-severity-width);
 }
 
 .pull-request-findings__main {
@@ -121,7 +121,7 @@
   flex: none;
   align-items: center;
   gap: var(--sp2);
-  width: 8.5rem;
+  width: var(--finding-state-width);
   font-size: var(--fs-md);
   font-weight: 600;
 }
