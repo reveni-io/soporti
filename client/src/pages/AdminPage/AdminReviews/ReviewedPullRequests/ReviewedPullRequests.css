@@ -4,6 +4,14 @@
   gap: var(--sp4);
 }
 
+.reviewed-prs__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp3);
+}
+
 .reviewed-prs__table {
   overflow: hidden;
   transition: opacity var(--motion-fast) ease;

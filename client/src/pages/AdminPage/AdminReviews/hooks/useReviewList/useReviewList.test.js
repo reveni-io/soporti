@@ -48,7 +48,8 @@ describe('useReviewList', () => {
 
     await waitFor(() => expect(result.current.loading).toBe(false))
 
-    expect(result.current.tab).toBe('open')
+    expect(result.current.filters).toEqual({ tab: 'open', page: 1, query: '', repo: '' })
+    expect(result.current.isFiltered).toBe(false)
     expect(result.current.data.list.total).toBe(45)
     expect(result.current.data.activity.running).toEqual([])
     expect(Math.abs(result.current.data.clockOffsetMs - CLOCK_AHEAD_MS)).toBeLessThan(1000)
@@ -77,7 +78,7 @@ describe('useReviewList', () => {
 
     act(() => result.current.selectTab('closed'))
 
-    expect(result.current.tab).toBe('closed')
+    expect(result.current.filters.tab).toBe('closed')
     expect(result.current.isUpdating).toBe(true)
 
     await waitFor(() => expect(listUrls()).toHaveLength(3))
@@ -88,6 +89,29 @@ describe('useReviewList', () => {
 
     expect(result.current.isUpdating).toBe(false)
     expect(result.current.data.list.total).toBe(3)
+  })
+
+  it('searches once the typing stops, from the first page, and says the list is filtered', async () => {
+    global.fetch = routeFetch(() => listBody())
+
+    const { result } = renderHook(() => useReviewList({ token: 'tok', onLogout: vi.fn() }))
+
+    await waitFor(() => expect(result.current.loading).toBe(false))
+
+    act(() => result.current.setPage(2))
+
+    await waitFor(() => expect(listUrls()).toHaveLength(2))
+
+    act(() => result.current.setSearch('  refund '))
+
+    expect(result.current.search).toBe('  refund ')
+    expect(result.current.filters.query).toBe('')
+
+    await waitFor(() => expect(listUrls()).toHaveLength(3))
+
+    expect(listUrls()[2]).toContain(`${OPEN_FIRST_PAGE}&q=refund`)
+
+    await waitFor(() => expect(result.current.isFiltered).toBe(true))
   })
 
   it('stays on the page it is on, without asking again, when the tab already shown is picked', async () => {

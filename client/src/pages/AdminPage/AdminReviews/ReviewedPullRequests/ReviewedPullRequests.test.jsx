@@ -6,6 +6,11 @@ import ReviewedPullRequests from './ReviewedPullRequests.jsx'
 const NOW = new Date('2027-01-01T12:00:00Z')
 const NO_ACTIVITY = { running: [], waiting: [] }
 const COUNTS = { open: 2, closed: 1, all: 3 }
+const REPOS = ['acme/shop', 'acme/web']
+
+function filtersOn(tab, fields = {}) {
+  return { tab, page: 1, query: '', repo: '', ...fields }
+}
 
 function pullRequest(id, fields) {
   return {
@@ -29,7 +34,7 @@ function review(id, fields) {
 }
 
 function listWith(pullRequests, fields = {}) {
-  return { pullRequests, counts: COUNTS, total: pullRequests.length, page: 1, pageSize: 20, ...fields }
+  return { pullRequests, counts: COUNTS, total: pullRequests.length, page: 1, pageSize: 20, repos: REPOS, ...fields }
 }
 
 function rowOf(name) {
@@ -71,10 +76,14 @@ describe('ReviewedPullRequests', () => {
         list={listWith(pullRequests)}
         activity={activity}
         now={NOW}
-        tab="all"
+        filters={filtersOn('all')}
         shownTab="all"
+        search=""
+        isFiltered={false}
         isUpdating={false}
         onSelectTab={vi.fn()}
+        onSearch={vi.fn()}
+        onSelectRepo={vi.fn()}
         onPage={vi.fn()}
       />
     )
@@ -102,10 +111,14 @@ describe('ReviewedPullRequests', () => {
         list={listWith([pullRequest(1, { review: review(31, { finishedAt: '2027-01-01T11:00:00Z' }) })])}
         activity={NO_ACTIVITY}
         now={NOW}
-        tab="open"
+        filters={filtersOn('open')}
         shownTab="open"
+        search=""
+        isFiltered={false}
         isUpdating={false}
         onSelectTab={onSelectTab}
+        onSearch={vi.fn()}
+        onSelectRepo={vi.fn()}
         onPage={vi.fn()}
       />
     )
@@ -130,10 +143,14 @@ describe('ReviewedPullRequests', () => {
         })}
         activity={NO_ACTIVITY}
         now={NOW}
-        tab="closed"
+        filters={filtersOn('closed')}
         shownTab="closed"
+        search=""
+        isFiltered={false}
         isUpdating
         onSelectTab={vi.fn()}
+        onSearch={vi.fn()}
+        onSelectRepo={vi.fn()}
         onPage={vi.fn()}
       />
     )
@@ -153,10 +170,14 @@ describe('ReviewedPullRequests', () => {
         list={listWith(pullRequests, { total: 45 })}
         activity={NO_ACTIVITY}
         now={NOW}
-        tab="open"
+        filters={filtersOn('open')}
         shownTab="open"
+        search=""
+        isFiltered={false}
         isUpdating={false}
         onSelectTab={vi.fn()}
+        onSearch={vi.fn()}
+        onSelectRepo={vi.fn()}
         onPage={onPage}
       />
     )
@@ -173,10 +194,14 @@ describe('ReviewedPullRequests', () => {
         list={listWith([], { counts: { open: 0, closed: 4, all: 4 } })}
         activity={NO_ACTIVITY}
         now={NOW}
-        tab="open"
+        filters={filtersOn('open')}
         shownTab="open"
+        search=""
+        isFiltered={false}
         isUpdating={false}
         onSelectTab={vi.fn()}
+        onSearch={vi.fn()}
+        onSelectRepo={vi.fn()}
         onPage={vi.fn()}
       />
     )
@@ -190,10 +215,14 @@ describe('ReviewedPullRequests', () => {
         list={listWith([], { counts: { open: 0, closed: 4, all: 4 } })}
         activity={NO_ACTIVITY}
         now={NOW}
-        tab="closed"
+        filters={filtersOn('closed')}
         shownTab="open"
+        search=""
+        isFiltered={false}
         isUpdating
         onSelectTab={vi.fn()}
+        onSearch={vi.fn()}
+        onSelectRepo={vi.fn()}
         onPage={vi.fn()}
       />
     )
@@ -208,10 +237,14 @@ describe('ReviewedPullRequests', () => {
         list={listWith([], { counts: { open: 0, closed: 0, all: 0 } })}
         activity={NO_ACTIVITY}
         now={NOW}
-        tab="open"
+        filters={filtersOn('open')}
         shownTab="open"
+        search=""
+        isFiltered={false}
         isUpdating={false}
         onSelectTab={vi.fn()}
+        onSearch={vi.fn()}
+        onSelectRepo={vi.fn()}
         onPage={vi.fn()}
       />
     )
@@ -221,5 +254,28 @@ describe('ReviewedPullRequests', () => {
       screen.getByText('Request a review from the Soporti user on any pull request, or mention it in a comment.')
     ).toBeInTheDocument()
     expect(screen.queryByRole('group', { name: 'Which pull requests' })).not.toBeInTheDocument()
+  })
+
+  it('says nothing matches the search, and keeps the filters on screen, when no row matches', () => {
+    render(
+      <ReviewedPullRequests
+        list={listWith([], { counts: { open: 0, closed: 0, all: 0 } })}
+        activity={NO_ACTIVITY}
+        now={NOW}
+        filters={filtersOn('open', { query: 'nothing like this' })}
+        shownTab="open"
+        search="nothing like this"
+        isUpdating={false}
+        isFiltered
+        onSelectTab={vi.fn()}
+        onSearch={vi.fn()}
+        onSelectRepo={vi.fn()}
+        onPage={vi.fn()}
+      />
+    )
+
+    expect(screen.getByText('No pull request matches. Try another word or clear the filters.')).toBeInTheDocument()
+    expect(screen.getByRole('searchbox', { name: 'Search pull requests' })).toHaveValue('nothing like this')
+    expect(screen.queryByRole('heading', { name: 'No reviews yet' })).not.toBeInTheDocument()
   })
 })

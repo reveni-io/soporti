@@ -7,7 +7,20 @@ import { useServerClock } from './hooks/useServerClock/useServerClock.js'
 import './AdminReviews.css'
 
 export default function AdminReviews({ token, onLogout }) {
-  const { data, loading, error, tab, selectTab, setPage, isUpdating, hasActivity } = useReviewList({ token, onLogout })
+  const {
+    data,
+    loading,
+    error,
+    filters,
+    search,
+    setSearch,
+    selectTab,
+    selectRepo,
+    setPage,
+    isUpdating,
+    isFiltered,
+    hasActivity,
+  } = useReviewList({ token, onLogout })
   const { now } = useServerClock(data?.clockOffsetMs ?? 0, { isLive: hasActivity })
 
   if (loading) return <p className="admin__muted">Loading...</p>
@@ -28,10 +41,14 @@ export default function AdminReviews({ token, onLogout }) {
         list={list}
         activity={activity}
         now={now}
-        tab={tab}
-        shownTab={data.tab}
+        filters={filters}
+        shownTab={data.filters.tab}
+        search={search}
         isUpdating={isUpdating}
+        isFiltered={isFiltered}
         onSelectTab={selectTab}
+        onSearch={setSearch}
+        onSelectRepo={selectRepo}
         onPage={setPage}
       />
     </div>
