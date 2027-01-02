@@ -32,7 +32,7 @@ function describeRunTime(review, now) {
 export function describeFacts(review, now) {
   const facts = [
     review.requestedBy && { label: 'Asked by', value: review.requestedBy },
-    { label: 'How', value: KIND_NAMES[review.kind] ?? review.kind },
+    review.kind && { label: 'How', value: KIND_NAMES[review.kind] ?? review.kind },
     { label: 'Asked at', value: formatWhen(review.requestedAt, now) },
     describeWait(review, now),
     describeRunTime(review, now),

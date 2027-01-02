@@ -3,8 +3,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 const store = new Map()
 
 vi.mock('../db/app-config.js', () => ({
-  getConfigValue: vi.fn(async key => store.get(key) ?? null),
-  setConfigValue: vi.fn(async (key, value) => store.set(key, value)),
+  getConfigValue: vi.fn(async key => structuredClone(store.get(key) ?? null)),
+  setConfigValue: vi.fn(async (key, value) => store.set(key, structuredClone(value))),
 }))
 vi.mock('../github/client.js', () => ({
   getPullRequest: vi.fn(),
@@ -44,7 +44,7 @@ function recoveredNumbers() {
 }
 
 function progress() {
-  return JSON.parse(store.get(PROGRESS_KEY) ?? 'null')
+  return store.get(PROGRESS_KEY) ?? null
 }
 
 async function runToEnd() {
@@ -177,6 +177,30 @@ describe('startReviewRecovery', () => {
       pullRequest: { number: 1, title: 'PR 1, now' },
     })
     expect(progress()).toMatchObject({ deferred: [], counts: { pullRequests: 2 } })
+  })
+
+  it('keeps a deferred pull request deferred when reading it again fails, and recovers it on the next try', async () => {
+    searchReviewedPullRequests.mockImplementation(byWindow({ '2026-12-15T00:00:00.000Z': [pull(1)] }))
+    recoverPullRequest.mockResolvedValueOnce({ ...SAVED, deferred: true })
+    getPullRequest.mockRejectedValueOnce(new Error('socket hang up')).mockResolvedValue({ number: 1, title: 'PR 1' })
+
+    const running = startReviewRecovery({ loadReviewerLogin, logger })
+    await vi.advanceTimersByTimeAsync(11 * 60_000)
+
+    expect(getPullRequest).toHaveBeenCalledTimes(1)
+    expect(getPullRequest).toHaveBeenCalledWith('acme/shop', 1)
+    expect(progress()).toMatchObject({ deferred: ['acme/shop#1'], failures: { 'acme/shop#1': 1 }, finishedAt: null })
+
+    await vi.runAllTimersAsync()
+    await running
+
+    expect(recoveredNumbers()).toEqual([1, 1])
+    expect(progress()).toMatchObject({
+      deferred: [],
+      failures: {},
+      counts: { pullRequests: 1, skippedPullRequests: 0 },
+      finishedAt: expect.any(String),
+    })
   })
 
   it('gives up on a pull request whose review never finishes and counts it as skipped', async () => {

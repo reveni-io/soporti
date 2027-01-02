@@ -60,6 +60,13 @@ const mockStartThreadWatch = vi.fn()
 const mockStopThreadWatch = vi.fn()
 vi.mock('./thread-watch.js', () => ({ startThreadWatch: mockStartThreadWatch, stopThreadWatch: mockStopThreadWatch }))
 
+const mockStartReviewRecovery = vi.fn()
+const mockStopReviewRecovery = vi.fn()
+vi.mock('./review-recovery.js', () => ({
+  startReviewRecovery: mockStartReviewRecovery,
+  stopReviewRecovery: mockStopReviewRecovery,
+}))
+
 const mockGetWebhookSecret = vi.fn(async () => 'hook-secret')
 vi.mock('../github/settings.js', () => ({
   getWebhookSecret: mockGetWebhookSecret,
@@ -283,6 +290,27 @@ describe('setupReviewWebhook', () => {
     reviews.stop()
 
     expect(mockStopThreadWatch).toHaveBeenCalledTimes(1)
+  })
+
+  it('starts the recovery of the published reviews with the queue, with the same login, and stops it with it', async () => {
+    mockGetAuthenticatedLogin.mockResolvedValue('soporti-bot')
+    mockGetWebhookSecret.mockResolvedValue(null)
+
+    const reviews = setupReviewWebhook(express(), { logger: silentLogger })
+
+    expect(mockStartReviewRecovery).not.toHaveBeenCalled()
+
+    reviews.start()
+
+    expect(mockStartReviewRecovery).toHaveBeenCalledTimes(1)
+    const [{ loadReviewerLogin, logger }] = mockStartReviewRecovery.mock.calls[0]
+
+    expect(logger).toBe(silentLogger)
+    await expect(loadReviewerLogin()).resolves.toBe('soporti-bot')
+
+    reviews.stop()
+
+    expect(mockStopReviewRecovery).toHaveBeenCalledTimes(1)
   })
 
   it('hands the thread watch no login when GitHub cannot resolve it, and asks again on the next round', async () => {
