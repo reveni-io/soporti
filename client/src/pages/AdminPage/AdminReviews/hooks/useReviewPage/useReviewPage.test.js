@@ -6,11 +6,12 @@ import { useReviewPage } from './useReviewPage.js'
 const SERVER_NOW = '2027-01-01T12:00:00.000Z'
 const POLL_INTERVAL_MS = 5000
 const ACTIVITY_PATH = '/api/admin/reviews/activity'
-const REVIEW_PATH = '/api/admin/reviews/40'
+const REVIEW_ID = '40'
+const REVIEW_PATH = `/api/admin/reviews/${REVIEW_ID}`
 const MISSING_REVIEW_PATH = '/api/admin/reviews/999'
 const INVALID_REVIEW_PATH = '/api/admin/reviews/abc'
 const ACTIVITY = { now: SERVER_NOW, ...idleReviewActivityFixture }
-const REVIEW = { id: 40, status: 'running', repoFullName: 'acme/shop', prNumber: 1284 }
+const REVIEW = { id: Number(REVIEW_ID), status: 'running', repoFullName: 'acme/shop', prNumber: 1284 }
 
 function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
@@ -47,7 +48,7 @@ describe('useReviewPage', () => {
   it('loads the review with what runs and keeps polling while it runs', async () => {
     global.fetch = routeFetch(() => respond({ now: SERVER_NOW, review: REVIEW }))
 
-    const { result } = renderHook(() => useReviewPage({ token: 'tok', reviewId: '40', onLogout: vi.fn() }))
+    const { result } = renderHook(() => useReviewPage({ token: 'tok', reviewId: REVIEW_ID, onLogout: vi.fn() }))
 
     await advance(0)
 
@@ -66,7 +67,7 @@ describe('useReviewPage', () => {
   it('stops polling once the review has ended', async () => {
     global.fetch = routeFetch(() => respond({ now: SERVER_NOW, review: { ...REVIEW, status: 'cancelled' } }))
 
-    const { result } = renderHook(() => useReviewPage({ token: 'tok', reviewId: '40', onLogout: vi.fn() }))
+    const { result } = renderHook(() => useReviewPage({ token: 'tok', reviewId: REVIEW_ID, onLogout: vi.fn() }))
 
     await advance(0)
     await advance(POLL_INTERVAL_MS * 2)
@@ -102,7 +103,7 @@ describe('useReviewPage', () => {
 
     global.fetch = routeFetch(() => reviews.shift() ?? respond({ now: SERVER_NOW, review: REVIEW }))
 
-    const { result } = renderHook(() => useReviewPage({ token: 'tok', reviewId: '40', onLogout: vi.fn() }))
+    const { result } = renderHook(() => useReviewPage({ token: 'tok', reviewId: REVIEW_ID, onLogout: vi.fn() }))
 
     await advance(0)
 

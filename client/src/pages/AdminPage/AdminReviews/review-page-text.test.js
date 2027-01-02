@@ -40,7 +40,7 @@ describe('describeOutcome', () => {
   it('tells the place of a queued review, and why it waits again after an update', () => {
     const queued = { ...REVIEW, status: 'queued', startedAt: null }
 
-    expect(describeOutcome(queued, { now: NOW, waiting: [{ reviewId: 40, position: 2 }] })).toBe(
+    expect(describeOutcome(queued, { now: NOW, waiting: [{ reviewId: REVIEW.id, position: 2 }] })).toBe(
       'Waiting its turn: second in line.'
     )
     expect(describeOutcome(queued, { now: NOW, waiting: [] })).toBe('Waiting its turn.')
