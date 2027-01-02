@@ -62,6 +62,11 @@ describe('useFlowCreate', () => {
 
     expect(onLogout).toHaveBeenCalledTimes(1)
     expect(onLogout).toHaveBeenCalledWith()
+    expect(global.fetch).toHaveBeenCalledTimes(2)
+    expect(global.fetch.mock.calls.map(([url, options]) => [url, JSON.parse(options.body)])).toEqual([
+      [expect.stringMatching(FLOWS_URL_RE), draft],
+      [expect.stringMatching(FLOWS_URL_RE), draft],
+    ])
   })
 
   it('says when the flow that could not be created came from a template', async () => {

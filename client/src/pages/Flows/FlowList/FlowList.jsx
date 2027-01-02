@@ -19,6 +19,9 @@ const NEW_FLOW = { name: 'New flow', graph: { blocks: [], lines: [] } }
 const WAIT_ROWS = ['first', 'second']
 const WAIT_CELLS = ['flow', 'start', 'last', 'state']
 
+const ON_BADGE = { className: 'badge badge--success', label: 'On' }
+const OFF_BADGE = { className: 'badge', label: 'Off' }
+
 export default function FlowList({ token, onLogout }) {
   const { flows, loading, error } = useFlows(token, onLogout)
   const { asks, loading: asksLoading, error: asksError } = useFlowAsks(token, onLogout)
@@ -181,8 +184,7 @@ function LastRun({ flow }) {
 function FlowState({ flow }) {
   if (flow.lastRun?.status === FLOW_RUN_FAILED) return <span className="badge badge--warning">Failed</span>
 
-  const className = flow.enabled ? 'badge badge--success' : 'badge'
-  const label = flow.enabled ? 'On' : 'Off'
+  const { className, label } = flow.enabled ? ON_BADGE : OFF_BADGE
 
   return <span className={className}>{label}</span>
 }

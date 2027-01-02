@@ -16,6 +16,8 @@ import { refuseApiKeys, refuseWhileImpersonating } from '../middleware/auth.js'
 const APPROVAL_PORTS = [FLOW_YES_PORT, FLOW_NO_PORT]
 
 const ALREADY_ANSWERED = 'This question already has an answer.'
+const INVALID_ASK_ID = 'Invalid question ID.'
+const ASK_NOT_FOUND = 'Question not found.'
 
 function parseText(body) {
   const text = typeof body?.text === 'string' ? body.text.trim() : ''
@@ -70,16 +72,6 @@ function parseAnswer(ask, body) {
   return { value: { text: text.value } }
 }
 
-async function findAsk(req) {
-  if (!ID_RE.test(req.params.id)) return { refusal: { status: 400, error: 'Invalid question ID.' } }
-
-  const ask = await getFlowAsk(Number(req.params.id), req.user.id)
-
-  if (!ask) return { refusal: { status: 404, error: 'Question not found.' } }
-
-  return { ask }
-}
-
 function toAskView(ask, userId) {
   const { graph, ownerId, flowId, trigger, isTest: _isTest, ...view } = ask
   const isOwner = ownerId === userId
@@ -94,9 +86,31 @@ function toAskView(ask, userId) {
   }
 }
 
+function parseIdParam(req, res, next, raw) {
+  if (!ID_RE.test(raw)) return res.status(400).json({ error: INVALID_ASK_ID })
+
+  req.askId = Number(raw)
+  next()
+}
+
+async function loadAsk(req, res, next) {
+  try {
+    req.ask = await getFlowAsk(req.askId, req.user.id)
+
+    if (!req.ask) return res.status(404).json({ error: ASK_NOT_FOUND })
+
+    next()
+  } catch (err) {
+    console.error('Failed to load a flow question:', err)
+    res.status(500).json({ error: 'Failed to load the question.' })
+  }
+}
+
 const router = Router()
 
 router.use(refuseApiKeys('API keys cannot read or answer flow questions.'))
+
+router.param('id', parseIdParam)
 
 router.get('/', async (req, res) => {
   try {
@@ -107,25 +121,19 @@ router.get('/', async (req, res) => {
   }
 })
 
-router.get('/:id', async (req, res) => {
+router.get('/:id', loadAsk, (req, res) => {
   try {
-    const { ask, refusal } = await findAsk(req)
-
-    if (refusal) return res.status(refusal.status).json({ error: refusal.error })
-
-    res.json({ ask: toAskView(ask, req.user.id) })
+    res.json({ ask: toAskView(req.ask, req.user.id) })
   } catch (err) {
     console.error('Failed to load a flow question:', err)
     res.status(500).json({ error: 'Failed to load the question.' })
   }
 })
 
-router.post('/:id/answer', refuseWhileImpersonating, async (req, res) => {
+router.post('/:id/answer', refuseWhileImpersonating, loadAsk, async (req, res) => {
+  const { ask } = req
+
   try {
-    const { ask, refusal } = await findAsk(req)
-
-    if (refusal) return res.status(refusal.status).json({ error: refusal.error })
-
     const { error, value } = parseAnswer(ask, req.body)
 
     if (error) return res.status(400).json({ error })

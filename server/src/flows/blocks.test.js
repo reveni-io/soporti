@@ -68,8 +68,10 @@ describe('parseBlockValues', () => {
   it('runs a Gmail flow once per conversation or for each new email, the values the editor saves', () => {
     const emails = { type: FLOW_GMAIL_EMAILS_BLOCK, title: 'New emails' }
 
-    expect(parseBlockValues(emails, { query: 'label:legal', mode: FLOW_THREAD_MODE }).value.mode).toBe('thread')
-    expect(parseBlockValues(emails, { query: 'label:legal', mode: FLOW_EACH_MESSAGE_MODE }).value.mode).toBe('message')
+    expect(parseBlockValues(emails, { query: 'label:legal', mode: FLOW_THREAD_MODE }).value.mode).toBe(FLOW_THREAD_MODE)
+    expect(parseBlockValues(emails, { query: 'label:legal', mode: FLOW_EACH_MESSAGE_MODE }).value.mode).toBe(
+      FLOW_EACH_MESSAGE_MODE
+    )
     expect(parseBlockValues(emails, { query: 'label:legal', mode: FLOW_TICKET_MODE }).error).toBe(
       '"Run the flow" in "New emails" must be one of: thread, message.'
     )

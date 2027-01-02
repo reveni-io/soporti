@@ -68,6 +68,7 @@ const SHORT_TEXT_MAX_LENGTH = 200
 
 const RUN_THE_FLOW_LABEL = 'Run the flow'
 const WAIT_FOR_LABEL = 'Wait for'
+const WHAT_TO_DO_LABEL = 'What to do'
 
 const ZENDESK_MODES = [FLOW_TICKET_MODE, FLOW_EACH_MESSAGE_MODE]
 const GMAIL_MODES = [FLOW_THREAD_MODE, FLOW_EACH_MESSAGE_MODE]
@@ -183,7 +184,7 @@ const FLOW_BLOCKS = {
     kind: FLOW_DO_KIND,
     ports: [FLOW_OUT_PORT],
     fields: {
-      how: { label: 'What to do', parse: parseChoice(SHORTCUT_ACTIONS) },
+      how: { label: WHAT_TO_DO_LABEL, parse: parseChoice(SHORTCUT_ACTIONS) },
       team: {
         label: 'Team',
         parse: parsePicked('a Shortcut team', isUuid),
@@ -202,7 +203,7 @@ const FLOW_BLOCKS = {
     ports: [FLOW_OUT_PORT],
     startsWith: { type: FLOW_GMAIL_EMAILS_BLOCK, name: FLOW_NEW_EMAILS_TITLE },
     fields: {
-      how: { label: 'What to do', parse: parseChoice(GMAIL_ACTIONS) },
+      how: { label: WHAT_TO_DO_LABEL, parse: parseChoice(GMAIL_ACTIONS) },
       text: { label: 'Email', parse: parseText(FLOW_LONG_TEXT_MAX_LENGTH), required: true },
     },
   },

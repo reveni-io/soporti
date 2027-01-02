@@ -40,6 +40,8 @@ const NO_SEARCH = 'no search yet'
 const NO_TIME = '--:--'
 const NO_START = 'Nothing yet'
 
+const GMAIL_ICON = 'gmail'
+
 const FLOW_ID_PARAM = ':flowId'
 const ASK_ID_PARAM = ':askId'
 
@@ -88,7 +90,7 @@ export const BLOCK_TYPES = {
     kind: FLOW_START_KIND,
     name: FLOW_NEW_EMAILS_TITLE,
     hint: 'Runs with each Gmail email that matches a search',
-    icon: 'gmail',
+    icon: GMAIL_ICON,
     brand: true,
     ports: [FLOW_OUT_PORT],
     ref: 'email',
@@ -186,7 +188,7 @@ export const BLOCK_TYPES = {
     kind: FLOW_DO_KIND,
     name: 'Gmail reply',
     hint: 'Answers the email that started the flow, as a draft or sent',
-    icon: 'gmail',
+    icon: GMAIL_ICON,
     brand: true,
     ports: [FLOW_OUT_PORT],
     ref: 'reply',
@@ -195,7 +197,7 @@ export const BLOCK_TYPES = {
     kind: FLOW_DO_KIND,
     name: 'Gmail label',
     hint: 'Puts a label on the email that started the flow',
-    icon: 'gmail',
+    icon: GMAIL_ICON,
     brand: true,
     ports: [FLOW_OUT_PORT],
     ref: 'label',

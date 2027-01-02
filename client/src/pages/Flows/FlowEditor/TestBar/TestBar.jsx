@@ -4,6 +4,8 @@ import './TestBar.css'
 
 const STOP_LABEL = 'Stop the test'
 const TEST_LABEL = 'Test flow'
+const STOP_CLASS_NAME = 'btn btn--secondary btn--sm'
+const TEST_CLASS_NAME = 'btn btn--primary btn--sm'
 
 export default function TestBar({ startType, test, isBusy, error, onStart, onStop }) {
   const { kind, fields, sample, handleSampleChange, trigger } = useTestSample(startType)
@@ -20,7 +22,7 @@ export default function TestBar({ startType, test, isBusy, error, onStart, onSto
   const isLive = isTestLive(test)
   const status = describeTest(test)
   const buttonType = isLive ? 'button' : 'submit'
-  const buttonClassName = isLive ? 'btn btn--secondary btn--sm' : 'btn btn--primary btn--sm'
+  const buttonClassName = isLive ? STOP_CLASS_NAME : TEST_CLASS_NAME
   const buttonLabel = isLive ? STOP_LABEL : TEST_LABEL
 
   function handleButtonClick() {

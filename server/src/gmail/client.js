@@ -654,6 +654,7 @@ function assertOwnLabels(names, allLabels) {
     allLabels.filter(label => label.type !== USER_LABEL_TYPE).map(label => normalizeLabelName(label.name))
   )
   const found = names.find(name => system.has(normalizeLabelName(name)))
+
   if (!found) return
 
   throw new Error(
@@ -666,6 +667,7 @@ export async function labelThreads(userId, { threadIds, add, remove, isMissingRe
 
   const [allLabels, email] = await Promise.all([listLabels(userId), resolveAccountEmail(userId)])
   const labels = allLabels.filter(label => label.type === USER_LABEL_TYPE)
+
   if (isMissingRemovalSkipped) assertOwnLabels([...add, ...remove], allLabels)
 
   const added = resolveLabels(add, labels)

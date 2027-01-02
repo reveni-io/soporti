@@ -27,9 +27,9 @@ const SHOPIFY_DOWN = 'Shopify is down'
 const STEP_MS = 1500
 const WAITED_MS = 90_000
 
-function executeWith(holds) {
+function executeWith(isHolding) {
   return vi.fn(async block => {
-    if (block.type === FLOW_CONDITION_BLOCK) return { values: {}, port: holds ? FLOW_YES_PORT : FLOW_NO_PORT }
+    if (block.type === FLOW_CONDITION_BLOCK) return { values: {}, port: isHolding ? FLOW_YES_PORT : FLOW_NO_PORT }
 
     return { values: { done: block.id }, port: FLOW_OUT_PORT }
   })
@@ -277,8 +277,10 @@ describe('runFlowGraph', () => {
 
     const result = await run({ blocks, lines }, executeWith(false))
 
-    expect(ranBlocks(result)).toBe('abcdbcdbcd')
-    expect(result.steps.map(step => Boolean(step.stopped))).toEqual([...Array(9).fill(false), true])
+    const ran = ranBlocks(result)
+
+    expect(ran).toBe('abcdbcdbcd')
+    expect(result.steps.map(step => Boolean(step.stopped))).toEqual([...Array(ran.length - 1).fill(false), true])
     expect(result.ending).toEqual({
       status: FLOW_RUN_STOPPED,
       blockId: 'd',

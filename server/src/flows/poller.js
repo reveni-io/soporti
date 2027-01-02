@@ -18,6 +18,8 @@ const MAX_LISTED_ITEMS = 5
 const CHECK_CONCURRENCY = 3
 
 const HELD_MINUTES = ((MAX_HELD_CHECKS - 1) * POLL_INTERVAL_MS) / 60_000
+const ONE_ITEM = 'it'
+const SEVERAL_ITEMS = 'them'
 const UNREAD_TICKETS = `Some tickets of its Zendesk view could not be read for ${MAX_HELD_CHECKS} checks in a row, about ${HELD_MINUTES} minutes, so a customer message from that time may not have started a run. Look for it in the view.`
 
 const pollingFlows = new Set()
@@ -48,7 +50,7 @@ function gaveUpReason(notes) {
     .map(note => note.ref)
     .join(', ')
   const more = notes.length > MAX_LISTED_ITEMS ? ` and ${notes.length - MAX_LISTED_ITEMS} more` : ''
-  const them = notes.length === 1 ? 'it' : 'them'
+  const them = notes.length === 1 ? ONE_ITEM : SEVERAL_ITEMS
 
   return `It gave up on ${listed}${more} after ${MAX_ITEM_TRIES} failed tries, so no run started for ${them}. The last error was: ${notes.at(-1).error}`
 }

@@ -233,8 +233,13 @@ describe('flow asks routes', () => {
     it('rejects an invalid id and returns 404 when it is not for the user', async () => {
       getFlowAsk.mockResolvedValue(null)
 
-      expect((await request(app).get('/abc')).status).toBe(400)
-      expect((await request(app).get('/21')).status).toBe(404)
+      const invalid = await request(app).get('/abc')
+      const missing = await request(app).get('/21')
+
+      expect([invalid.status, invalid.body]).toEqual([400, { error: 'Invalid question ID.' }])
+      expect([missing.status, missing.body]).toEqual([404, { error: 'Question not found.' }])
+      expect(getFlowAsk).toHaveBeenCalledTimes(1)
+      expect(getFlowAsk).toHaveBeenCalledWith(21, 9)
     })
 
     it('returns 500 when it cannot be loaded', async () => {
@@ -636,11 +641,35 @@ describe('flow asks routes', () => {
       expect(answerFlowAsk).not.toHaveBeenCalled()
     })
 
+    it('refuses an answer while an admin is viewing Soporti as the user, before looking the question up', async () => {
+      const viewedAs = express()
+      viewedAs.use(express.json())
+      viewedAs.use((req, _res, next) => {
+        req.user = { id: 9 }
+        req.impersonator = { id: 1 }
+        next()
+      })
+      viewedAs.use('/', flowAsksRouter)
+
+      const res = await request(viewedAs).post('/22/answer').send({ text: 'Yes.' })
+
+      expect(res.status).toBe(403)
+      expect(res.body).toEqual({ error: 'This is not available while you are viewing Soporti as another user.' })
+      expect(getFlowAsk).not.toHaveBeenCalled()
+      expect(answerFlowAsk).not.toHaveBeenCalled()
+    })
+
     it('rejects an invalid id and returns 404 when it is not for the user', async () => {
       getFlowAsk.mockResolvedValue(null)
 
-      expect((await request(app).post('/abc/answer').send({ text: 'Yes.' })).status).toBe(400)
-      expect((await request(app).post('/22/answer').send({ text: 'Yes.' })).status).toBe(404)
+      const invalid = await request(app).post('/abc/answer').send({ text: 'Yes.' })
+      const missing = await request(app).post('/22/answer').send({ text: 'Yes.' })
+
+      expect([invalid.status, invalid.body]).toEqual([400, { error: 'Invalid question ID.' }])
+      expect([missing.status, missing.body]).toEqual([404, { error: 'Question not found.' }])
+      expect(getFlowAsk).toHaveBeenCalledTimes(1)
+      expect(getFlowAsk).toHaveBeenCalledWith(22, 9)
+      expect(answerFlowAsk).not.toHaveBeenCalled()
     })
 
     it('returns 409 when someone already answered', async () => {
