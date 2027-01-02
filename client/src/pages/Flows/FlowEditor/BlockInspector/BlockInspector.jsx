@@ -9,6 +9,7 @@ import { FLOW_BLOCK_TITLE_MAX_LENGTH } from '../../../../constants.js'
 import './BlockInspector.css'
 
 const TILE_ICON_SIZE = 18
+const BLOCK_LABEL = 'Block'
 const LAST_TEST = 'Last test'
 const WAITING_FOR_YOU = 'Waiting for you'
 const GOES_TO = 'Goes to'
@@ -38,7 +39,7 @@ export default function BlockInspector({
 
   if (!block) {
     return (
-      <aside className="block-inspector" aria-label="Block">
+      <aside className="block-inspector" aria-label={BLOCK_LABEL}>
         <p className="block-inspector__muted">
           Pick a block to change what it does, or drag from a dot to draw a line.
         </p>
@@ -72,7 +73,7 @@ export default function BlockInspector({
   }
 
   return (
-    <aside className="block-inspector" aria-label="Block">
+    <aside className="block-inspector" aria-label={BLOCK_LABEL}>
       <div className="block-inspector__top">
         <span className={`flows__tile flows__tile--${definition.kind}`}>
           <BlockIcon definition={definition} size={TILE_ICON_SIZE} />

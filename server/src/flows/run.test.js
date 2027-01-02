@@ -457,6 +457,46 @@ describe('flow runs', () => {
     vi.useRealTimers()
   })
 
+  it('leaves the run waiting for a later poll when an answer that came while it paused cannot be read', async () => {
+    const trigger = { id: '48213' }
+    const graph = {
+      blocks: [
+        { id: 'a', ref: 'ticket' },
+        { id: 'q', type: FLOW_APPROVAL_BLOCK, title: 'You say yes', ref: 'yes', values: { wait: 'hour' } },
+      ],
+      lines: [],
+    }
+    const flow = { id: 3, name: 'Urgent tickets', graph }
+    const error = new Error('Connection lost')
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    runFlowGraph.mockResolvedValue({
+      steps: [{ blockId: 'a', port: FLOW_OUT_PORT, values: trigger }],
+      ending: null,
+      asks: [{ blockId: 'q', userId: 9, text: 'Send it?', isEditable: false, interruptId: 'i1' }],
+    })
+    listUntoldFlowAsks.mockResolvedValue([])
+    claimAnsweredFlowRun.mockResolvedValue({ id: 11, flowId: 3, status: FLOW_RUN_RUNNING, trigger, isTest: false })
+    findFlowToRun.mockResolvedValue({ ...flow, userId: 7 })
+    readFlowAnswers.mockRejectedValue(error)
+
+    const { finished } = await startFlowRun(flow, { userId: 7, trigger })
+
+    await finished
+
+    expect(releaseFlowRun).toHaveBeenCalledTimes(1)
+    expect(releaseFlowRun).toHaveBeenCalledWith(11)
+    expect(finishFlowRun).not.toHaveBeenCalled()
+    expect(CHECKPOINTER.deleteThread).not.toHaveBeenCalled()
+    expect(logged).toHaveBeenCalledTimes(1)
+    expect(logged).toHaveBeenCalledWith(
+      '[flows] Failed to go on with run 11 after an answer that came while it paused:',
+      error
+    )
+
+    logged.mockRestore()
+  })
+
   it('tells whoever answers about a pause stored before a restart, even when the pause was already stored', async () => {
     const trigger = { id: '48213' }
     const flow = {

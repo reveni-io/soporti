@@ -83,7 +83,11 @@ async function waitForAnswers(flow, run, { steps, asks }) {
 
   if (!(await waitFlowRun(run.id, { steps }))) return forgetEndedRun(run.id)
 
-  await continueFlowRun(run.id)
+  try {
+    await continueFlowRun(run.id)
+  } catch (err) {
+    console.error(`[flows] Failed to go on with run ${run.id} after an answer that came while it paused:`, err)
+  }
 }
 
 async function forgetRunState(runId) {

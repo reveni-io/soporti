@@ -1,6 +1,5 @@
 import { Link } from 'react-router-dom'
 import Icon from '../../../common/Icon/Icon.jsx'
-import { FLOW_RUN_FAILED } from '../../../constants.js'
 import { ROUTES } from '../../../router/constants.js'
 import { useFlowAsks } from '../../../hooks/useFlowAsks/useFlowAsks.js'
 import { describeStart, flowPath } from '../block-catalog.js'
@@ -19,6 +18,7 @@ const NEW_FLOW = { name: 'New flow', graph: { blocks: [], lines: [] } }
 const WAIT_ROWS = ['first', 'second']
 const WAIT_CELLS = ['flow', 'start', 'last', 'state']
 
+const TEMPLATES_TITLE = 'Start from one that works'
 const ON_BADGE = { className: 'badge badge--success', label: 'On' }
 const OFF_BADGE = { className: 'badge', label: 'Off' }
 
@@ -67,8 +67,8 @@ export default function FlowList({ token, onLogout }) {
           error={error}
           waiting={<WaitingAsks asks={asks} error={asksError} token={token} onLogout={onLogout} />}
         >
-          <section aria-label="Start from one that works">
-            <h2 className="flow-list__subtitle">Start from one that works</h2>
+          <section aria-label={TEMPLATES_TITLE}>
+            <h2 className="flow-list__subtitle">{TEMPLATES_TITLE}</h2>
             {creator.error && creator.isTemplateError && <p className="alert alert--error">{creator.error}</p>}
             <ul className="flow-list__templates">
               {templates.map(template => (
@@ -182,8 +182,6 @@ function LastRun({ flow }) {
 }
 
 function FlowState({ flow }) {
-  if (flow.lastRun?.status === FLOW_RUN_FAILED) return <span className="badge badge--warning">Failed</span>
-
   const { className, label } = flow.enabled ? ON_BADGE : OFF_BADGE
 
   return <span className={className}>{label}</span>

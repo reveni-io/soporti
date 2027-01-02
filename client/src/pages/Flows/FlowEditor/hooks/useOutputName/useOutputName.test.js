@@ -3,33 +3,33 @@ import { act, renderHook } from '@testing-library/react'
 import { useOutputName } from './useOutputName.js'
 
 describe('useOutputName', () => {
-  it('renames only to a valid name that no other field has', () => {
+  it('renames only to a valid name that no other field has', async () => {
     const onRename = vi.fn()
     const isTaken = candidate => candidate === 'summary'
 
     const { result } = renderHook(() => useOutputName({ name: 'answer', isTaken, onRename }))
 
-    act(() => result.current.handleChange('Summary'))
+    await act(() => result.current.handleChange('Summary'))
 
     expect(result.current).toMatchObject({ text: 'summary', isInvalid: true })
 
-    act(() => result.current.handleChange('2nd'))
+    await act(() => result.current.handleChange('2nd'))
 
     expect(result.current).toMatchObject({ text: '2nd', isInvalid: true })
 
-    act(() => result.current.handleChange('Reply Text'))
+    await act(() => result.current.handleChange('Reply Text'))
 
     expect(onRename).toHaveBeenCalledTimes(1)
     expect(onRename).toHaveBeenCalledWith('reply_text')
   })
 
-  it('shows the new name when the field is renamed from outside', () => {
+  it('shows the new name when the field is renamed from outside', async () => {
     const { result, rerender } = renderHook(
       ({ name }) => useOutputName({ name, isTaken: () => false, onRename: vi.fn() }),
       { initialProps: { name: 'answer' } }
     )
 
-    act(() => result.current.handleChange('2nd'))
+    await act(() => result.current.handleChange('2nd'))
 
     rerender({ name: 'reply' })
 

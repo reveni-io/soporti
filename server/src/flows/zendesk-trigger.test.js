@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { FLOW_EACH_MESSAGE_MODE, FLOW_TICKET_MODE } from '../constants.js'
+import { supportInboxViewFixture } from '../__fixtures__/zendesk-view.js'
 
 vi.mock('../zendesk/client.js', () => ({ findComment: vi.fn(), getNewestComments: vi.fn(), getTicket: vi.fn() }))
 vi.mock('../schedules/zendesk-input.js', async importOriginal => {
@@ -179,7 +180,7 @@ describe('readTicketTrigger', () => {
 
 describe('findTicketItems', () => {
   it('runs once per ticket by naming each item after its ticket, on the newest message', async () => {
-    const view = { id: '360001', title: 'Support inbox' }
+    const view = supportInboxViewFixture
     const since = new Date('2026-12-21T09:00:00Z')
 
     findCustomerMessages.mockResolvedValue({
@@ -203,7 +204,7 @@ describe('findTicketItems', () => {
   })
 
   it('starts at the whole second, because Zendesk stamps messages to the second', async () => {
-    const view = { id: '360001', title: 'Support inbox' }
+    const view = supportInboxViewFixture
 
     findCustomerMessages.mockResolvedValue({ candidates: [], notices: [], uncheckedSince: null })
 
@@ -218,7 +219,7 @@ describe('findTicketItems', () => {
   })
 
   it('looks back 10 minutes for messages the view listed late, but never before the flow started watching', async () => {
-    const view = { id: '360001', title: 'Support inbox' }
+    const view = supportInboxViewFixture
     const since = new Date('2026-12-21T09:00:00Z')
     const start = { values: { view, mode: FLOW_EACH_MESSAGE_MODE } }
 
@@ -235,7 +236,7 @@ describe('findTicketItems', () => {
   })
 
   it('tries again from its checkpoint, not from the earlier start it read from, when a ticket could not be read', async () => {
-    const view = { id: '360001', title: 'Support inbox' }
+    const view = supportInboxViewFixture
     const since = new Date('2026-12-21T09:00:00Z')
     const start = { values: { view, mode: FLOW_EACH_MESSAGE_MODE } }
     const lookedBackTo = new Date('2026-12-21T08:50:00Z')
@@ -248,7 +249,7 @@ describe('findTicketItems', () => {
   })
 
   it('runs on each customer message by naming each item after the message', async () => {
-    const view = { id: '360001', title: 'Support inbox' }
+    const view = supportInboxViewFixture
     const since = new Date('2026-12-21T09:00:00Z')
 
     findCustomerMessages.mockResolvedValue({
@@ -274,7 +275,7 @@ describe('findTicketItems', () => {
 
   it('says the view is too big for a flow when it had more tickets than it could check', async () => {
     const notice = 'Support inbox has more tickets than one run reads: only the newest ones were checked.'
-    const view = { id: '360001', title: 'Support inbox' }
+    const view = supportInboxViewFixture
     const since = new Date('2026-12-21T09:00:00Z')
 
     findCustomerMessages.mockResolvedValue({

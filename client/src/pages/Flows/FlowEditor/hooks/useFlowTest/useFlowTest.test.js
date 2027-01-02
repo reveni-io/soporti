@@ -79,7 +79,7 @@ describe('useFlowTest', () => {
 
     await waitFor(() => expect(result.current.test.ask).toEqual(ask))
 
-    act(() => result.current.handleAnswered())
+    await act(() => result.current.handleAnswered())
 
     expect(result.current.test).toEqual({ run: { ...run, status: FLOW_RUN_RUNNING }, ask: null })
   })
@@ -105,7 +105,7 @@ describe('useFlowTest', () => {
 
     await act(() => vi.advanceTimersByTimeAsync(TWO_POLLS_MS))
 
-    act(() => result.current.handleAnswered())
+    await act(() => result.current.handleAnswered())
 
     await act(async () => {
       answerCheck(respond(waiting))

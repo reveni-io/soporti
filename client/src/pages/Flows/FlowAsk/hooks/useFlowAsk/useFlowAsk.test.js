@@ -17,7 +17,7 @@ describe('useFlowAsk', () => {
     expect(result.current.loading).toBe(true)
     await waitFor(() => expect(result.current.ask).toEqual({ id: ASK_ID }))
 
-    act(() => result.current.setAsk({ id: ASK_ID, answer: { port: FLOW_YES_PORT } }))
+    await act(() => result.current.setAsk({ id: ASK_ID, answer: { port: FLOW_YES_PORT } }))
 
     expect(result.current.ask).toEqual({ id: ASK_ID, answer: { port: FLOW_YES_PORT } })
     expect(global.fetch).toHaveBeenCalledTimes(1)

@@ -30,6 +30,8 @@ import { initialValues } from '../block-fields.js'
 
 const TELL_THE_TEAM = 'Tell the team'
 const LEAVE_THE_REPLY = 'Leave the reply'
+const DRAFT_REPLY = '@draft.reply'
+const BEST_REPLY = '@best.reply'
 const WRITE_THE_REPLY = 'Write the reply to @ticket.customer.\n\n@ticket.subject\n@ticket.body'
 
 const HIGH_URGENCY = 'high'
@@ -143,7 +145,7 @@ function writeThenAttack() {
         ref: 'review',
         column: 2,
         values: {
-          prompt: `Try to prove this reply wrong with what the sources say.\n\n@draft.reply\n\nSay ${AGREED_VERDICT} if it holds, or disagree and list the problems.`,
+          prompt: `Try to prove this reply wrong with what the sources say.\n\n${DRAFT_REPLY}\n\nSay ${AGREED_VERDICT} if it holds, or disagree and list the problems.`,
           outputs: ['verdict', 'problems'],
         },
       }),
@@ -160,7 +162,7 @@ function writeThenAttack() {
         ref: 'note',
         column: 4,
         row: -1,
-        values: { text: '@draft.reply' },
+        values: { text: DRAFT_REPLY },
       }),
       place(FLOW_SLACK_MESSAGE_BLOCK, {
         id: 'b6',
@@ -267,14 +269,14 @@ function keepTheBest() {
         title: 'You say yes',
         ref: 'checked',
         column: 3,
-        values: { text: '@best.reply' },
+        values: { text: BEST_REPLY },
       }),
       place(FLOW_ZENDESK_NOTE_BLOCK, {
         id: 'b6',
         title: LEAVE_THE_REPLY,
         ref: 'note',
         column: 4,
-        values: { text: '@best.reply' },
+        values: { text: BEST_REPLY },
       }),
     ],
     lines: [...forkAndJoin(), line('b5', FLOW_YES_PORT, 'b6')],
@@ -363,7 +365,7 @@ function legalReply() {
         title: 'Legal guard',
         ref: 'guard',
         column: 2,
-        values: { text: '@draft.reply' },
+        values: { text: DRAFT_REPLY },
       }),
       place(FLOW_APPROVAL_BLOCK, {
         id: 'b4',
@@ -371,7 +373,7 @@ function legalReply() {
         ref: 'yes',
         column: 3,
         row: -1,
-        values: { text: '@draft.reply' },
+        values: { text: DRAFT_REPLY },
       }),
       place(FLOW_GMAIL_REPLY_BLOCK, {
         id: 'b5',
@@ -379,7 +381,7 @@ function legalReply() {
         ref: 'reply',
         column: 4,
         row: -1,
-        values: { how: FLOW_GMAIL_SEND, text: '@draft.reply' },
+        values: { how: FLOW_GMAIL_SEND, text: DRAFT_REPLY },
       }),
     ],
     lines: [

@@ -18,7 +18,6 @@ import {
   FLOW_PASS_PORT,
   FLOW_SLACK_MESSAGE_BLOCK,
   FLOW_SPENT_PORT,
-  FLOW_TICKET_MODE,
   FLOW_WARN_PORT,
   FLOW_YES_PORT,
   FLOW_ZENDESK_NOTE_BLOCK,
@@ -27,6 +26,7 @@ import {
   JEV_LEGAL_DOCUMENT,
 } from '../constants.js'
 import { findDraftingAgent, findFlowProblem, parseFlowGraph } from './graph.js'
+import { supportInboxValuesFixture } from '../__fixtures__/zendesk-view.js'
 
 describe('parseFlowGraph', () => {
   it('accepts a flow and marks its lines as not going back', () => {
@@ -37,7 +37,7 @@ describe('parseFlowGraph', () => {
       ref: 'ticket',
       x: 48,
       y: 300,
-      values: { view: { id: '360001', title: 'Support inbox' }, mode: FLOW_TICKET_MODE },
+      values: supportInboxValuesFixture,
     }
     const triage = {
       id: 'b',
@@ -67,7 +67,7 @@ describe('parseFlowGraph', () => {
         ref: 'ticket',
         x: 48,
         y: 300,
-        values: { view: { id: '360001', title: 'Support inbox' }, mode: FLOW_TICKET_MODE },
+        values: supportInboxValuesFixture,
       },
       {
         id: 'b',
@@ -274,7 +274,7 @@ describe('parseFlowGraph', () => {
           ref: 'ticket',
           x: 48,
           y: 300,
-          values: { view: { id: '360001', title: 'Support inbox' }, mode: FLOW_TICKET_MODE },
+          values: supportInboxValuesFixture,
         },
         {
           id: 'z',
@@ -283,7 +283,7 @@ describe('parseFlowGraph', () => {
           ref: 'other',
           x: 48,
           y: 300,
-          values: { view: { id: '360001', title: 'Support inbox' }, mode: FLOW_TICKET_MODE },
+          values: supportInboxValuesFixture,
         },
       ],
       'A flow can only have one block that starts it.',
@@ -315,7 +315,7 @@ describe('parseFlowGraph', () => {
         ref: 'ticket',
         x: 48,
         y: 300,
-        values: { view: { id: '360001', title: 'Support inbox' }, mode: FLOW_TICKET_MODE },
+        values: supportInboxValuesFixture,
       },
       {
         id: 'b',
@@ -419,7 +419,7 @@ describe('parseFlowGraph', () => {
         ref: 'ticket',
         x: 48,
         y: 300,
-        values: { view: { id: '360001', title: 'Support inbox' }, mode: FLOW_TICKET_MODE },
+        values: supportInboxValuesFixture,
       },
       {
         id: 'b',
@@ -493,7 +493,7 @@ describe('findFlowProblem', () => {
           ref: 'ticket',
           x: 48,
           y: 300,
-          values: { view: { id: '360001', title: 'Support inbox' }, mode: FLOW_TICKET_MODE },
+          values: supportInboxValuesFixture,
         },
         {
           id: 'd',
@@ -519,7 +519,7 @@ describe('findFlowProblem', () => {
       ref: 'ticket',
       x: 48,
       y: 300,
-      values: { view: { id: '360001', title: 'Support inbox' }, mode: FLOW_TICKET_MODE },
+      values: supportInboxValuesFixture,
     }
     const reply = {
       id: 'r',
@@ -553,7 +553,7 @@ describe('findFlowProblem', () => {
         ref: 'ticket',
         x: 48,
         y: 300,
-        values: { view: { id: '360001', title: 'Support inbox' }, mode: FLOW_TICKET_MODE },
+        values: supportInboxValuesFixture,
       },
       {
         id: 'b',

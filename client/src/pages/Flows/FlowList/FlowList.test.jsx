@@ -13,7 +13,6 @@ import {
   FLOW_CONDITION_BLOCK,
   FLOW_GMAIL_EMAILS_BLOCK,
   FLOW_RUN_FAILED,
-  FLOW_RUN_LABELS,
   FLOW_RUN_WAITING,
   FLOW_SHARED_TEMPLATE_USES,
   FLOW_SLACK_MESSAGE_BLOCK,
@@ -122,8 +121,39 @@ describe('FlowList', () => {
     )
     expect(screen.getByRole('link', { name: 'Waiting for your yes' })).toHaveAttribute('href', flowAskPath(8))
     expect(screen.getByText('Not run yet')).toBeInTheDocument()
-    expect(screen.getByText(FLOW_RUN_LABELS[FLOW_RUN_FAILED])).toBeInTheDocument()
-    expect(screen.getAllByText('On')).toHaveLength(2)
+    expect(screen.getAllByText('On')).toHaveLength(3)
+  })
+
+  it('keeps saying whether a flow is on or off when its last run failed', async () => {
+    const lastRun = {
+      id: 11,
+      status: FLOW_RUN_FAILED,
+      blockTitle: 'Slack message',
+      startedAt: '2026-12-21T09:00:00.000Z',
+      askId: null,
+    }
+
+    mockApi({
+      [GET_FLOWS_ROUTE]: respond({
+        flows: [
+          { id: 3, name: 'Urgent tickets', enabled: true, graph: { blocks: [] }, lastRun },
+          { id: 4, name: 'Legal', enabled: false, graph: { blocks: [] }, lastRun: { ...lastRun, id: 12 } },
+        ],
+      }),
+    })
+
+    render(
+      <MemoryRouter>
+        <FlowList token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+
+    const urgent = await screen.findByRole('row', { name: /Urgent tickets/ })
+    const legal = screen.getByRole('row', { name: /Legal/ })
+
+    expect(within(urgent).getByText('On')).toBeInTheDocument()
+    expect(within(legal).getByText('Off')).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: 'Failed at “Slack message”' })).toHaveLength(2)
   })
 
   it('links to what the flows are waiting for, and says when it cannot be loaded', async () => {
