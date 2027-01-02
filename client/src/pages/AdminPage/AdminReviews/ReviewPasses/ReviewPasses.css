@@ -117,4 +117,12 @@
   .review-passes__found-label {
     display: inline;
   }
+
+  .review-passes__table--finished td:not(.review-passes__number) {
+    grid-column: 1;
+  }
+
+  .review-passes__table--finished .review-passes__number + .review-passes__number {
+    grid-row: 2;
+  }
 }

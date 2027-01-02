@@ -1,6 +1,13 @@
 import ReviewMark from '../ReviewMark/ReviewMark.jsx'
-import { REVIEW_MARK_LIVE } from '../../../../constants.js'
-import { describeFound, describeNoPasses, describePassRows, describePassesDone, passesOf } from '../review-page-text.js'
+import { REVIEW_MARK_LIVE, REVIEW_STATUS_DONE } from '../../../../constants.js'
+import {
+  describeFinishedPassRows,
+  describeFound,
+  describeNoPasses,
+  describePassRows,
+  describePassesDone,
+  passesOf,
+} from '../review-page-text.js'
 import './ReviewPasses.css'
 
 const TITLE_ID = 'review-passes-title'
@@ -15,6 +22,7 @@ export default function ReviewPasses({ review, now }) {
       </section>
     )
   }
+  if (review.status === REVIEW_STATUS_DONE) return <FinishedPasses review={review} />
 
   return (
     <section className="card review-passes" aria-labelledby={TITLE_ID}>
@@ -39,17 +47,12 @@ export default function ReviewPasses({ review, now }) {
           <tbody>
             {describePassRows(review, now).map(row => (
               <tr key={row.key}>
-                <th scope="row" className="review-passes__name">
-                  {row.name}
-                </th>
-                <td className="review-passes__muted">
-                  <PassTarget target={row.target} />
-                </td>
+                <PassNameCells row={row} />
                 <td>
                   <PassStatus status={row.status} />
                 </td>
                 <td className="review-passes__number">
-                  <PassFound found={row.found} />
+                  <PassCount count={row.found} label="found" />
                 </td>
               </tr>
             ))}
@@ -57,6 +60,69 @@ export default function ReviewPasses({ review, now }) {
         </table>
       </div>
     </section>
+  )
+}
+
+function FinishedPasses({ review }) {
+  const rows = describeFinishedPassRows(review)
+  const hasPosted = rows.some(row => row.posted != null)
+
+  return (
+    <section className="card review-passes" aria-labelledby={TITLE_ID}>
+      <div className="review-passes__head">
+        <h2 id={TITLE_ID} className="review-passes__title">
+          Passes
+        </h2>
+      </div>
+      <div className="review-passes__scroll">
+        <table className="review-passes__table review-passes__table--finished" aria-labelledby={TITLE_ID}>
+          <thead>
+            <tr>
+              <th scope="col">Pass</th>
+              <th scope="col">Looked at</th>
+              <th scope="col">Took</th>
+              <th scope="col" className="review-passes__number">
+                Proposed
+              </th>
+              {hasPosted && (
+                <th scope="col" className="review-passes__number">
+                  Posted
+                </th>
+              )}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(row => (
+              <tr key={row.key}>
+                <PassNameCells row={row} />
+                <td>{row.took}</td>
+                <td className="review-passes__number">
+                  <PassCount count={row.proposed} label="proposed" />
+                </td>
+                {hasPosted && (
+                  <td className="review-passes__number">
+                    <PassCount count={row.posted} label="posted" />
+                  </td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  )
+}
+
+function PassNameCells({ row }) {
+  return (
+    <>
+      <th scope="row" className="review-passes__name">
+        {row.name}
+      </th>
+      <td className="review-passes__muted">
+        <PassTarget target={row.target} />
+      </td>
+    </>
   )
 }
 
@@ -76,13 +142,13 @@ function PassTarget({ target }) {
   )
 }
 
-function PassFound({ found }) {
-  if (found == null) return null
+function PassCount({ count, label }) {
+  if (count == null) return null
 
   return (
     <>
-      {found}
-      <span className="review-passes__found-label"> found</span>
+      {count}
+      <span className="review-passes__found-label"> {label}</span>
     </>
   )
 }

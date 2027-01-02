@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, generatePath } from 'react-router-dom'
 import { ROUTES } from '../../../../router/constants.js'
@@ -58,6 +58,40 @@ const CANCELLED = {
   reason: 'by_admin',
   cancelledBy: 'Ada Lovelace',
   finishedAt: '2027-01-01T11:59:30Z',
+}
+
+const RESULT = {
+  isKept: true,
+  isRecovered: false,
+  proposed: 3,
+  inDiff: 1,
+  nits: 1,
+  outside: 0,
+  inBody: 0,
+  cut: 0,
+  discarded: [
+    {
+      id: 7,
+      title: 'The list items have no key',
+      path: 'src/cart/CartDrawer.jsx',
+      line: 61,
+      lens: 'security',
+      reason: 'rejected',
+      explanation: 'The key is set in CartItem, two lines below.',
+      inFavour: 0,
+      voters: 3,
+    },
+  ],
+  unchecked: [],
+}
+const DONE = {
+  ...REVIEW,
+  status: 'done',
+  finishedAt: SERVER_NOW,
+  approved: false,
+  reviewUrl: 'https://github.com/acme/shop/pull/1284#pullrequestreview-1',
+  passes: [{ ...REVIEW.passes[0], status: 'completed', durationMs: 58_000, proposed: 3, posted: 2 }],
+  result: RESULT,
 }
 
 function reviewPath(reviewId) {
@@ -221,6 +255,7 @@ describe('ReviewPage', () => {
       model: null,
       approved: true,
       reviewUrl: 'https://github.com/acme/shop/pull/1284#pullrequestreview-301',
+      result: { isKept: false, isRecovered: true },
     }
 
     global.fetch = routeFetch(() => respond({ now: SERVER_NOW, review: recovered }))
@@ -242,6 +277,12 @@ describe('ReviewPage', () => {
     expect(facts).not.toHaveTextContent('How')
     expect(facts).not.toHaveTextContent('Asked by')
     expect(screen.getByText('No passes were recorded for this review.')).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'This review was recovered from GitHub, which only shows what it posted, so Soporti does not know what it discarded.'
+      )
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'From proposed to posted' })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'See the review on GitHub' })).toHaveAttribute('href', recovered.reviewUrl)
   })
 
@@ -284,6 +325,74 @@ describe('ReviewPage', () => {
     await advance(POLL_INTERVAL_MS * 3)
 
     expect(reviewCalls()).toHaveLength(2)
+  })
+
+  it('turns into what the review did once it finishes, without a reload', async () => {
+    vi.useFakeTimers()
+
+    const reviews = [REVIEW, DONE]
+
+    global.fetch = routeFetch(() => {
+      return respond({ now: SERVER_NOW, review: reviews.length > 1 ? reviews.shift() : reviews[0] })
+    })
+
+    render(
+      <MemoryRouter initialEntries={[reviewPath('40')]}>
+        <Routes>
+          <Route
+            path={ROUTES.ADMIN_REVIEW}
+            element={<ReviewPage token={TOKEN} onLogout={vi.fn()} onLabel={vi.fn()} />}
+          />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    await advance(0)
+
+    expect(screen.queryByRole('region', { name: 'From proposed to posted' })).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '0 of 1 passes done' })).toBeInTheDocument()
+
+    await advance(POLL_INTERVAL_MS)
+
+    expect(screen.getByRole('region', { name: 'From proposed to posted' })).toHaveTextContent('Proposed3by 1 pass')
+    expect(screen.getByRole('table', { name: 'Discarded before posting' })).toHaveTextContent(
+      'The key is set in CartItem, two lines below.'
+    )
+    expect(screen.getByRole('table', { name: 'Passes' })).toHaveTextContent('58 s')
+  })
+
+  it('shows where a failed review stopped and why, without the totals of a finished one', async () => {
+    const failed = {
+      ...REVIEW,
+      status: 'failed',
+      step: 'checking',
+      reason: 'model_unavailable',
+      finishedAt: SERVER_NOW,
+      passes: [{ ...REVIEW.passes[0], status: 'completed', durationMs: 58_000, proposed: 3 }],
+      result: null,
+    }
+
+    global.fetch = routeFetch(() => respond({ now: SERVER_NOW, review: failed }))
+
+    render(
+      <MemoryRouter initialEntries={[reviewPath('40')]}>
+        <Routes>
+          <Route
+            path={ROUTES.ADMIN_REVIEW}
+            element={<ReviewPage token={TOKEN} onLogout={vi.fn()} onLabel={vi.fn()} />}
+          />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Failed just now. The model did not answer.')
+    expect(within(screen.getByRole('list', { name: 'Steps' })).getByText('Checking the findings')).toHaveAttribute(
+      'aria-current',
+      'step'
+    )
+    expect(screen.getByRole('row', { name: /Security/ })).toHaveTextContent('Done in 58 s')
+    expect(screen.queryByRole('region', { name: 'From proposed to posted' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('table', { name: 'Discarded before posting' })).not.toBeInTheDocument()
   })
 
   it('has its own state for a review that does not exist, and does not poll it', async () => {
