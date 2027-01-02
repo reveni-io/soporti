@@ -20,7 +20,6 @@ import {
   FLOW_GUARD_BLOCK,
   FLOW_GUARD_FIELD,
   FLOW_INTEGRATION_PREFIX,
-  FLOW_MAX_OUTPUTS,
   FLOW_OPERATOR_CONTAINS,
   FLOW_OPERATOR_IS,
   FLOW_OPERATOR_IS_NOT,
@@ -55,6 +54,8 @@ import {
   SCHEDULE_MONTHLY,
   SCHEDULE_WEEKLY,
 } from '../../constants.js'
+
+const FLOW_MAX_OUTPUTS = 3
 
 const ID_DATA = 'id'
 const URL_DATA = 'url'

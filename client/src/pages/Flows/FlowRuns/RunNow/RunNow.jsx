@@ -1,6 +1,7 @@
 import { useRunNow } from '../hooks/useRunNow/useRunNow.js'
-import { FLOW_TICKET_MAX_LENGTH } from '../../../../constants.js'
 import './RunNow.css'
+
+const FLOW_TICKET_MAX_LENGTH = 200
 
 const STARTING_LABEL = 'Starting…'
 const RUN_NOW_LABEL = 'Run now'

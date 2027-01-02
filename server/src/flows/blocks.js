@@ -83,7 +83,7 @@ const REPEATS = [SCHEDULE_HOURLY, SCHEDULE_DAILY, SCHEDULE_WEEKDAYS, SCHEDULE_WE
 const FLOW_BLOCKS = {
   [FLOW_ZENDESK_TICKETS_BLOCK]: {
     kind: FLOW_START_KIND,
-    fromOutside: true,
+    isFromOutside: true,
     ports: [FLOW_OUT_PORT],
     fields: {
       view: { label: 'View', parse: parsePicked('a Zendesk view'), required: true },
@@ -92,7 +92,7 @@ const FLOW_BLOCKS = {
   },
   [FLOW_GMAIL_EMAILS_BLOCK]: {
     kind: FLOW_START_KIND,
-    fromOutside: true,
+    isFromOutside: true,
     ports: [FLOW_OUT_PORT],
     fields: {
       query: { label: 'Gmail search', parse: parseText(SHORT_TEXT_MAX_LENGTH), required: true },

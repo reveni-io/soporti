@@ -95,6 +95,10 @@ describe('buildAskMessage', () => {
       ['flow_ask_yes', '21', 'primary'],
       ['flow_ask_no', '21', undefined],
     ])
+
+    const [listened] = captureHandler()
+
+    expect(blocks[1].elements.filter(element => !listened.test(element.action_id))).toEqual([])
   })
 
   it('sends a question to Soporti to be answered, and cuts what is too long for Slack', () => {
@@ -257,14 +261,13 @@ describe('registerFlowAskActions', () => {
       graph: { blocks: [], lines: [] },
       flowName: 'Legal reply',
     }
-    const [actionId, handler] = captureHandler()
+    const [, handler] = captureHandler()
 
     getFlowAsk.mockResolvedValue(approval)
     answerFlowAsk.mockResolvedValue({ answer: { port: FLOW_YES_PORT } })
 
     const { ack, respond, client } = await click(handler)
 
-    expect(actionId.test('flow_ask_no')).toBe(true)
     expect(ack).toHaveBeenCalledTimes(1)
     expect(ack).toHaveBeenCalledWith()
     expect(client.users.info).toHaveBeenCalledTimes(1)

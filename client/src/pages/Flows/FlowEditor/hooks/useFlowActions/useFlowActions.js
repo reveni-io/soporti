@@ -6,7 +6,7 @@ import { deleteFlow, isUnauthorized, setFlowEnabled } from '../../../../../servi
 const TURNED_OFF_NOTICE = 'The flow is off: this change left it incomplete. Turn it on again to see what is missing.'
 
 export function useFlowActions({ flow, token, onLogout }) {
-  const [enabled, setEnabled] = useState(flow.enabled)
+  const [isEnabled, setIsEnabled] = useState(flow.enabled)
   const [notice, setNotice] = useState(null)
   const [isDeleting, setIsDeleting] = useState(false)
   const [isToggling, setIsToggling] = useState(false)
@@ -30,9 +30,9 @@ export function useFlowActions({ flow, token, onLogout }) {
     setIsToggling(true)
     await tryAction(async () => {
       await flush()
-      const { flow: saved } = await setFlowEnabled(token, flow.id, !enabled)
+      const { flow: saved } = await setFlowEnabled(token, flow.id, !isEnabled)
 
-      setEnabled(saved.enabled)
+      setIsEnabled(saved.enabled)
     })
     setIsToggling(false)
   }
@@ -40,7 +40,7 @@ export function useFlowActions({ flow, token, onLogout }) {
   function handleSaved(saved, { isTurnedOff }) {
     if (isTurnedOff) setNotice(TURNED_OFF_NOTICE)
 
-    setEnabled(saved.enabled)
+    setIsEnabled(saved.enabled)
   }
 
   async function handleRemove() {
@@ -52,5 +52,5 @@ export function useFlowActions({ flow, token, onLogout }) {
     setIsDeleting(false)
   }
 
-  return { enabled, notice, isDeleting, isToggling, handleToggle, handleRemove, handleSaved }
+  return { isEnabled, notice, isDeleting, isToggling, handleToggle, handleRemove, handleSaved }
 }

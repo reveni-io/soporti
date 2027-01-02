@@ -27,8 +27,6 @@ import {
 import { findDraftingAgent, findFlowProblem, parseFlowGraph } from './graph.js'
 import { supportInboxValuesFixture } from '../__fixtures__/zendesk-view.js'
 
-const FLOW_BLOCK_TITLE_MAX_LENGTH = 80
-
 describe('parseFlowGraph', () => {
   it('accepts a flow and marks its lines as not going back', () => {
     const tickets = {
@@ -185,7 +183,7 @@ describe('parseFlowGraph', () => {
         y: 300,
         values: { prompt: 'Read @ticket.body', sources: ['zendesk'], outputs: ['urgency', 'summary'] },
       },
-      `Every block needs a name of up to ${FLOW_BLOCK_TITLE_MAX_LENGTH} characters.`,
+      'Every block needs a name of up to 80 characters.',
     ],
     [
       {

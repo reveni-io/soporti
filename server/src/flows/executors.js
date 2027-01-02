@@ -100,7 +100,7 @@ function buildOutputType(names) {
 function isWrittenByTheTeam(block, field) {
   const definition = findBlock(block.type)
 
-  if (definition?.kind === FLOW_START_KIND) return !definition.fromOutside
+  if (definition?.kind === FLOW_START_KIND) return !definition.isFromOutside
   if (block.values?.who) return false
 
   return TEAM_FIELDS.has(`${block.type}.${field}`)

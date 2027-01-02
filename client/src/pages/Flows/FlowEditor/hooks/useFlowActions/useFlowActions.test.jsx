@@ -52,7 +52,7 @@ describe('useFlowActions', () => {
     expect(global.fetch.mock.calls[0][0]).toMatch(FLOW_URL_RE)
     expect(global.fetch.mock.calls[0][1].headers.Authorization).toBe(AUTHORIZATION)
     expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ enabled: true })
-    expect(result.current.enabled).toBe(true)
+    expect(result.current.isEnabled).toBe(true)
     expect(result.current.notice).toBeNull()
   })
 
@@ -89,7 +89,7 @@ describe('useFlowActions', () => {
     expect(global.fetch).toHaveBeenNthCalledWith(2, expect.stringMatching(FLOW_URL_RE), turnOn)
     expect(onLogout).toHaveBeenCalledTimes(1)
     expect(onLogout).toHaveBeenCalledWith()
-    expect(result.current.enabled).toBe(false)
+    expect(result.current.isEnabled).toBe(false)
   })
 
   it('says when a save turned the flow off', async () => {
@@ -105,7 +105,7 @@ describe('useFlowActions', () => {
 
     await act(() => result.current.handleSaved({ ...flow, enabled: false }, { isTurnedOff: true }))
 
-    expect(result.current.enabled).toBe(false)
+    expect(result.current.isEnabled).toBe(false)
     expect(result.current.notice).toBe(
       'The flow is off: this change left it incomplete. Turn it on again to see what is missing.'
     )
@@ -120,7 +120,7 @@ describe('useFlowActions', () => {
 
     await act(() => result.current.handleSaved({ ...flow, enabled: false }, { isTurnedOff: false }))
 
-    expect(result.current.enabled).toBe(false)
+    expect(result.current.isEnabled).toBe(false)
     expect(result.current.notice).toBeNull()
   })
 

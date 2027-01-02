@@ -1,7 +1,9 @@
 import { useId, useState } from 'react'
-import { FLOW_AGAIN_PORT, FLOW_NOTE_MAX_LENGTH } from '../../../../constants.js'
+import { FLOW_AGAIN_PORT } from '../../../../constants.js'
 import { useAnswerAsk } from '../../hooks/useAnswerAsk/useAnswerAsk.js'
 import './SendBack.css'
+
+const FLOW_NOTE_MAX_LENGTH = 1000
 
 export default function SendBack({ ask, token, onLogout, onAnswered }) {
   const [note, setNote] = useState('')

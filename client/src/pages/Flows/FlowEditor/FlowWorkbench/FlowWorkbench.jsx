@@ -56,7 +56,7 @@ export default function FlowWorkbench({ flow, token, onLogout }) {
   }
 
   const saveStatus = describeSave(save)
-  const switchLabel = actions.enabled ? ON_LABEL : OFF_LABEL
+  const switchLabel = actions.isEnabled ? ON_LABEL : OFF_LABEL
 
   return (
     <div className="flow-workbench">
@@ -74,7 +74,7 @@ export default function FlowWorkbench({ flow, token, onLogout }) {
         <button
           type="button"
           role="switch"
-          aria-checked={actions.enabled}
+          aria-checked={actions.isEnabled}
           className="chip chip--pill flow-workbench__switch"
           disabled={actions.isToggling}
           onClick={() => actions.handleToggle(save.flush)}

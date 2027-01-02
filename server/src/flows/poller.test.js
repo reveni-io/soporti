@@ -68,8 +68,6 @@ const FLOW = {
 const findItems = vi.fn()
 const readItem = vi.fn()
 
-const FLOW_RUN_SLOT_MS = 30 * 60_000
-
 describe('runFlowPollOnce', () => {
   beforeEach(() => {
     vi.resetAllMocks()
@@ -695,7 +693,7 @@ describe('runFlowPollOnce', () => {
     expect(startFlowRun).toHaveBeenCalledTimes(3)
     expect(startFlowRun.mock.calls.map(([, { trigger }]) => trigger.id)).toEqual(['1', '2', '3'])
 
-    await vi.advanceTimersByTimeAsync(FLOW_RUN_SLOT_MS)
+    await vi.advanceTimersByTimeAsync(30 * 60_000)
 
     claimFlowItem.mockImplementation(async (_flowId, key) => key === 'ticket:4')
 

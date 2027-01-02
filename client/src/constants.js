@@ -158,8 +158,6 @@ export const FLOW_RUN_LABELS = {
   [FLOW_RUN_FAILED]: 'Failed',
 }
 
-export const FLOW_LIVE_RUN_STATUSES = new Set([FLOW_RUN_RUNNING, FLOW_RUN_WAITING])
-
 export const FLOW_ASK_APPROVAL = 'approval'
 export const FLOW_ASK_QUESTION = 'question'
 
@@ -207,10 +205,6 @@ export const FLOW_TIME_NONE = 'none'
 
 export const FLOW_NAME_MAX_LENGTH = 80
 export const FLOW_BLOCK_TITLE_MAX_LENGTH = 80
-export const FLOW_TICKET_MAX_LENGTH = 200
-export const FLOW_NOTE_MAX_LENGTH = 1000
-
-export const FLOW_MAX_OUTPUTS = 3
 
 export const FLOW_SHARED_TEMPLATE_USES = 'Shared in Soporti'
 

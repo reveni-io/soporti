@@ -1,8 +1,9 @@
 import {
   FLOW_GMAIL_LABEL_BLOCK,
   FLOW_GMAIL_REPLY_BLOCK,
-  FLOW_LIVE_RUN_STATUSES,
   FLOW_RUN_DONE,
+  FLOW_RUN_RUNNING,
+  FLOW_RUN_WAITING,
   FLOW_SHORTCUT_STORY_BLOCK,
   FLOW_SLACK_MESSAGE_BLOCK,
   FLOW_WAIT_BLOCK,
@@ -11,6 +12,7 @@ import {
 } from '../../../constants.js'
 import { formatValues, markRun, runStatus } from '../run-summary.js'
 
+const FLOW_LIVE_RUN_STATUSES = new Set([FLOW_RUN_RUNNING, FLOW_RUN_WAITING])
 const SENDER_TYPES = new Set([
   FLOW_SLACK_MESSAGE_BLOCK,
   FLOW_ZENDESK_NOTE_BLOCK,

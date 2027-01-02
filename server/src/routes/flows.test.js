@@ -76,9 +76,6 @@ const FLOW_BUSY_TESTING = 'This flow already has 3 tests at work. Test it again 
 const NO_START = 'Add a block that starts the flow.'
 const TICKET_UNREADABLE = 'Could not read that Zendesk ticket.'
 
-const FLOW_TICKET_MAX_LENGTH = 200
-const FLOW_SAMPLE_MAX_LENGTH = 5000
-
 describe('flows routes', () => {
   let app
 
@@ -774,7 +771,7 @@ describe('flows routes', () => {
     it('rejects a ticket reference that is too long', async () => {
       const res = await request(app)
         .post('/3/runs')
-        .send({ ticket: 'x'.repeat(FLOW_TICKET_MAX_LENGTH + 1) })
+        .send({ ticket: 'x'.repeat(201) })
 
       expect(res.status).toBe(400)
       expect(getFlow).not.toHaveBeenCalled()
@@ -1399,7 +1396,7 @@ describe('flows routes', () => {
         .send({ sample: { subject: ' ' } })
       const long = await request(app)
         .post('/3/tests')
-        .send({ sample: { body: 'x'.repeat(FLOW_SAMPLE_MAX_LENGTH + 1) } })
+        .send({ sample: { body: 'x'.repeat(5001) } })
 
       expect(empty.status).toBe(400)
       expect(empty.body.error).toBe('Write a sample to test the flow with.')

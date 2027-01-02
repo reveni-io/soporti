@@ -33,8 +33,6 @@ const { default: flowAsksRouter } = await import('./flow-asks.js')
 
 const ALREADY_ANSWERED = 'This question already has an answer.'
 
-const FLOW_NOTE_MAX_LENGTH = 1000
-
 describe('flow asks routes', () => {
   let app
 
@@ -586,8 +584,8 @@ describe('flow asks routes', () => {
           text: 'Sorry!',
           isEditable: true,
         },
-        { answer: FLOW_AGAIN_PORT, note: 'x'.repeat(FLOW_NOTE_MAX_LENGTH + 1) },
-        `The note is too long (max ${FLOW_NOTE_MAX_LENGTH} characters).`,
+        { answer: FLOW_AGAIN_PORT, note: 'x'.repeat(1001) },
+        'The note is too long (max 1000 characters).',
       ],
       [
         {

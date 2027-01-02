@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { renderHook } from '@testing-library/react'
+import { renderHook, act } from '@testing-library/react'
 import { useReferenceInsert } from './useReferenceInsert.js'
 
 const REPLY = '@draft.reply'
@@ -20,7 +20,7 @@ describe('useReferenceInsert', () => {
     expect(result.current.used).toEqual([REPLY])
   })
 
-  it('adds a field after the text with a space only when one is missing', () => {
+  it('adds a field after the text with a space only when one is missing', async () => {
     const about = { [REPLY]: REPLY_ABOUT }
     const onChange = vi.fn()
 
@@ -28,15 +28,15 @@ describe('useReferenceInsert', () => {
       initialProps: { value: undefined },
     })
 
-    result.current.handleInsert(REPLY)
+    await act(() => result.current.handleInsert(REPLY))
 
     rerender({ value: 'Check' })
 
-    result.current.handleInsert(REPLY)
+    await act(() => result.current.handleInsert(REPLY))
 
     rerender({ value: 'Check ' })
 
-    result.current.handleInsert(REPLY)
+    await act(() => result.current.handleInsert(REPLY))
 
     expect(result.current.text).toBe('Check ')
     expect(onChange).toHaveBeenCalledTimes(3)
