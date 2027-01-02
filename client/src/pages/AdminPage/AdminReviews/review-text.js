@@ -73,6 +73,10 @@ export function isQuestion(job) {
   return job.kind === REVIEW_KIND_MENTION
 }
 
+export function countFiles(count) {
+  return count === 1 ? '1 file' : `${count} files`
+}
+
 export function stepIndex(step) {
   return REVIEW_STEPS.findIndex(entry => entry.id === step)
 }

@@ -3,6 +3,7 @@ import Icon from '../../../../common/Icon/Icon.jsx'
 import { REVIEW_MARK_LIVE, REVIEW_STEPS } from '../../../../constants.js'
 import ReviewMark from '../ReviewMark/ReviewMark.jsx'
 import {
+  countFiles,
   describePhases,
   describePlaces,
   describeProgress,
@@ -19,6 +20,7 @@ import './ReviewActivity.css'
 const PHASE_SIZES = [1, 1, 3, 1, 1]
 const WAITING_LIST_ID = 'review-activity-waiting'
 const CHEVRON_SIZE = 16
+const ANSWERING_QUESTION = 'Answering a question'
 
 function waitingClassOf(count, isOpen) {
   if (count === 0) return 'review-activity__waiting'
@@ -74,22 +76,24 @@ function RunningList({ activity, now }) {
     )
   }
 
+  const isAnsweringOnly = running.every(isQuestion)
+
   return (
     <>
       <h2 className="review-activity__heading review-activity__heading--live">
         <ReviewMark look={REVIEW_MARK_LIVE} />
-        {running.every(isQuestion) ? 'Answering a question' : 'Reviewing now'}
+        {isAnsweringOnly ? ANSWERING_QUESTION : 'Reviewing now'}
       </h2>
       <ul className="review-activity__runs">
         {running.map(run => (
-          <RunItem key={run.jobId} run={run} concurrency={concurrency} now={now} />
+          <RunItem key={run.jobId} run={run} concurrency={concurrency} now={now} isAmongReviews={!isAnsweringOnly} />
         ))}
       </ul>
     </>
   )
 }
 
-function RunItem({ run, concurrency, now }) {
+function RunItem({ run, concurrency, now, isAmongReviews }) {
   return (
     <li className="review-run">
       <a className="review-run__title" href={pullRequestUrl(run)} target="_blank" rel="noreferrer">
@@ -97,8 +101,8 @@ function RunItem({ run, concurrency, now }) {
       </a>
       <p className="review-run__meta">
         <span className="review-activity__mono">{pullRequestName(run)}</span>
-        {isQuestion(run) && <span>Question</span>}
-        {run.changedFiles != null && <span>{run.changedFiles} files</span>}
+        {isQuestion(run) && isAmongReviews && <span>{ANSWERING_QUESTION}</span>}
+        {run.changedFiles != null && <span>{countFiles(run.changedFiles)}</span>}
         {run.requestedBy && <span>asked by {run.requestedBy}</span>}
       </p>
       {run.restarts > 0 && (

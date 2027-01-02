@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
+  countFiles,
   describeOpened,
   describePhases,
   describePlace,
@@ -70,6 +71,13 @@ describe('describePlaces', () => {
   it('does not assume how many reviews fit at once', () => {
     expect(describePlaces(1)).toBe('It takes the only place while it runs.')
     expect(describePlaces(2)).toBe('It takes one of the 2 places while it runs.')
+  })
+})
+
+describe('countFiles', () => {
+  it('counts one file in the singular and any other count in the plural', () => {
+    expect(countFiles(1)).toBe('1 file')
+    expect(countFiles(42)).toBe('42 files')
   })
 })
 

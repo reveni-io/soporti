@@ -89,13 +89,13 @@ describe('ReviewActivity', () => {
     render(<ReviewActivity activity={activityWith({ running: [QUESTION] })} now={NOW} />)
 
     expect(screen.getByRole('heading', { name: 'Answering a question' })).toBeInTheDocument()
-    expect(screen.getByText('Question')).toBeInTheDocument()
+    expect(screen.getAllByText('Answering a question')).toHaveLength(1)
     expect(screen.getByText('asked by ana-lopez')).toBeInTheDocument()
     expect(screen.getByText('It takes the only place while it runs.')).toBeInTheDocument()
     expect(screen.queryByRole('img')).not.toBeInTheDocument()
   })
 
-  it('keeps the review heading when a review and a question run together', () => {
+  it('keeps the review heading when a review and a question run together, and names the question as one', () => {
     render(
       <ReviewActivity
         activity={activityWith({ concurrency: 2, running: [runningReviewFixture, QUESTION] })}
@@ -104,6 +104,7 @@ describe('ReviewActivity', () => {
     )
 
     expect(screen.getByRole('heading', { name: 'Reviewing now' })).toBeInTheDocument()
+    expect(screen.getByText('Answering a question')).toBeInTheDocument()
     expect(screen.getByText('It takes one of the 2 places while it runs.')).toBeInTheDocument()
   })
 
