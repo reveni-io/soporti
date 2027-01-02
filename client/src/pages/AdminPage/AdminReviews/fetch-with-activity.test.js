@@ -28,6 +28,7 @@ describe('fetchWithActivity', () => {
     expect(screen.activity).toEqual({ now: serverNow, ...idleReviewActivityFixture })
     expect(Math.abs(screen.clockOffsetMs - CLOCK_AHEAD_MS)).toBeLessThan(CLOCK_TOLERANCE_MS)
     expect(fetchMain).toHaveBeenCalledTimes(1)
+    expect(fetchMain).toHaveBeenLastCalledWith()
     expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(global.fetch.mock.calls[0][0]).toContain(ACTIVITY_PATH)
     expect(global.fetch.mock.calls[0][1].headers.Authorization).toBe('Bearer tok')

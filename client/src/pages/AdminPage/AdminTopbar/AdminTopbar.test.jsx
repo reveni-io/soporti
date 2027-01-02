@@ -6,6 +6,9 @@ import { ROUTES } from '../../../router/constants.js'
 import { findSection } from '../navigation.js'
 import AdminTopbar from './AdminTopbar.jsx'
 
+const REVIEW_ID = '40'
+const REVIEW_NAME = 'acme/shop#1284'
+
 describe('AdminTopbar', () => {
   it('shows where a grouped section sits', () => {
     render(
@@ -23,8 +26,8 @@ describe('AdminTopbar', () => {
     render(
       <MemoryRouter>
         <AdminTopbar
-          section={findSection(generatePath(ROUTES.ADMIN_REVIEW, { reviewId: '40' }))}
-          subpageLabel="acme/shop#1284"
+          section={findSection(generatePath(ROUTES.ADMIN_REVIEW, { reviewId: REVIEW_ID }))}
+          subpageLabel={REVIEW_NAME}
           onOpenMenu={vi.fn()}
         />
       </MemoryRouter>
@@ -32,7 +35,7 @@ describe('AdminTopbar', () => {
 
     const crumbs = within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getAllByRole('listitem')
 
-    expect(crumbs.map(crumb => crumb.textContent)).toEqual(['Admin', 'PR reviews', 'acme/shop#1284'])
+    expect(crumbs.map(crumb => crumb.textContent)).toEqual(['Admin', 'PR reviews', REVIEW_NAME])
     expect(screen.getByRole('link', { name: 'PR reviews' })).toHaveAttribute('href', ROUTES.ADMIN_REVIEWS)
     expect(crumbs[2]).toHaveAttribute('aria-current', 'page')
   })

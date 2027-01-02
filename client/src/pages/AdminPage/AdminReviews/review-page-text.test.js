@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { describeOutcome, describeSize, stepStates } from './review-page-text.js'
 
 const NOW = new Date('2027-01-01T12:00:00Z')
+const FINISHED_AT = '2027-01-01T11:58:00Z'
 const RESTART_TEXT_RE = /^Started again at \d{1,2}:\d{2}.*, after an update of Soporti\. Nothing was lost\.$/
 
 const REVIEW = {
@@ -49,7 +50,7 @@ describe('describeOutcome', () => {
   })
 
   it('tells when it finished and whether it approved the pull request', () => {
-    const done = { ...REVIEW, status: 'done', finishedAt: '2027-01-01T11:58:00Z' }
+    const done = { ...REVIEW, status: 'done', finishedAt: FINISHED_AT }
 
     expect(describeOutcome(done, { now: NOW, waiting: [] })).toBe('Finished 2 min ago.')
     expect(describeOutcome({ ...done, approved: true }, { now: NOW, waiting: [] })).toBe(
@@ -58,7 +59,7 @@ describe('describeOutcome', () => {
   })
 
   it('tells why it failed or was cancelled', () => {
-    const ended = { ...REVIEW, finishedAt: '2027-01-01T11:58:00Z' }
+    const ended = { ...REVIEW, finishedAt: FINISHED_AT }
 
     expect(
       describeOutcome({ ...ended, status: 'failed', reason: 'github_unavailable' }, { now: NOW, waiting: [] })
