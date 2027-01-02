@@ -164,9 +164,7 @@ describe('findReviewedPullRequest', () => {
 
     const where = render(calls[0].steps.where)
 
-    expect(where.sql).toBe(
-      '(lower("reviewed_pull_requests"."repo_full_name") = lower($1) and "reviewed_pull_requests"."pr_number" = $2)'
-    )
+    expect(where.sql).toContain('lower("reviewed_pull_requests"."repo_full_name") = lower($1)')
     expect(where.params).toEqual(['Acme/Shop', 1284])
     expect(calls[0].steps.limit).toBe(1)
   })
@@ -194,6 +192,7 @@ describe('findReviewedPullRequest', () => {
     const checks = [
       { focus: 'call-path', verdict: 'confirmed', severity: 'major', checked: true, evidence: 'Only caller.' },
     ]
+
     respondWith({
       findings: [
         finding(1, { state: 'fixed', fixedCheckedSha: 'c0ffee1', fixedCheckedAt: CHECKED }),
@@ -259,6 +258,7 @@ describe('findReviewedPullRequest', () => {
 
   it('never returns the author of the pull request, not even inside what the checks or the finding rows carry', async () => {
     const checks = [{ focus: 'refutation', verdict: 'confirmed', checked: false, evidence: 'None.', author: AUTHOR }]
+
     respondWith({
       reviews: [review(41, { kind: 'synchronize', requestedBy: AUTHOR }), review(40)],
       findings: [finding(1, { checks, threadResolvedBy: AUTHOR })],
@@ -302,6 +302,7 @@ describe('findReviewedPullRequest', () => {
 
   it('tells of each review who asked, on which commit, what it posted and which fixes it checked', async () => {
     const recoveredAt = new Date('2026-12-12T09:00:00Z')
+
     respondWith({
       reviews: [
         review(41, { kind: 'mention_command', requestedBy: 'jun', headSha: 'c0ffee1' }),

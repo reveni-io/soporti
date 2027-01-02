@@ -408,6 +408,7 @@ describe('listReviewedPullRequests', () => {
 
   it('sums the findings with a thread of each pull request by severity and by answer, and counts the rest apart', async () => {
     const other = { ...PULL_REQUEST, id: 6, prNumber: 1290 }
+
     respondWith({
       pullRequests: [PULL_REQUEST, other],
       reviews: [review(1, 'done'), review(2, 'done', { textFindings: 2 }), review(3, 'done', { pullRequestId: 6 })],
@@ -435,6 +436,7 @@ describe('listReviewedPullRequests', () => {
 
   it('counts the findings of the whole page in one grouped query that never reads their text', async () => {
     const other = { ...PULL_REQUEST, id: 6, prNumber: 1290 }
+
     respondWith({ pullRequests: [PULL_REQUEST, other] })
 
     await listReviewedPullRequests({ tab: 'open', query: '', repo: '', page: 1, pageSize: 20 })
