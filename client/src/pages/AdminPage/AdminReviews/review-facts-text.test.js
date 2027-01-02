@@ -25,6 +25,22 @@ describe('describeFacts', () => {
     expect(describeFacts(review, NOW)[0]).toEqual({ label: 'How', value: 'New commits' })
   })
 
+  it('leaves out how a review recovered from github was asked for when its text did not say', () => {
+    const review = {
+      status: 'done',
+      kind: null,
+      requestedBy: null,
+      requestedAt: '2026-12-10T09:30:00Z',
+      startedAt: null,
+      finishedAt: '2026-12-10T09:30:00Z',
+      restarts: 0,
+      commit: 'deadbeef1234',
+      model: null,
+    }
+
+    expect(describeFacts(review, NOW).map(fact => fact.label)).toEqual(['Asked at', 'Commit'])
+  })
+
   it('leaves out the wait of a review that started again after an update of Soporti', () => {
     const review = {
       status: 'running',

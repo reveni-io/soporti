@@ -198,6 +198,44 @@ describe('ReviewPage', () => {
     expect(screen.queryByRole('region', { name: '1 more waiting' })).not.toBeInTheDocument()
   })
 
+  it('shows a review recovered from github without an empty way of asking, and says its passes were not recorded', async () => {
+    const recovered = {
+      ...REVIEW,
+      status: 'done',
+      kind: null,
+      requestedBy: null,
+      startedAt: null,
+      finishedAt: '2026-12-10T09:30:00Z',
+      requestedAt: '2026-12-10T09:30:00Z',
+      step: null,
+      passes: [],
+      model: null,
+      approved: true,
+      reviewUrl: 'https://github.com/acme/shop/pull/1284#pullrequestreview-301',
+    }
+
+    global.fetch = routeFetch(() => respond({ now: SERVER_NOW, review: recovered }))
+
+    render(
+      <MemoryRouter initialEntries={[reviewPath('40')]}>
+        <Routes>
+          <Route
+            path={ROUTES.ADMIN_REVIEW}
+            element={<ReviewPage token={TOKEN} onLogout={vi.fn()} onLabel={vi.fn()} />}
+          />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    const facts = await screen.findByRole('region', { name: 'This review' })
+
+    expect(facts).toHaveTextContent('Commitb71e04d')
+    expect(facts).not.toHaveTextContent('How')
+    expect(facts).not.toHaveTextContent('Asked by')
+    expect(screen.getByText('No passes were recorded for this review.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'See the review on GitHub' })).toHaveAttribute('href', recovered.reviewUrl)
+  })
+
   it('polls while the review runs, then says it finished, links to it and stops', async () => {
     vi.useFakeTimers()
 

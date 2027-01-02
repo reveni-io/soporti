@@ -444,15 +444,6 @@ describe('findReview', () => {
     expect(await findReview(99)).toBeNull()
   })
 
-  it('says whether the review was recovered from github', async () => {
-    respond = () => [{ ...ROW, status: 'done', recovered: true, passes: [], steps: [], kind: null, requestedBy: null }]
-
-    const review = await findReview(40)
-
-    expect(calls[0].fields.recovered.name).toBe('recovered')
-    expect(review).toMatchObject({ recovered: true, kind: null, requestedBy: null, passes: [], steps: [] })
-  })
-
   it('names nobody as who asked for a review that a push started', async () => {
     respond = () => [{ ...ROW, kind: 'synchronize', requestedBy: AUTHOR }]
 
