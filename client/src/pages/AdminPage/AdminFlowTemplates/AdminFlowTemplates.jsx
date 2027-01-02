@@ -9,6 +9,8 @@ import { useShareFlowTemplate } from '../hooks/useShareFlowTemplate/useShareFlow
 
 const TITLE = 'Flow templates'
 const ABOUT_MAX_LENGTH = 200
+const SHARING_LABEL = 'Sharing...'
+const SHARE_LABEL = 'Share with everyone'
 
 export default function AdminFlowTemplates({ token, onLogout }) {
   const { config: shared, error: sharedError, reload } = useAuthedConfig(getFlowTemplates, token, onLogout)
@@ -91,7 +93,7 @@ function ShareForm({ flows, flowsError, sharing }) {
     setAbout(event.target.value)
   }
 
-  const shareLabel = saving ? 'Sharing...' : 'Share with everyone'
+  const shareLabel = saving ? SHARING_LABEL : SHARE_LABEL
 
   return (
     <>

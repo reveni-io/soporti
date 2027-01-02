@@ -340,12 +340,16 @@ describe('closeFlowAsks', () => {
 })
 
 describe('answerLateFlowAsks', () => {
-  it('answers the open asks past their time as late', async () => {
+  it('answers the open asks past their time as late, at the time they ran out rather than when it was noticed', async () => {
     const now = new Date(NOW)
 
     await answerLateFlowAsks(now)
 
-    expect(calls[0].steps.set).toEqual({ answer: { late: true }, answeredAt: now })
+    const { answer, answeredAt } = calls[0].steps.set
+
+    expect(Object.keys(calls[0].steps.set)).toEqual(['answer', 'answeredAt'])
+    expect(answer).toEqual({ late: true })
+    expect(new PgDialect().sqlToQuery(answeredAt).sql).toBe('"flow_asks"."expires_at"')
     expect(new PgDialect().sqlToQuery(calls[0].steps.where)).toMatchObject({
       sql: '("flow_asks"."expires_at" < $1 and "flow_asks"."answered_at" is null)',
       params: [now.toISOString()],

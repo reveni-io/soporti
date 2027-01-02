@@ -8,6 +8,7 @@ const TILE_ICON_SIZE = 16
 const IN_FLOW_LABEL = 'Already in this flow'
 const NEXT_TITLE = 'What comes next?'
 const ADD_TITLE = 'Add block'
+const TAKEN_SUFFIX = ': this flow already has one'
 
 export default function BlockPalette({ isNext, hasStart, targets, onAdd, onPick, onClose }) {
   const title = isNext ? NEXT_TITLE : ADD_TITLE
@@ -48,7 +49,7 @@ export default function BlockPalette({ isNext, hasStart, targets, onAdd, onPick,
 }
 
 function PaletteGroup({ group, isTaken, onAdd }) {
-  const label = isTaken ? `${group.name}: this flow already has one` : group.name
+  const label = isTaken ? `${group.name}${TAKEN_SUFFIX}` : group.name
 
   return (
     <section className="block-palette__group" aria-label={group.name}>

@@ -8,6 +8,12 @@ import { useFlowAsk } from './hooks/useFlowAsk/useFlowAsk.js'
 import SendBack from './SendBack/SendBack.jsx'
 import './FlowAsk.css'
 
+const GUARD_PASSES = 'passes it'
+const GUARD_WARNS = 'warns'
+const THEY_WROTE = 'They wrote'
+const WROTE = 'wrote'
+const NEXT_PANEL_TITLE = 'When you answer'
+
 export default function FlowAsk({ askId, token, onLogout }) {
   const { ask, loading, error, setAsk } = useFlowAsk(token, askId, onLogout)
 
@@ -34,7 +40,7 @@ export default function FlowAsk({ askId, token, onLogout }) {
 }
 
 function GuardPanel({ guard }) {
-  const verdict = guard.passed ? 'passes it' : 'warns'
+  const verdict = guard.passed ? GUARD_PASSES : GUARD_WARNS
 
   return (
     <section
@@ -50,7 +56,7 @@ function GuardPanel({ guard }) {
 function WrotePanel({ ask }) {
   if (!ask.wrote && !ask.flowId) return null
 
-  const writer = ask.wrote?.who ? `${ask.wrote.who} wrote` : 'They wrote'
+  const writer = ask.wrote?.who ? `${ask.wrote.who} ${WROTE}` : THEY_WROTE
 
   return (
     <section className="flow-ask__panel" aria-label="What started it">
@@ -63,8 +69,8 @@ function WrotePanel({ ask }) {
 
 function NextPanel({ next }) {
   return (
-    <section className="flow-ask__panel" aria-label="When you answer">
-      <h2 className="flow-ask__panel-title">When you answer</h2>
+    <section className="flow-ask__panel" aria-label={NEXT_PANEL_TITLE}>
+      <h2 className="flow-ask__panel-title">{NEXT_PANEL_TITLE}</h2>
       <p>{describeNext(next)}</p>
     </section>
   )

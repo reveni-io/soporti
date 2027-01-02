@@ -8,6 +8,8 @@ import {
 } from '../../../constants.js'
 import { flowAskPath, flowRunsPath, formatWhen } from '../block-catalog.js'
 
+const AT = 'at'
+
 const ASK_LABELS = { [FLOW_ASK_APPROVAL]: 'Waiting for your yes', [FLOW_ASK_QUESTION]: 'Waiting for your answer' }
 
 const LIVE_LABELS = {
@@ -22,7 +24,7 @@ function outcomeLabel(flow) {
 
   if (LIVE_LABELS[run.status]) return LIVE_LABELS[run.status]
 
-  return run.blockTitle ? `${verb} at “${run.blockTitle}”` : verb
+  return run.blockTitle ? `${verb} ${AT} “${run.blockTitle}”` : verb
 }
 
 export function describeLastRun(flow) {

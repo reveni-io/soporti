@@ -28,6 +28,8 @@ import {
 } from '../../../constants.js'
 import { initialValues } from '../block-fields.js'
 
+const TELL_THE_TEAM = 'Tell the team'
+
 const HIGH_URGENCY = 'high'
 
 const AGREED_VERDICT = 'agree'
@@ -95,7 +97,7 @@ function triageAndTell() {
       }),
       place(FLOW_SLACK_MESSAGE_BLOCK, {
         id: 'b4',
-        title: 'Tell the team',
+        title: TELL_THE_TEAM,
         ref: 'slack',
         column: 3,
         row: -1,
@@ -161,7 +163,7 @@ function writeThenAttack() {
       }),
       place(FLOW_SLACK_MESSAGE_BLOCK, {
         id: 'b6',
-        title: 'Tell the team',
+        title: TELL_THE_TEAM,
         ref: 'slack',
         column: 4,
         row: 1,
@@ -218,7 +220,7 @@ function twoLooks() {
       }),
       place(FLOW_SLACK_MESSAGE_BLOCK, {
         id: 'b5',
-        title: 'Tell the team',
+        title: TELL_THE_TEAM,
         ref: 'slack',
         column: 3,
         values: { text: '@joined.message' },

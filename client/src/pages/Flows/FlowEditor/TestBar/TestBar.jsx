@@ -2,6 +2,9 @@ import { describeTest, isTestLive } from '../flow-test.js'
 import { useTestSample } from '../hooks/useTestSample/useTestSample.js'
 import './TestBar.css'
 
+const STOP_LABEL = 'Stop the test'
+const TEST_LABEL = 'Test flow'
+
 export default function TestBar({ startType, test, isBusy, error, onStart, onStop }) {
   const { kind, fields, sample, handleSampleChange, trigger } = useTestSample(startType)
 
@@ -18,7 +21,7 @@ export default function TestBar({ startType, test, isBusy, error, onStart, onSto
   const status = describeTest(test)
   const buttonType = isLive ? 'button' : 'submit'
   const buttonClassName = isLive ? 'btn btn--secondary btn--sm' : 'btn btn--primary btn--sm'
-  const buttonLabel = isLive ? 'Stop the test' : 'Test flow'
+  const buttonLabel = isLive ? STOP_LABEL : TEST_LABEL
 
   function handleButtonClick() {
     if (isLive) onStop()

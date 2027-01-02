@@ -8,6 +8,8 @@ const AREA_ROWS = 8
 
 const LATE = { [FLOW_ASK_APPROVAL]: 'it counts as a No', [FLOW_ASK_QUESTION]: 'the run stops and tells you' }
 
+const APPROVAL_LABEL = 'What goes on. You can change it.'
+const ANSWER_LABEL = 'Your answer'
 const QUESTION_HELP = 'Write it as you would tell a colleague. The next blocks use it as it is.'
 
 export default function AnswerForm({ ask, token, onLogout, onAnswered }) {
@@ -25,7 +27,7 @@ export default function AnswerForm({ ask, token, onLogout, onAnswered }) {
     setText(event.target.value)
   }
 
-  const label = isApproval ? 'What goes on. You can change it.' : 'Your answer'
+  const label = isApproval ? APPROVAL_LABEL : ANSWER_LABEL
 
   return (
     <div className="answer-form">

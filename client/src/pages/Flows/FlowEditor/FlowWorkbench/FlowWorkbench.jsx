@@ -17,6 +17,8 @@ import './FlowWorkbench.css'
 const NOT_SAVED_PREFIX = 'Not saved: '
 const SAVING_STATUS = 'Saving…'
 const SAVED_STATUS = 'Saved'
+const ON_LABEL = 'On'
+const OFF_LABEL = 'Off'
 const DROPPED_NOTICE =
   'Your last change here may not have been saved, and the flow was saved since. It opens as it is stored now: check it and make that change again if it is missing.'
 
@@ -54,7 +56,7 @@ export default function FlowWorkbench({ flow, token, onLogout }) {
   }
 
   const saveStatus = describeSave(save)
-  const switchLabel = actions.enabled ? 'On' : 'Off'
+  const switchLabel = actions.enabled ? ON_LABEL : OFF_LABEL
 
   return (
     <div className="flow-workbench">

@@ -24,6 +24,11 @@ const CUT_ENTITY_RE = /&[a-z]{0,3}$/
 const AMPERSAND_RE = /&/g
 const LESS_THAN_RE = /</g
 const GREATER_THAN_RE = />/g
+const MRKDWN_ESCAPES = [
+  [AMPERSAND_RE, '&amp;'],
+  [LESS_THAN_RE, '&lt;'],
+  [GREATER_THAN_RE, '&gt;'],
+]
 
 const KIND_PROMPTS = {
   [FLOW_APPROVAL_BLOCK]: 'needs a yes or a no from you',
@@ -53,7 +58,7 @@ const ANSWER_BUTTONS = [
 ]
 
 function escapeMrkdwn(text) {
-  return text.replace(AMPERSAND_RE, '&amp;').replace(LESS_THAN_RE, '&lt;').replace(GREATER_THAN_RE, '&gt;')
+  return MRKDWN_ESCAPES.reduce((escaped, [pattern, entity]) => escaped.replace(pattern, entity), text)
 }
 
 function shown(text) {

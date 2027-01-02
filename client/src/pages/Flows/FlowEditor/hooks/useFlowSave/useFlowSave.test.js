@@ -110,6 +110,7 @@ describe('useFlowSave', () => {
 
     expect(global.fetch).toHaveBeenCalledTimes(2)
     expect(global.fetch.mock.calls.map(([, options]) => JSON.parse(options.body).name)).toEqual(['Second', 'Triage'])
+    expect(global.fetch.mock.calls.map(([url]) => url)).toEqual(Array(2).fill(expect.stringMatching(FLOW_URL_RE)))
     expect(onSaved).toHaveBeenCalledTimes(1)
     expect(onSaved).toHaveBeenCalledWith({ id: 3, name: 'Triage' }, { isTurnedOff: true })
     expect(result.current.isSaving).toBe(false)
@@ -184,6 +185,7 @@ describe('useFlowSave', () => {
 
     expect(result.current.isSaving).toBe(false)
     expect(global.fetch.mock.calls.map(([, options]) => JSON.parse(options.body).name)).toEqual(['Second', 'Third'])
+    expect(global.fetch.mock.calls.map(([url]) => url)).toEqual(Array(2).fill(expect.stringMatching(FLOW_URL_RE)))
   })
 
   it('saves the change right away when asked, before the pause ends', async () => {
@@ -398,6 +400,7 @@ describe('useFlowSave', () => {
     expect(global.fetch).toHaveBeenCalledTimes(2)
     expect(global.fetch.mock.calls[0][0]).toMatch(FLOW_URL_RE)
     expect(global.fetch.mock.calls[0][1]).toMatchObject({ method: 'PUT', body: JSON.stringify(refused) })
+    expect(global.fetch.mock.calls[1][0]).toMatch(FLOW_URL_RE)
     expect(global.fetch.mock.calls[1][1].body).toBe(JSON.stringify(later))
     expect(onSaved).toHaveBeenCalledTimes(1)
     expect(onSaved).toHaveBeenCalledWith({ id: 3, enabled: false }, { isTurnedOff: false })
@@ -429,6 +432,7 @@ describe('useFlowSave', () => {
 
     expect(onLogout).toHaveBeenCalledTimes(1)
     expect(onLogout).toHaveBeenCalledWith()
+    expect(global.fetch.mock.calls.map(([url]) => url)).toEqual(Array(2).fill(expect.stringMatching(FLOW_URL_RE)))
   })
 
   it('saves what is left when the editor closes before the pause ends', async () => {
@@ -444,6 +448,8 @@ describe('useFlowSave', () => {
     unmount()
 
     await vi.waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1))
+    expect(global.fetch.mock.calls[0][0]).toMatch(FLOW_URL_RE)
+    expect(global.fetch.mock.calls[0][1]).toMatchObject({ method: 'PUT' })
     expect(global.fetch.mock.calls[0][1].body).toBe(
       JSON.stringify({ name: 'Triage tickets', graph: { blocks: [], lines: [] } })
     )
@@ -571,6 +577,7 @@ describe('useFlowSave', () => {
 
     expect(onLogout).toHaveBeenCalledTimes(1)
     expect(onLogout).toHaveBeenCalledWith()
+    expect(global.fetch.mock.calls.map(([url]) => url)).toEqual(Array(2).fill(expect.stringMatching(FLOW_URL_RE)))
   })
 
   it('keeps the change that failed to save as the editor closed, saves it when the flow opens again and then forgets it', async () => {
@@ -622,7 +629,9 @@ describe('useFlowSave', () => {
     await vi.waitFor(() => expect(restoreUnsavedDraft({ id: 3, savedAt: SAVED_AT })).toEqual(after))
 
     expect(global.fetch).toHaveBeenCalledTimes(2)
+    expect(global.fetch.mock.calls[0][0]).toMatch(FLOW_URL_RE)
     expect(global.fetch.mock.calls[0][1]).toMatchObject({ method: 'PUT', body: JSON.stringify(saved) })
+    expect(global.fetch.mock.calls[1][0]).toMatch(FLOW_URL_RE)
     expect(global.fetch.mock.calls[1][1]).toMatchObject({ method: 'PUT', body: JSON.stringify(after) })
     expect(restoreUnsavedDraft({ id: 3, savedAt: SAVED_AT })).toEqual(after)
     expect(restoreUnsavedDraft({ id: 3, savedAt: OPENED_AT })).toBeNull()

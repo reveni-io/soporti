@@ -139,7 +139,7 @@ export async function answerFlowAsk(id, userId, answer) {
 export async function answerLateFlowAsks(now) {
   await getDb()
     .update(flowAsks)
-    .set({ answer: LATE_ANSWER, answeredAt: now })
+    .set({ answer: LATE_ANSWER, answeredAt: sql`${flowAsks.expiresAt}` })
     .where(and(lt(flowAsks.expiresAt, now), isNull(flowAsks.answeredAt)))
 }
 

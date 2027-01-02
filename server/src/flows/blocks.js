@@ -66,6 +66,9 @@ const MONTH_DAY_MIN = 1
 
 const SHORT_TEXT_MAX_LENGTH = 200
 
+const RUN_THE_FLOW_LABEL = 'Run the flow'
+const WAIT_FOR_LABEL = 'Wait for'
+
 const ZENDESK_MODES = [FLOW_TICKET_MODE, FLOW_EACH_MESSAGE_MODE]
 const GMAIL_MODES = [FLOW_THREAD_MODE, FLOW_EACH_MESSAGE_MODE]
 
@@ -83,7 +86,7 @@ const FLOW_BLOCKS = {
     ports: [FLOW_OUT_PORT],
     fields: {
       view: { label: 'View', parse: parsePicked('a Zendesk view'), required: true },
-      mode: { label: 'Run the flow', parse: parseChoice(ZENDESK_MODES) },
+      mode: { label: RUN_THE_FLOW_LABEL, parse: parseChoice(ZENDESK_MODES) },
     },
   },
   [FLOW_GMAIL_EMAILS_BLOCK]: {
@@ -92,7 +95,7 @@ const FLOW_BLOCKS = {
     ports: [FLOW_OUT_PORT],
     fields: {
       query: { label: 'Gmail search', parse: parseText(SHORT_TEXT_MAX_LENGTH), required: true },
-      mode: { label: 'Run the flow', parse: parseChoice(GMAIL_MODES) },
+      mode: { label: RUN_THE_FLOW_LABEL, parse: parseChoice(GMAIL_MODES) },
     },
   },
   [FLOW_SCHEDULE_BLOCK]: {
@@ -157,7 +160,7 @@ const FLOW_BLOCKS = {
     kind: FLOW_PAUSE_KIND,
     ports: [FLOW_OUT_PORT],
     fields: {
-      time: { label: 'Wait for', parse: parseChoice(Object.keys(FLOW_WAIT_TIMES)) },
+      time: { label: WAIT_FOR_LABEL, parse: parseChoice(Object.keys(FLOW_WAIT_TIMES)) },
     },
   },
   [FLOW_SLACK_MESSAGE_BLOCK]: {
@@ -271,7 +274,7 @@ function pauseFields(textLabel) {
   return {
     who: { label: 'Who answers', parse: parseWho },
     text: { label: textLabel, parse: parseText(FLOW_LONG_TEXT_MAX_LENGTH), required: true },
-    wait: { label: 'Wait for', parse: parseChoice(Object.keys(FLOW_ASK_WAITS)) },
+    wait: { label: WAIT_FOR_LABEL, parse: parseChoice(Object.keys(FLOW_ASK_WAITS)) },
   }
 }
 

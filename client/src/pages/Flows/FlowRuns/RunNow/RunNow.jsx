@@ -2,6 +2,9 @@ import { useRunNow } from '../hooks/useRunNow/useRunNow.js'
 import { FLOW_TICKET_MAX_LENGTH } from '../../../../constants.js'
 import './RunNow.css'
 
+const STARTING_LABEL = 'Starting…'
+const RUN_NOW_LABEL = 'Run now'
+
 export default function RunNow({ flow, token, onLogout, onStarted }) {
   const { needsTicket, ticket, setTicket, isStarting, canStart, error, handleStart } = useRunNow({
     flow,
@@ -19,7 +22,7 @@ export default function RunNow({ flow, token, onLogout, onStarted }) {
     setTicket(event.target.value)
   }
 
-  const label = isStarting ? 'Starting…' : 'Run now'
+  const label = isStarting ? STARTING_LABEL : RUN_NOW_LABEL
 
   return (
     <form className="run-now" onSubmit={handleSubmit}>
