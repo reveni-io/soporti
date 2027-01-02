@@ -118,7 +118,7 @@ describe('askBot', () => {
   it('leaves the chat of the bot as it was when asked to keep no record', async () => {
     const store = makeStore()
 
-    const result = await askBot({ ...REQUEST, readOnly: true, recorded: false }, store)
+    const result = await askBot({ ...REQUEST, readOnly: true, isRecorded: false }, store)
 
     expect(runUnattended).toHaveBeenCalledTimes(1)
     expect(runUnattended.mock.calls[0][0]).toMatchObject({

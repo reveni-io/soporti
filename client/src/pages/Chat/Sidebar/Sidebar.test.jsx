@@ -70,6 +70,23 @@ describe('Sidebar', () => {
     expect(screen.getByRole('img', { name: 'A bot has something new' })).toBeInTheDocument()
   })
 
+  it('counts on the flows link the questions your flows are waiting for you to answer', async () => {
+    const asks = { asks: [{ id: 5 }, { id: 6 }] }
+    global.fetch = vi.fn().mockImplementation(
+      withVideos(url => {
+        if (url === '/api/flow-asks') return Promise.resolve({ ok: true, status: 200, json: async () => asks })
+        return Promise.resolve({ ok: true, json: async () => ({}) })
+      })
+    )
+
+    render(<Sidebar {...defaultProps} />, { wrapper: MemoryRouter })
+
+    expect(await screen.findByLabelText('2 waiting for you')).toHaveTextContent('2')
+    expect(global.fetch.mock.calls.filter(([url]) => url === '/api/flow-asks')).toEqual([
+      ['/api/flow-asks', { method: 'GET', headers: { Authorization: 'Bearer test-token' } }],
+    ])
+  })
+
   it('promotes the wrapped edition until it is watched', () => {
     const { unmount } = render(<Sidebar {...defaultProps} wrappedYear={2031} />, { wrapper: MemoryRouter })
 

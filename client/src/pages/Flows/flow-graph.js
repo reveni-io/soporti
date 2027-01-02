@@ -145,12 +145,16 @@ function goesBack(lines, line) {
   return false
 }
 
+function backLimitOf(lines, blockId) {
+  return lines.find(other => other.from === blockId && other.max)?.max ?? FLOW_DEFAULT_TRIES
+}
+
 export function connectLine(lines, { source, sourceHandle, target }) {
   const line = { from: source, port: sourceHandle, to: target, max: null }
 
   if (line.port === FLOW_SPENT_PORT || !goesBack(lines, line)) return line
 
-  return { ...line, max: FLOW_DEFAULT_TRIES }
+  return { ...line, max: backLimitOf(lines, line.from) }
 }
 
 export function canConnect(nodes, lines, { source, sourceHandle, target }) {

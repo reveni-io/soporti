@@ -24,7 +24,10 @@ function makeChain(op, columns) {
       call.steps.where = condition
       return chain
     },
-    orderBy: () => chain,
+    orderBy: (...order) => {
+      call.steps.orderBy = order
+      return chain
+    },
     limit: () => chain,
     onConflictDoNothing: () => {
       call.steps.onConflict = 'nothing'
@@ -171,6 +174,16 @@ describe('listOpenFlowAsks', () => {
 })
 
 describe('findOpenFlowAsk', () => {
+  it('takes the unanswered asks of a run oldest first, so the test bar always shows the same one', async () => {
+    queue = [[{ id: 21, runId: 11 }]]
+
+    await findOpenFlowAsk(11, 7)
+
+    expect(calls).toHaveLength(1)
+    expect(calls[0].steps.orderBy).toHaveLength(1)
+    expect(calls[0].steps.orderBy[0]).toBe(flowAsks.id)
+  })
+
   it('returns the unanswered ask of a run of a flow the user owns, or null when there is none', async () => {
     const ask = { id: 21, runId: 11, userId: 9, kind: FLOW_APPROVAL_BLOCK, title: ASK_TITLE, text: ASK_TEXT }
 

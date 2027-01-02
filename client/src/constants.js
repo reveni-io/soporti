@@ -208,6 +208,7 @@ export const FLOW_TIME_NONE = 'none'
 export const FLOW_NAME_MAX_LENGTH = 80
 export const FLOW_BLOCK_TITLE_MAX_LENGTH = 80
 export const FLOW_TICKET_MAX_LENGTH = 200
+export const FLOW_NOTE_MAX_LENGTH = 1000
 
 export const FLOW_MAX_OUTPUTS = 3
 

@@ -199,6 +199,7 @@ describe('useFlowSave', () => {
     await act(() => result.current.flush())
 
     expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(global.fetch.mock.calls[0][0]).toMatch(FLOW_URL_RE)
     expect(global.fetch.mock.calls[0][1].body).toBe(
       JSON.stringify({ name: 'Triage tickets', graph: { blocks: [], lines: [] } })
     )
@@ -225,6 +226,7 @@ describe('useFlowSave', () => {
 
     expect(result.current).toMatchObject({ isSaving: false, error: null })
     expect(global.fetch).toHaveBeenCalledTimes(2)
+    expect(global.fetch.mock.calls[1][0]).toMatch(FLOW_URL_RE)
     expect(global.fetch.mock.calls[1][1].body).toBe(
       JSON.stringify({ name: 'Triage tickets', graph: { blocks: [], lines: [] } })
     )
@@ -317,6 +319,7 @@ describe('useFlowSave', () => {
     expect(global.fetch).toHaveBeenCalledTimes(2)
     expect(global.fetch.mock.calls[0][0]).toMatch(FLOW_URL_RE)
     expect(global.fetch.mock.calls[0][1]).toMatchObject({ method: 'PUT', body: JSON.stringify(refused) })
+    expect(global.fetch.mock.calls[1][0]).toMatch(FLOW_URL_RE)
     expect(global.fetch.mock.calls[1][1].body).toBe(JSON.stringify(before))
     expect(result.current).toMatchObject({ isSaving: false, error: null })
   })

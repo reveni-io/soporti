@@ -154,7 +154,7 @@ async function askABot(block, run) {
     botId,
     message,
     readOnly: true,
-    recorded: !run.isTest,
+    isRecorded: !run.isTest,
   }
 
   const { answer } = await askBot(request, conversationStore)

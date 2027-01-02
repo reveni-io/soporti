@@ -62,6 +62,9 @@ const OUTSIDE_RULE =
 const NOT_WRITTEN_IN_TEST = 'Nothing was written: this was a test.'
 const FILLED = `Read <outside_text from="@ticket.body">\nTwo items are missing.\n</outside_text>\n\n${OUTSIDE_RULE}`
 
+const ONE_MINUTE_MS = 60_000
+const TWO_MINUTES_MS = 2 * ONE_MINUTE_MS
+
 describe('createExecutor', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -508,8 +511,8 @@ describe('createExecutor', () => {
     expect(asked).toEqual({ values: { answer: 'Filed as a bug.' }, port: FLOW_OUT_PORT, got: message })
     expect(tested).toEqual(asked)
     expect(askBot).toHaveBeenCalledTimes(2)
-    expect(askBot).toHaveBeenNthCalledWith(1, { ...request, readOnly: true, recorded: true }, store)
-    expect(askBot).toHaveBeenNthCalledWith(2, { ...request, readOnly: true, recorded: false }, store)
+    expect(askBot).toHaveBeenNthCalledWith(1, { ...request, readOnly: true, isRecorded: true }, store)
+    expect(askBot).toHaveBeenNthCalledWith(2, { ...request, readOnly: true, isRecorded: false }, store)
   })
 
   describe('writing in Shortcut', () => {
@@ -999,7 +1002,7 @@ describe('createExecutor', () => {
     })
 
     it('lets the owner edit the field the approval shows and passes the edit on', async () => {
-      interrupt.mockReturnValue({ port: FLOW_YES_PORT, text: 'Two items are missing, sorry.', waited: 120_000 })
+      interrupt.mockReturnValue({ port: FLOW_YES_PORT, text: 'Two items are missing, sorry.', waited: TWO_MINUTES_MS })
 
       const trigger = { id: '48213', customer: 'Marta', body: 'Two items are missing.' }
       const run = {
@@ -1023,7 +1026,7 @@ describe('createExecutor', () => {
         values: { text: 'Two items are missing, sorry.' },
         port: FLOW_YES_PORT,
         updates: { triage: { urgency: ' High ', summary: 'Two items are missing, sorry.' } },
-        waited: 120_000,
+        waited: TWO_MINUTES_MS,
       })
     })
 
@@ -1231,12 +1234,14 @@ describe('createExecutor', () => {
       const outputs = { ticket: trigger, triage: { urgency: ' High ', summary: 'Two items missing.' } }
       const block = ask(FLOW_QUESTION_BLOCK, { text: 'Do we refund @ticket.customer?' })
 
-      interrupt.mockReturnValueOnce({ text: 'Yes, in full.', waited: 60_000 }).mockReturnValueOnce({ late: true })
+      interrupt
+        .mockReturnValueOnce({ text: 'Yes, in full.', waited: ONE_MINUTE_MS })
+        .mockReturnValueOnce({ late: true })
 
       expect(await createExecutor(run)(block, outputs)).toEqual({
         values: { answer: 'Yes, in full.' },
         port: FLOW_OUT_PORT,
-        waited: 60_000,
+        waited: ONE_MINUTE_MS,
       })
       expect(await createExecutor(run)(block, outputs)).toEqual({
         values: {},

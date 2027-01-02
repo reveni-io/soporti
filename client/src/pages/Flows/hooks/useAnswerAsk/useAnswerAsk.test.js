@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
 import { useAnswerAsk } from './useAnswerAsk.js'
-import { FLOW_ASK_APPROVAL, FLOW_NO_PORT, FLOW_YES_PORT } from '../../../../constants.js'
+import { CONFLICT_STATUS, FLOW_ASK_APPROVAL, FLOW_NO_PORT, FLOW_YES_PORT } from '../../../../constants.js'
 
 const ASK_ID = 21
 const ANSWER_URL = `/api/flow-asks/${ASK_ID}/answer`
@@ -66,7 +66,9 @@ describe('useAnswerAsk', () => {
   })
 
   it('says why the answer was not taken and lets the person try again', async () => {
-    global.fetch = vi.fn().mockResolvedValue(respond({ error: 'This question already has an answer.' }, 409))
+    global.fetch = vi
+      .fn()
+      .mockResolvedValue(respond({ error: 'This question already has an answer.' }, CONFLICT_STATUS))
 
     const onAnswered = vi.fn()
 

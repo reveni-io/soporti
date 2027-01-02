@@ -144,11 +144,11 @@ async function runRequestAgent(request) {
 }
 
 function recordUnlessSilent(conversationStore, request, outcome) {
-  if (request.recorded) recordInBackground(conversationStore, request, outcome)
+  if (request.isRecorded) recordInBackground(conversationStore, request, outcome)
 }
 
 export async function askBot(
-  { userId, timezone, from, canWriteMemory, botId, message, readOnly = false, recorded = true },
+  { userId, timezone, from, canWriteMemory, botId, message, readOnly = false, isRecorded = true },
   conversationStore
 ) {
   const bot = await getBot(botId, userId)
@@ -166,7 +166,7 @@ export async function askBot(
     startedAt: new Date(),
     changes: [],
     readOnly,
-    recorded,
+    isRecorded,
   }
 
   try {

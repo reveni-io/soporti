@@ -299,9 +299,9 @@ const INITIAL_VALUES = {
 }
 
 function pickRepeats(values, repeats) {
-  const readsDayAnew = DAY_REPEATS.has(repeats) && values.repeats !== repeats
+  const isDayReset = DAY_REPEATS.has(repeats) && values.repeats !== repeats
 
-  return readsDayAnew ? { ...values, repeats, day: FLOW_FIRST_DAY } : { ...values, repeats }
+  return isDayReset ? { ...values, repeats, day: FLOW_FIRST_DAY } : { ...values, repeats }
 }
 
 function pauseFields(textLabel, lateHelp) {

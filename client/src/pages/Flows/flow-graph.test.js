@@ -168,6 +168,22 @@ describe('connectLine', () => {
     })
   })
 
+  it('gives a second line that goes back the limit its own block already has, not that of another block', () => {
+    const lines = [
+      { from: 'a', port: FLOW_OUT_PORT, to: 'b', max: null },
+      { from: 'b', port: FLOW_OUT_PORT, to: 'c', max: null },
+      { from: 'b', port: FLOW_NO_PORT, to: 'a', max: 3 },
+      { from: 'c', port: FLOW_NO_PORT, to: 'b', max: 5 },
+    ]
+
+    expect(connectLine(lines, { source: 'c', sourceHandle: FLOW_YES_PORT, target: 'a' })).toEqual({
+      from: 'c',
+      port: FLOW_YES_PORT,
+      to: 'a',
+      max: 5,
+    })
+  })
+
   it('leaves a line forward, and the way out after the tries, without a limit', () => {
     const forward = [
       { from: 'a', port: FLOW_OUT_PORT, to: 'b', max: null },

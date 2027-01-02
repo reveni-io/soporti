@@ -77,6 +77,7 @@ export async function listOpenFlowAsks(userId) {
 export async function findOpenFlowAsk(runId, ownerId) {
   const [row] = await selectAsks()
     .where(and(eq(flowAsks.runId, runId), flowsOfUser(ownerId), isNull(flowAsks.answeredAt)))
+    .orderBy(flowAsks.id)
     .limit(1)
 
   return row ?? null
