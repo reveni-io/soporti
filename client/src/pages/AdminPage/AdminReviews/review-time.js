@@ -9,6 +9,8 @@ const MS_PER_DAY = MS_PER_HOUR * HOURS_PER_DAY
 const CLOCK_OPTIONS = { hour: 'numeric', minute: '2-digit' }
 const DAY_AND_CLOCK_OPTIONS = { ...CLOCK_OPTIONS, month: 'short', day: 'numeric' }
 const YEAR_DAY_AND_CLOCK_OPTIONS = { ...DAY_AND_CLOCK_OPTIONS, year: 'numeric' }
+const DAY_OPTIONS = { month: 'short', day: 'numeric' }
+const YEAR_DAY_OPTIONS = { ...DAY_OPTIONS, year: 'numeric' }
 
 function elapsedMs(from, to) {
   return Math.max(0, new Date(to) - new Date(from))
@@ -82,6 +84,23 @@ export function formatWhen(value, now) {
   if (date.getFullYear() !== today.getFullYear()) return date.toLocaleString([], YEAR_DAY_AND_CLOCK_OPTIONS)
 
   return date.toLocaleString([], DAY_AND_CLOCK_OPTIONS)
+}
+
+function formatDate(value, now) {
+  const date = new Date(value)
+  const isThisYear = date.getFullYear() === new Date(now).getFullYear()
+
+  return date.toLocaleDateString([], isThisYear ? DAY_OPTIONS : YEAR_DAY_OPTIONS)
+}
+
+export function formatDayAndClock(value, now) {
+  const days = calendarDaysBetween(value, now)
+  const clock = formatClock(value)
+
+  if (days === 0) return `today at ${clock}`
+  if (days === 1) return `yesterday at ${clock}`
+
+  return `${formatDate(value, now)} at ${clock}`
 }
 
 export function capitalize(text) {

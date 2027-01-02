@@ -3,6 +3,7 @@ import {
   capitalize,
   describeAgo,
   formatClock,
+  formatDayAndClock,
   formatDuration,
   formatElapsed,
   formatPreciseDuration,
@@ -94,6 +95,20 @@ describe('formatElapsed', () => {
   it('formats the time between two moments and never goes below zero', () => {
     expect(formatElapsed('2027-01-01T11:54:00Z', NOW)).toBe('6 min')
     expect(formatElapsed('2027-01-01T12:01:00Z', NOW)).toBe('0 s')
+  })
+})
+
+describe('formatDayAndClock', () => {
+  it('names today and yesterday, and the day before that by its date, always with the time', () => {
+    const now = new Date(2027, 0, 2, 12)
+    const today = new Date(2027, 0, 2, 9, 5)
+    const yesterday = new Date(2027, 0, 1, 10, 13)
+    const earlier = new Date(2026, 11, 28, 16, 40)
+
+    expect(formatDayAndClock(today, now)).toBe(`today at ${formatClock(today)}`)
+    expect(formatDayAndClock(yesterday, now)).toBe(`yesterday at ${formatClock(yesterday)}`)
+    expect(formatDayAndClock(earlier, now)).toMatch(new RegExp(`2026 at ${formatClock(earlier)}$`))
+    expect(formatDayAndClock(new Date(2027, 0, 1, 10, 13), new Date(2027, 2, 15, 12))).not.toContain('2027')
   })
 })
 

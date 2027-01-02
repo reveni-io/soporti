@@ -9,19 +9,20 @@ import AdminNavIcon from '../AdminNavIcon/AdminNavIcon.jsx'
 import AdminSidebar from '../AdminSidebar/AdminSidebar.jsx'
 import AdminTopbar from '../AdminTopbar/AdminTopbar.jsx'
 import SetupBadge from '../SetupBadge/SetupBadge.jsx'
-import { findSection, isSubpage } from '../navigation.js'
+import { findSection, findSubpage } from '../navigation.js'
 import { sectionHref } from '../section-href.js'
 import { DASHBOARD_SECTION, SECTIONS } from '../sections.js'
 import './AdminLayout.css'
 
 const HEADER_ICON_SIZE = 24
+const SUBPAGES = SECTIONS.flatMap(entry => entry.subpages ?? [])
 
 export default function AdminLayout({ token, user, onLogout }) {
   const location = useLocation()
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const section = findSection(location.pathname)
   const [subpageLabel, setSubpageLabel] = useState(null)
-  const isOnSubpage = isSubpage(location.pathname)
+  const subpage = findSubpage(location.pathname)
   const setupStatus = useAuthedResource(getAdminSetupStatus, {
     key: 'status',
     token,
@@ -50,14 +51,14 @@ export default function AdminLayout({ token, user, onLogout }) {
       <div className="admin-layout__main">
         <AdminTopbar
           section={section}
-          subpageLabel={isOnSubpage ? (subpageLabel ?? section.subpage.label) : null}
+          subpageLabel={subpage ? (subpageLabel ?? subpage.label) : null}
           onOpenMenu={() => setIsMenuOpen(true)}
         />
 
         <main className="admin-layout__content">
           <ScreenTransition key={location.pathname}>
             <div className="admin-layout__page">
-              {!isOnSubpage && <PageHeader section={section} setupStatus={setupStatus} />}
+              {!subpage && <PageHeader section={section} setupStatus={setupStatus} />}
               <Routes>
                 {SECTIONS.map(entry => (
                   <Route
@@ -66,11 +67,11 @@ export default function AdminLayout({ token, user, onLogout }) {
                     element={<entry.Component token={token} onLogout={onLogout} setupStatus={setupStatus} />}
                   />
                 ))}
-                {SECTIONS.filter(entry => entry.subpage).map(entry => (
+                {SUBPAGES.map(entry => (
                   <Route
-                    key={entry.subpage.route}
-                    path={entry.subpage.route.slice(ROUTES.ADMIN.length + 1)}
-                    element={<entry.subpage.Component token={token} onLogout={onLogout} onLabel={setSubpageLabel} />}
+                    key={entry.route}
+                    path={entry.route.slice(ROUTES.ADMIN.length + 1)}
+                    element={<entry.Component token={token} onLogout={onLogout} onLabel={setSubpageLabel} />}
                   />
                 ))}
                 <Route path="jev" element={<Navigate to={ROUTES.ADMIN_GUARDS} replace />} />

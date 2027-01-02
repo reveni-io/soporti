@@ -1,8 +1,7 @@
 import { REVIEW_STATUS_RUNNING } from '../../../constants.js'
-import { describeStart, isQuestion, isUnfinished, pullRequestName } from './review-text.js'
+import { describeStart, isQuestion, isUnfinished, pullRequestName, shortSha } from './review-text.js'
 import { formatElapsed, formatWhen } from './review-time.js'
 
-const SHORT_SHA_LENGTH = 7
 const COUNT_WORDS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine']
 const LIST_FORMAT = new Intl.ListFormat('en', { type: 'conjunction' })
 const WAITING_AGAIN = 'Waiting again after an update'
@@ -36,7 +35,7 @@ export function describeFacts(review, now) {
     { label: 'Asked at', value: formatWhen(review.requestedAt, now) },
     describeWait(review, now),
     describeRunTime(review, now),
-    review.commit && { label: 'Commit', value: review.commit.slice(0, SHORT_SHA_LENGTH), isMono: true },
+    review.commit && { label: 'Commit', value: shortSha(review.commit), isMono: true },
     review.model && { label: 'Model', value: review.model, isMono: true },
   ]
 

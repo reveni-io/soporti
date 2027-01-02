@@ -1,10 +1,15 @@
 import { describe, it, expect } from 'vitest'
 import { generatePath } from 'react-router-dom'
 import { ROUTES } from '../../router/constants.js'
-import { findSection, isSectionActive, isSubpage, searchSections, sectionTrail } from './navigation.js'
+import { findSection, findSubpage, isSectionActive, searchSections, sectionTrail } from './navigation.js'
 import { DASHBOARD_SECTION, INTEGRATIONS_SECTION } from './sections.js'
 
 const REVIEW_PAGE_PATH = generatePath(ROUTES.ADMIN_REVIEW, { reviewId: '40' })
+const PULL_REQUEST_PAGE_PATH = generatePath(ROUTES.ADMIN_PULL_REQUEST, {
+  owner: 'acme',
+  repo: 'shop',
+  prNumber: '1284',
+})
 const GUARD_PAGE_PATH = `${ROUTES.ADMIN_GUARDS}/legal`
 
 describe('findSection', () => {
@@ -20,11 +25,13 @@ describe('findSection', () => {
   })
 })
 
-describe('isSubpage', () => {
-  it('tells a page inside a section that has them from the section itself', () => {
-    expect(isSubpage(REVIEW_PAGE_PATH)).toBe(true)
-    expect(isSubpage(ROUTES.ADMIN_REVIEWS)).toBe(false)
-    expect(isSubpage(GUARD_PAGE_PATH)).toBe(false)
+describe('findSubpage', () => {
+  it('finds the page inside a section that the path opens, and none for the section itself', () => {
+    expect(findSubpage(REVIEW_PAGE_PATH).label).toBe('Review')
+    expect(findSubpage(PULL_REQUEST_PAGE_PATH).label).toBe('Pull request')
+    expect(findSubpage(ROUTES.ADMIN_REVIEWS)).toBeNull()
+    expect(findSubpage(`${PULL_REQUEST_PAGE_PATH}/files`)).toBeNull()
+    expect(findSubpage(GUARD_PAGE_PATH)).toBeNull()
   })
 })
 

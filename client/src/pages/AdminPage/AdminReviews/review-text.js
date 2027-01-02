@@ -1,6 +1,7 @@
 import {
   MS_PER_SECOND,
   PERCENT,
+  REVIEWED_PR_STATE_OPEN,
   REVIEW_STATUS_DONE,
   REVIEW_STATUS_FAILED,
   REVIEW_STATUS_QUEUED,
@@ -20,7 +21,7 @@ import { capitalize, describeAgo, formatClock, formatDuration } from './review-t
 const REVIEW_KIND_MENTION = 'mention'
 
 const GITHUB_URL = 'https://github.com'
-const PR_STATE_OPEN = 'open'
+const SHORT_SHA_LENGTH = 7
 const STARTING = 'Starting'
 const STEP_ORDINALS = ['First', 'Second', 'Third', 'Fourth', 'Last']
 const PLACE_WORDS = ['Next', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth', 'Ninth', 'Tenth']
@@ -75,6 +76,10 @@ export function describeRestart(startedAt) {
 
 export function pullRequestUrl({ repoFullName, prNumber }) {
   return `${GITHUB_URL}/${repoFullName}/pull/${prNumber}`
+}
+
+export function shortSha(sha) {
+  return sha.slice(0, SHORT_SHA_LENGTH)
 }
 
 export function pullRequestName({ repoFullName, prNumber }) {
@@ -158,7 +163,7 @@ export function describePlaces(concurrency) {
 
 export function describeOpened(pr, now) {
   if (pr.mergedAt) return `merged ${describeAgo(pr.mergedAt, now)}`
-  if (pr.state !== PR_STATE_OPEN && pr.closedAt) return `closed ${describeAgo(pr.closedAt, now)}`
+  if (pr.state !== REVIEWED_PR_STATE_OPEN && pr.closedAt) return `closed ${describeAgo(pr.closedAt, now)}`
   if (pr.openedAt) return `opened ${describeAgo(pr.openedAt, now)}`
 
   return null

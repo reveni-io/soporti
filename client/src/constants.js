@@ -286,6 +286,10 @@ export const REVIEW_STEPS = [
   { id: 'posting', label: 'Posting' },
 ]
 
+export const REVIEWED_PR_STATE_OPEN = 'open'
+export const REVIEWED_PR_STATE_MERGED = 'merged'
+export const REVIEWED_PR_STATE_CLOSED = 'closed'
+
 export const REVIEW_SEVERITIES = ['critical', 'major', 'minor', 'nit']
 export const REVIEW_SEVERITY_CRITICAL = 'critical'
 export const REVIEW_SEVERITY_MAJOR = 'major'

@@ -1,23 +1,14 @@
 import { useCallback } from 'react'
-import { REVIEW_POLL_INTERVAL_MS } from '../../../../../constants.js'
-import { usePolledResource } from '../../../../../hooks/usePolledResource/usePolledResource.js'
 import { getReview } from '../../../../../services/services.js'
 import { fetchWithActivity } from '../../fetch-with-activity.js'
+import { nullWhenMissing } from '../../missing.js'
 import { isUnfinished } from '../../review-text.js'
-import { useRetryAfterFailedLoad } from '../useRetryAfterFailedLoad/useRetryAfterFailedLoad.js'
-
-const MISSING_STATUSES = [400, 404]
+import { usePolledPage } from '../usePolledPage/usePolledPage.js'
 
 async function findReview(token, reviewId) {
-  try {
-    const { review } = await getReview(token, reviewId)
+  const found = await nullWhenMissing(() => getReview(token, reviewId))
 
-    return review
-  } catch (err) {
-    if (MISSING_STATUSES.includes(err.status)) return null
-
-    throw err
-  }
+  return found?.review ?? null
 }
 
 function isLive(screen) {
@@ -34,14 +25,5 @@ export function useReviewPage({ token, reviewId, onLogout }) {
     [reviewId]
   )
 
-  const { data, loading, error, reload } = usePolledResource(fetchScreen, {
-    token,
-    intervalMs: REVIEW_POLL_INTERVAL_MS,
-    shouldPoll: isLive,
-    onLogout,
-  })
-
-  useRetryAfterFailedLoad({ hasData: Boolean(data), error, reload, intervalMs: REVIEW_POLL_INTERVAL_MS })
-
-  return { data, loading, error, isLive: Boolean(data) && isLive(data) }
+  return usePolledPage(fetchScreen, { token, onLogout, isLive })
 }
