@@ -1,7 +1,11 @@
-.pull-request-page {
+.pull-request-page__body {
   display: flex;
   flex-direction: column;
   gap: var(--sp6);
+}
+
+.pull-request-page__body[hidden] {
+  display: none;
 }
 
 .pull-request-page__columns {

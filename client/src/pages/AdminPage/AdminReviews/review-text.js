@@ -1,3 +1,4 @@
+import { generatePath } from 'react-router-dom'
 import {
   MS_PER_SECOND,
   PERCENT,
@@ -16,6 +17,7 @@ import {
   REVIEW_STEP_FINDING,
   REVIEW_STEPS,
 } from '../../../constants.js'
+import { ROUTES } from '../../../router/constants.js'
 import { capitalize, describeAgo, formatClock, formatDuration } from './review-time.js'
 
 const REVIEW_KIND_MENTION = 'mention'
@@ -76,6 +78,12 @@ export function describeRestart(startedAt) {
 
 export function pullRequestUrl({ repoFullName, prNumber }) {
   return `${GITHUB_URL}/${repoFullName}/pull/${prNumber}`
+}
+
+export function pullRequestPath({ repoFullName, prNumber }) {
+  const [owner, repo] = repoFullName.split('/')
+
+  return generatePath(ROUTES.ADMIN_PULL_REQUEST, { owner, repo, prNumber: String(prNumber) })
 }
 
 export function threadUrl(pr, commentId) {

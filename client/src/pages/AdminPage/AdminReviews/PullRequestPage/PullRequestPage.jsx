@@ -1,16 +1,19 @@
 import { useParams } from 'react-router-dom'
+import FindingScreen from '../FindingScreen/FindingScreen.jsx'
 import MissingNotice from '../MissingNotice/MissingNotice.jsx'
 import PullRequestAbout from '../PullRequestAbout/PullRequestAbout.jsx'
 import PullRequestFindings from '../PullRequestFindings/PullRequestFindings.jsx'
 import PullRequestHeader from '../PullRequestHeader/PullRequestHeader.jsx'
 import PullRequestReviews from '../PullRequestReviews/PullRequestReviews.jsx'
 import TextOnlyFindings from '../TextOnlyFindings/TextOnlyFindings.jsx'
+import { useOpenedFinding } from '../hooks/useOpenedFinding/useOpenedFinding.js'
 import { usePullRequestPage } from '../hooks/usePullRequestPage/usePullRequestPage.js'
 import { useSubpageLabel } from '../hooks/useSubpageLabel/useSubpageLabel.js'
 import { pullRequestName } from '../review-text.js'
 import './PullRequestPage.css'
 
 const NOT_FOUND_LABEL = 'Pull request not found'
+const NO_FINDINGS = []
 
 function labelOf(data) {
   if (!data) return null
@@ -27,6 +30,9 @@ export default function PullRequestPage({ token, onLogout, onLabel }) {
     prNumber,
     onLogout,
   })
+  const { opened, returnId, openFinding, closeFinding, forgetReturn } = useOpenedFinding(
+    data?.page?.findings ?? NO_FINDINGS
+  )
 
   useSubpageLabel(labelOf(data), onLabel)
 
@@ -45,24 +51,45 @@ export default function PullRequestPage({ token, onLogout, onLabel }) {
 
   return (
     <div className="pull-request-page">
-      <PullRequestHeader pullRequest={pullRequest} state={pullRequest.state} />
-      {error && (
-        <p className="alert alert--error" role="alert">
-          {error}
-        </p>
+      {opened && (
+        <FindingScreen
+          finding={opened.finding}
+          position={opened.position}
+          total={findings.length}
+          pullRequest={pullRequest}
+          now={now}
+          onBack={closeFinding}
+        />
       )}
-      <div className="pull-request-page__columns">
-        <div className="pull-request-page__main">
-          {findings.length > 0 && <PullRequestFindings findings={findings} pullRequest={pullRequest} now={now} />}
-          <TextOnlyFindings
-            findings={textOnlyFindings}
-            recoveredCount={recoveredTextFindings}
-            hasThreaded={findings.length > 0}
-          />
-        </div>
-        <div className="pull-request-page__side">
-          <PullRequestReviews pullRequest={pullRequest} reviews={reviews} now={now} />
-          <PullRequestAbout pullRequest={pullRequest} />
+      <div className="pull-request-page__body" hidden={Boolean(opened)}>
+        <PullRequestHeader pullRequest={pullRequest} state={pullRequest.state} />
+        {error && (
+          <p className="alert alert--error" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="pull-request-page__columns">
+          <div className="pull-request-page__main">
+            {findings.length > 0 && (
+              <PullRequestFindings
+                findings={findings}
+                pullRequest={pullRequest}
+                now={now}
+                returnId={returnId}
+                onShowFinding={openFinding}
+                onReturned={forgetReturn}
+              />
+            )}
+            <TextOnlyFindings
+              findings={textOnlyFindings}
+              recoveredCount={recoveredTextFindings}
+              hasThreaded={findings.length > 0}
+            />
+          </div>
+          <div className="pull-request-page__side">
+            <PullRequestReviews pullRequest={pullRequest} reviews={reviews} now={now} />
+            <PullRequestAbout pullRequest={pullRequest} />
+          </div>
         </div>
       </div>
     </div>

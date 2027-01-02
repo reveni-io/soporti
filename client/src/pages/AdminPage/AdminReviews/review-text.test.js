@@ -8,6 +8,7 @@ import {
   describeProgress,
   describeQueueTime,
   describeRowState,
+  pullRequestPath,
   pullRequestUrl,
   shortSha,
   stepFillPercent,
@@ -198,6 +199,12 @@ describe('describeRowState', () => {
 describe('pullRequestUrl', () => {
   it('links the pull request on GitHub', () => {
     expect(pullRequestUrl({ repoFullName: 'acme/shop', prNumber: 12 })).toBe('https://github.com/acme/shop/pull/12')
+  })
+})
+
+describe('pullRequestPath', () => {
+  it('builds the address of the page of a reviewed pull request', () => {
+    expect(pullRequestPath({ repoFullName: 'acme/shop', prNumber: 12 })).toBe('/admin/reviews/acme/shop/12')
   })
 })
 

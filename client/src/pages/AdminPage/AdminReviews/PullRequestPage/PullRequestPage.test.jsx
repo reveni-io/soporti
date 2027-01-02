@@ -78,6 +78,10 @@ beforeEach(() => {
   vi.restoreAllMocks()
 })
 
+function stubNarrowScreen() {
+  vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: true, addEventListener() {}, removeEventListener() {} })
+}
+
 afterEach(() => {
   vi.useRealTimers()
 })
@@ -265,6 +269,59 @@ describe('PullRequestPage', () => {
 
     expect(global.fetch).toHaveBeenCalledTimes(2)
     expect(global.fetch.mock.calls[1][0]).toContain(PAGE_PATH)
+  })
+
+  it('on a phone, opens a finding on its own screen and goes back to the pull request, on the same finding', async () => {
+    stubNarrowScreen()
+
+    global.fetch = vi.fn().mockResolvedValue(respond(pageBody()))
+
+    render(
+      <MemoryRouter initialEntries={[pagePath()]}>
+        <Routes>
+          <Route
+            path={ROUTES.ADMIN_PULL_REQUEST}
+            element={<PullRequestPage token="tok" onLogout={vi.fn()} onLabel={vi.fn()} />}
+          />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Finding number 2' }))
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Finding number 2' })).toHaveFocus()
+    expect(screen.getByText('Finding 2 of 2')).toBeInTheDocument()
+    expect(screen.getByText('Done in the last commit.', { selector: 'p' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 1, name: TITLE })).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Back to acme/shop#1284' }))
+
+    expect(screen.getByRole('heading', { level: 1, name: TITLE })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 1, name: 'Finding number 2' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Finding number 2' })).toHaveFocus()
+  })
+
+  it('opens the finding its address names, and its back button stays on the pull request', async () => {
+    global.fetch = vi.fn().mockResolvedValue(respond(pageBody()))
+
+    render(
+      <MemoryRouter initialEntries={[`${pagePath()}?finding=1`]}>
+        <Routes>
+          <Route
+            path={ROUTES.ADMIN_PULL_REQUEST}
+            element={<PullRequestPage token="tok" onLogout={vi.fn()} onLabel={vi.fn()} />}
+          />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Finding number 1' })).toBeInTheDocument()
+    expect(screen.getByText('Finding 1 of 2')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Back to acme/shop#1284' }))
+
+    expect(screen.getByRole('heading', { level: 1, name: TITLE })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Finding number 1' })).toHaveFocus()
   })
 
   it('shows a pull request whose last review failed, and does not poll it', async () => {
