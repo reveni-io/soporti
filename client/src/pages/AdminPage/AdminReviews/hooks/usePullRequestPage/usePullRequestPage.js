@@ -1,6 +1,7 @@
 import { useCallback } from 'react'
 import { getReviewedPullRequest } from '../../../../../services/services.js'
 import { nullWhenMissing } from '../../missing.js'
+import { countRecoveredTextFindings } from '../../pull-request-text.js'
 import { isUnfinished } from '../../review-text.js'
 import { usePolledPage } from '../usePolledPage/usePolledPage.js'
 
@@ -22,5 +23,8 @@ export function usePullRequestPage({ token, owner, repo, prNumber, onLogout }) {
     [owner, repo, prNumber]
   )
 
-  return usePolledPage(fetchScreen, { token, onLogout, isLive })
+  const screen = usePolledPage(fetchScreen, { token, onLogout, isLive })
+  const reviews = screen.data?.page?.reviews ?? []
+
+  return { ...screen, recoveredTextFindings: countRecoveredTextFindings(reviews) }
 }
