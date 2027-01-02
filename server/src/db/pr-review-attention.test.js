@@ -78,6 +78,10 @@ function before(ms) {
   return new Date(NOW.getTime() - ms)
 }
 
+function after(ms) {
+  return new Date(NOW.getTime() + ms)
+}
+
 function finding(findingId, fields = {}) {
   const publishedAt = fields.publishedAt ?? before(2 * DAY_MS)
 
@@ -168,6 +172,50 @@ describe('findNeedsAttention', () => {
     const attention = await findNeedsAttention(NOW)
 
     expect(attention.size).toBe(0)
+  })
+})
+
+describe('the moment each rule gives notice', () => {
+  const LISTS = ['findingId', 'failedAt']
+
+  it('gives notice for a finding 24 hours after its review was posted, from that very moment and not 1 ms before', async () => {
+    await findNeedsAttention(NOW)
+    await countNeedsAttention(NOW)
+
+    for (const key of ['findingId', 'count']) {
+      expect(whereOf(key)).toContain(`else "pr_reviews"."finished_at" + interval '24 hours' end <= ${NOW_SQL}`)
+    }
+  })
+
+  it('gives notice for a critical or major finding of a merged pull request from the merge when it comes before its day, and not 1 ms before', async () => {
+    await findNeedsAttention(NOW)
+    await countNeedsAttention(NOW)
+
+    for (const key of ['findingId', 'count']) {
+      expect(whereOf(key)).toContain(
+        'case when "reviewed_pull_requests"."state" = \'merged\' and "reviewed_pull_requests"."merged_at" is not null ' +
+          'then least("pr_reviews"."finished_at" + interval \'24 hours\', "reviewed_pull_requests"."merged_at")'
+      )
+    }
+  })
+
+  it('gives notice for a failed review from the moment it failed, and not 1 ms before', async () => {
+    await findNeedsAttention(NOW)
+    await countNeedsAttention(NOW)
+
+    for (const key of ['failedAt', 'count']) {
+      expect(whereOf(key)).toContain(`coalesce("pr_reviews"."finished_at", "pr_reviews"."requested_at") <= ${NOW_SQL}`)
+    }
+  })
+
+  it('asks for the moment it is given, so what is due 1 ms later gives notice then', async () => {
+    const later = after(1)
+
+    await findNeedsAttention(later)
+
+    for (const key of LISTS) {
+      expect(whereOf(key)).toMatch(new RegExp(` <= '${later.toISOString()}'\\)$`))
+    }
   })
 })
 
