@@ -29,7 +29,7 @@ function describeDiscardedHint(discarded) {
   const voters = new Set(discarded.map(finding => finding.voters))
   const isAllRejected = discarded.every(finding => finding.reason === REASON_REJECTED)
 
-  if (discarded.length === 0) return 'the checks backed every finding'
+  if (discarded.length === 0) return 'the checks backed every finding they checked'
   if (!isAllRejected || voters.size > 1) return 'the checks did not back them'
 
   const [count] = voters

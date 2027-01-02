@@ -25,7 +25,7 @@ export default function ReviewDiscarded({ result }) {
               <td>{describeDiscardReason(finding)}</td>
               <td className="review-discarded__muted">
                 {describeInFavour(finding)}
-                <span className="review-discarded__favour-label"> in favour</span>
+                {finding.voters > 0 && <span className="review-discarded__favour-label"> in favour</span>}
               </td>
             </tr>
           ))}

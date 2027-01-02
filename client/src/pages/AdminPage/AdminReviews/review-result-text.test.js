@@ -43,7 +43,7 @@ describe('describeResultTiles', () => {
   it('says the checks backed every finding when none was discarded, and that nothing went in the text', () => {
     expect(tilesOf({ ...RESULT, proposed: 1, inDiff: 1, nits: 0, outside: 0 }, 1)).toEqual([
       ['Proposed', 1, 'by 1 pass'],
-      ['Discarded', 0, 'the checks backed every finding'],
+      ['Discarded', 0, 'the checks backed every finding they checked'],
       ['In the diff', 1, 'each with its own thread'],
       ['In the review text', 0, 'no nits and nothing outside the changes'],
     ])
@@ -66,6 +66,14 @@ describe('describeResultTiles', () => {
     const unchecked = [{ id: 7, title: 'B', path: 'b.js', line: 1, lens: 'security', severity: 'minor' }]
     const result = { ...RESULT, inBody: 1, cut: 2, unchecked }
 
+    expect(
+      tilesOf(result)
+        .map(([label, value, hint]) => [label, value, hint])
+        .slice(0, 2)
+    ).toEqual([
+      ['Proposed', 11, 'by 18 passes'],
+      ['Discarded', 0, 'the checks backed every finding they checked'],
+    ])
     expect(tilesOf(result).map(([label, value]) => [label, value])).toEqual([
       ['Proposed', 11],
       ['Discarded', 0],

@@ -70,6 +70,14 @@ describe('ReviewDiscarded', () => {
     expect(screen.queryByRole('table', { name: 'Not checked' })).not.toBeInTheDocument()
   })
 
+  it('says no check answered for a finding without votes, with nothing in favour after it', () => {
+    const discarded = [{ ...FINDING, id: 5, title: 'A', line: 1, reason: 'no_majority', inFavour: 0, voters: 0 }]
+
+    render(<ReviewDiscarded result={{ discarded, unchecked: [] }} />)
+
+    expect(screen.getByRole('row', { name: /^A/ })).toHaveTextContent(/No check answered$/)
+  })
+
   it('lists the findings left unchecked apart, with their severity', () => {
     const unchecked = [{ ...FINDING, id: 4, title: 'A slow query', line: 12, severity: 'minor' }]
 
