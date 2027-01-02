@@ -66,6 +66,14 @@ describe('parseBlockValues', () => {
     expect(result).toEqual({ value: { view: { id: '360001', title: 'Support inbox' }, mode: FLOW_EACH_MESSAGE_MODE } })
   })
 
+  it('cuts a long picked title between whole characters', () => {
+    const tickets = { type: FLOW_ZENDESK_TICKETS_BLOCK, title: 'New tickets' }
+
+    const result = parseBlockValues(tickets, { view: { id: 360001, title: `${'a'.repeat(199)}😀b` } })
+
+    expect(result.value.view).toEqual({ id: '360001', title: 'a'.repeat(199) })
+  })
+
   it('runs a Gmail flow once per conversation or for each new email, the values the editor saves', () => {
     const emails = { type: FLOW_GMAIL_EMAILS_BLOCK, title: 'New emails' }
 

@@ -1143,6 +1143,20 @@ describe('the parent-effective prompt when tools are delegated', () => {
     expect(instructions).not.toContain('You have no source tools')
   })
 
+  it('tells an agent that keeps every repository beside its integrations to list them, and to use those integrations', () => {
+    const policy = buildSourcePolicy(['integration:notion'], { keepsEveryRepo: true })
+    const instructions = buildSourceInstructions(
+      ['integration:notion'],
+      { notionConfigured: true },
+      { keepsEveryRepo: true }
+    )
+
+    expect(instructions).toContain('Use list_repos first to see what is available.')
+    expect(instructions).toContain('The user has enabled the **Notion** integration.')
+    expect(instructions).not.toContain('Repository tools are not available')
+    expect(buildBasePrompt(policy, { configured: { notionConfigured: true } })).toContain('## How to explore code')
+  })
+
   it('stops telling an unscoped conversation to call list_repos when the tool is gone', () => {
     expect(buildSourceInstructions([], {})).toContain('list_repos')
     expect(buildSourceInstructions([], { notionConfigured: true }, { hasRepoTools: false })).not.toContain('list_repos')

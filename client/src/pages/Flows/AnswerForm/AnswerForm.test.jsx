@@ -44,7 +44,7 @@ describe('AnswerForm', () => {
     expect(onAnswered).toHaveBeenCalledWith({ ...approval, answer: { port: FLOW_NO_PORT } })
   })
 
-  it('says why the answer was not taken, and logs out when the session is gone', async () => {
+  it('says why the answer was not taken, asks for the question again, and logs out when the session is gone', async () => {
     const approval = {
       id: 5,
       kind: FLOW_ASK_APPROVAL,
@@ -61,17 +61,20 @@ describe('AnswerForm', () => {
       isEditable: true,
     }
     const onLogout = vi.fn()
+    const onStale = vi.fn()
 
     global.fetch = vi
       .fn()
       .mockResolvedValue(respond({ error: 'This question already has an answer.' }, CONFLICT_STATUS))
 
-    render(<AnswerForm ask={question} token="tok" onLogout={onLogout} onAnswered={vi.fn()} />)
+    render(<AnswerForm ask={question} token="tok" onLogout={onLogout} onAnswered={vi.fn()} onStale={onStale} />)
 
     await userEvent.type(screen.getByRole('textbox', { name: 'Your answer' }), 'Yes')
     await userEvent.click(screen.getByRole('button', { name: 'Answer and go on' }))
 
     expect(await screen.findByText('This question already has an answer.')).toBeInTheDocument()
+    expect(onStale).toHaveBeenCalledTimes(1)
+    expect(onStale).toHaveBeenCalledWith()
     expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(global.fetch.mock.calls[0][0]).toMatch(QUESTION_ANSWER_URL_RE)
     expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toMatchObject({ text: 'Yes' })
@@ -82,6 +85,7 @@ describe('AnswerForm', () => {
 
     expect(onLogout).toHaveBeenCalledTimes(1)
     expect(onLogout).toHaveBeenCalledWith()
+    expect(onStale).toHaveBeenCalledTimes(1)
     expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(global.fetch.mock.calls[0][0]).toMatch(QUESTION_ANSWER_URL_RE)
     expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toMatchObject({ text: 'Yes' })

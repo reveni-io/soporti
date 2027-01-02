@@ -7,7 +7,7 @@ const findUserById = vi.fn()
 vi.mock('../db/users.js', () => ({ findUserById }))
 
 const {
-  isSharedOutside,
+  findPostableChannel,
   listChannels,
   readChannelHistory,
   readThread,
@@ -263,8 +263,8 @@ describe('listChannels', () => {
   })
 })
 
-describe('isSharedOutside', () => {
-  it('says whether a channel, named or given by id, is shared with another company or about to be, but not when it is only shared within the company', async () => {
+describe('findPostableChannel', () => {
+  it('gives the id of a channel, named or given by id, and whether it is shared with another company or about to be, but not when it is only shared within the company', async () => {
     routeSlack({
       'conversations.list': listByType({
         publicChannels: [
@@ -286,11 +286,11 @@ describe('isSharedOutside', () => {
       },
     })
 
-    expect(await isSharedOutside('#support')).toBe(false)
-    expect(await isSharedOutside('partners')).toBe(true)
-    expect(await isSharedOutside('vendor-pending')).toBe(true)
-    expect(await isSharedOutside('C0000000002')).toBe(true)
-    expect(await isSharedOutside('#all-company')).toBe(false)
+    expect(await findPostableChannel('#support')).toEqual({ id: 'C0000000001', isSharedOutside: false })
+    expect(await findPostableChannel('partners')).toEqual({ id: 'C0000000002', isSharedOutside: true })
+    expect(await findPostableChannel('vendor-pending')).toEqual({ id: 'G0000000003', isSharedOutside: true })
+    expect(await findPostableChannel('C0000000002')).toEqual({ id: 'C0000000002', isSharedOutside: true })
+    expect(await findPostableChannel('#all-company')).toEqual({ id: 'C0000000004', isSharedOutside: false })
     expect(callsTo('conversations.info')).toEqual([
       { channel: 'C0000000001' },
       { channel: 'C0000000002' },
@@ -310,7 +310,7 @@ describe('isSharedOutside', () => {
       'conversations.info': { channel: publicChannel('C0000000001', 'support') },
     })
 
-    expect(await isSharedOutside('#support')).toBe(false)
+    expect(await findPostableChannel('#support')).toEqual({ id: 'C0000000001', isSharedOutside: false })
     expect(callsTo('conversations.list')).toEqual([
       { types: 'public_channel', exclude_archived: 'true', limit: '1000', cursor: null },
     ])
@@ -319,7 +319,7 @@ describe('isSharedOutside', () => {
   it('refuses a channel name the bot cannot post in rather than guess', async () => {
     routeSlack({ 'conversations.list': listByType({ publicChannels: [publicChannel('C0000000001', 'support')] }) })
 
-    await expect(isSharedOutside('#sales')).rejects.toThrow(
+    await expect(findPostableChannel('#sales')).rejects.toThrow(
       'There is no Slack channel named #sales that the Soporti bot can post in.'
     )
     expect(callsTo('conversations.info')).toEqual([])

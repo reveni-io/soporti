@@ -9,6 +9,7 @@ import { plainSlackText } from './plain-text.js'
 import { buildAskMessage } from './slack-asks.js'
 
 const RUNS_VIEW = 'runs'
+const RUN_PARAM = 'run'
 
 const TURNED_OFF = 'is off'
 const MAY_HAVE_MISSED = 'may have missed messages'
@@ -63,7 +64,7 @@ async function tellOwner(flow, { path, status, reason, about, tag }) {
 }
 
 export async function notifyFlowEnded(flow, { runId, status, reason }) {
-  const path = `${FLOWS_PATH}/${flow.id}/${RUNS_VIEW}`
+  const path = `${FLOWS_PATH}/${flow.id}/${RUNS_VIEW}?${RUN_PARAM}=${runId}`
 
   await tellOwner(flow, { path, status, reason, about: `run ${runId}`, tag: `${RUN_TAG_PREFIX}${runId}` })
 }

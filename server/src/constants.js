@@ -55,6 +55,7 @@ export const FLOW_RUN_DONE = 'done'
 export const FLOW_RUN_STOPPED = 'stopped'
 export const FLOW_RUN_FAILED = 'failed'
 export const FLOW_RUN_WAITING = 'waiting'
+export const FLOW_RUN_LEASE_MS = 2 * 60_000
 
 export const FLOW_ASK_WAITS = { day: 86_400_000, hour: 3_600_000, none: null }
 export const FLOW_WAIT_TIMES = { ten_minutes: 600_000, hour: 3_600_000, day: 86_400_000, week: 604_800_000 }
@@ -138,6 +139,7 @@ export const SCHEDULE_INPUT_NOUNS = {
   [SCHEDULE_INPUT_GMAIL]: { one: 'email thread', many: 'email threads', origin: 'Gmail' },
 }
 
+export const ZENDESK_OPEN_STATUSES = ['new', 'open', 'pending', 'hold']
 export const ZENDESK_LOOK_BACK_MS = 10 * 60_000
 export const GMAIL_LOOK_BACK_MS = 6 * 60 * 60_000
 export const GMAIL_NOT_FROM_ME = '-from:me'

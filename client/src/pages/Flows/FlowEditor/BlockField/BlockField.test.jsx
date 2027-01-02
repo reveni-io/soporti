@@ -93,6 +93,53 @@ describe('BlockField', () => {
     expect(onChange).toHaveBeenCalledWith({ who: 'ana@example.com' })
   })
 
+  it('keeps an email still being typed out of the block and says so', async () => {
+    const onChange = vi.fn()
+
+    render(<BlockField field={fieldOf(FLOW_APPROVAL_BLOCK, 'who')} values={{}} data={[]} onChange={onChange} />)
+
+    const who = screen.getByRole('textbox', { name: 'Who answers' })
+
+    await userEvent.type(who, 'ana')
+
+    expect(onChange).not.toHaveBeenCalled()
+    expect(who).toHaveValue('ana')
+    expect(who).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByText('Not a whole email address yet, so it is not saved.')).toBeInTheDocument()
+
+    await userEvent.paste('@reveni.com')
+
+    expect(onChange).toHaveBeenCalledTimes(1)
+    expect(onChange).toHaveBeenCalledWith({ who: 'ana@reveni.com' })
+  })
+
+  it('keeps a time zone still being typed out of the schedule and says which one it keeps', async () => {
+    const onChange = vi.fn()
+
+    render(
+      <BlockField
+        field={fieldOf(FLOW_SCHEDULE_BLOCK, 'timezone')}
+        values={{ timezone: 'Europe/Madrid' }}
+        data={[]}
+        onChange={onChange}
+      />
+    )
+
+    const timezone = screen.getByRole('textbox', { name: 'Time zone' })
+
+    await userEvent.tripleClick(timezone)
+    await userEvent.paste('America/New')
+
+    expect(onChange).not.toHaveBeenCalled()
+    expect(timezone).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByText('Not a time zone yet, so it is not saved. It keeps “Europe/Madrid”.')).toBeInTheDocument()
+
+    await userEvent.paste('_York')
+
+    expect(onChange).toHaveBeenCalledTimes(1)
+    expect(onChange).toHaveBeenCalledWith({ timezone: 'America/New_York' })
+  })
+
   it('picks one option, with the first one picked until another is', async () => {
     const onChange = vi.fn()
 

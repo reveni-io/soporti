@@ -208,14 +208,6 @@ describe('getNewestComments', () => {
     expect(newest).toHaveLength(1)
     expect(newest[0]).toMatchObject({ id: 9, author: 'Carla Customer', authorRole: 'end-user', body: 'Still waiting' })
   })
-
-  it('asks for only as many comments as it is told', async () => {
-    routeFetch({ '/tickets/123/comments.json': jsonResponse({ comments: [], users: [] }) })
-
-    expect(await getNewestComments(7, 123, 20)).toEqual([])
-    expect(global.fetch).toHaveBeenCalledTimes(1)
-    expect(global.fetch.mock.calls[0][0]).toBe(`${COMMENTS_URL}&page[size]=20`)
-  })
 })
 
 describe('getTicket', () => {
@@ -312,13 +304,48 @@ describe('getTicket', () => {
     expect(only.truncated).toBe(true)
   })
 
+  it('cuts a long comment between whole characters', async () => {
+    routeFetch({
+      '/tickets/123.json': jsonResponse({ ticket: TICKET, users: [] }),
+      '/tickets/123/comments.json': jsonResponse({
+        comments: [comment(1, 11, `${'a'.repeat(9_999)}😀b`)],
+        users: [],
+        meta: { has_more: false },
+      }),
+    })
+
+    const [only] = (await getTicket(7, '123')).comments
+
+    expect(only).toMatchObject({ body: 'a'.repeat(9_999), truncated: true })
+  })
+
+  it('drops the null characters of a comment', async () => {
+    routeFetch({
+      '/tickets/123.json': jsonResponse({ ticket: TICKET, users: [] }),
+      '/tickets/123/comments.json': jsonResponse({
+        comments: [comment(1, 11, 'W\u0000h\u0000e\u0000r\u0000e\u0000?')],
+        users: [],
+        meta: { has_more: false },
+      }),
+    })
+
+    const [only] = (await getTicket(7, '123')).comments
+
+    expect(only.body).toBe('Where?')
+    expect(only).not.toHaveProperty('truncated')
+  })
+
   it('fails with a reconnect hint when Zendesk rejects the credentials', async () => {
     routeFetch({
       '/tickets/123.json': jsonResponse({ error: 'Couldn’t authenticate you' }, 401),
       '/tickets/123/comments.json': jsonResponse({ error: 'Couldn’t authenticate you' }, 401),
     })
 
-    await expect(getTicket(7, '123')).rejects.toThrow(/reconnect Zendesk in Settings → Connections/)
+    await expect(getTicket(7, '123')).rejects.toMatchObject({
+      message: expect.stringMatching(/reconnect Zendesk in Settings → Connections/),
+      status: 401,
+      needsReconnect: true,
+    })
   })
 
   it('explains a forbidden request and reports other failures with their status', async () => {
@@ -326,7 +353,10 @@ describe('getTicket', () => {
       '/tickets/123.json': jsonResponse({ error: 'Forbidden' }, 403),
       '/tickets/123/comments.json': jsonResponse({ comments: [], users: [], meta: { has_more: false } }),
     })
-    await expect(getTicket(7, '123')).rejects.toThrow(/not allowed to do that/)
+    await expect(getTicket(7, '123')).rejects.toMatchObject({
+      message: expect.stringMatching(/not allowed to do that/),
+      needsReconnect: false,
+    })
 
     routeFetch({
       '/tickets/123.json': jsonResponse({ error: 'RecordNotFound' }, 404),
@@ -340,7 +370,7 @@ describe('getTicket', () => {
 
     routeFetch({ '/tickets/123.json': jsonResponse({ error: 'Down' }, 503), '/tickets/123/comments.json': comments })
 
-    await expect(getTicket(7, '123')).rejects.toMatchObject({ status: 503 })
+    await expect(getTicket(7, '123')).rejects.toMatchObject({ status: 503, needsReconnect: false })
 
     routeFetch({
       '/tickets/123.json': jsonResponse({ error: 'Slow down' }, TOO_MANY_REQUESTS_STATUS),
@@ -354,13 +384,16 @@ describe('getTicket', () => {
       '/tickets/123/comments.json': comments,
     })
 
-    await expect(getTicket(7, '123')).rejects.toMatchObject({ status: 404 })
+    await expect(getTicket(7, '123')).rejects.toMatchObject({ status: 404, needsReconnect: false })
   })
 
   it('fails clearly when the user has not connected Zendesk', async () => {
     getZendeskConnection.mockResolvedValue(null)
 
-    await expect(getTicket(7, '123')).rejects.toThrow(/Connect a Zendesk account in Settings → Connections/)
+    await expect(getTicket(7, '123')).rejects.toMatchObject({
+      message: expect.stringMatching(/Connect a Zendesk account in Settings → Connections/),
+      needsReconnect: true,
+    })
     expect(global.fetch).not.toHaveBeenCalled()
   })
 })

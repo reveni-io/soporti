@@ -11,19 +11,23 @@ import {
 vi.mock('../db/flow-items.js', () => ({ claimFlowItem: vi.fn(), isFlowItemClaimed: vi.fn() }))
 vi.mock('../db/flow-asks.js', () => ({ answerLateFlowAsks: vi.fn() }))
 vi.mock('../db/flow-runs.js', () => ({ listAnsweredFlowRuns: vi.fn() }))
-vi.mock('../db/flows.js', () => ({
-  findEnabledFlow: vi.fn(),
-  listEnabledFlows: vi.fn(),
-  setFlowCheckedAt: vi.fn(),
-  turnFlowOff: vi.fn(),
-}))
+vi.mock('../db/flows.js', () => {
+  return {
+    findEnabledFlow: vi.fn(),
+    listEnabledFlows: vi.fn(),
+    setFlowCheckedAt: vi.fn(),
+    turnFlowOff: vi.fn(),
+  }
+})
 vi.mock('../llm/model.js', () => ({ isChannelConfigured: vi.fn() }))
 vi.mock('./run.js', () => ({ continueFlowRun: vi.fn(), resumeInterruptedFlowRuns: vi.fn(), startFlowRun: vi.fn() }))
-vi.mock('./notify.js', () => ({
-  notifyFlowCannotCheck: vi.fn(),
-  notifyFlowMissed: vi.fn(),
-  notifyFlowTurnedOff: vi.fn(),
-}))
+vi.mock('./notify.js', () => {
+  return {
+    notifyFlowCannotCheck: vi.fn(),
+    notifyFlowMissed: vi.fn(),
+    notifyFlowTurnedOff: vi.fn(),
+  }
+})
 vi.mock('./triggers.js', () => ({ findTriggerSource: vi.fn() }))
 
 const { claimFlowItem, isFlowItemClaimed } = await import('../db/flow-items.js')
@@ -94,6 +98,10 @@ describe('runFlowPollOnce', () => {
     listAnsweredFlowRuns.mockResolvedValue([])
     continueFlowRun.mockResolvedValue()
     resumeInterruptedFlowRuns.mockResolvedValue([])
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
   })
 
   it('answers the questions past their time, then goes on with every answered run nobody went on with', async () => {
@@ -392,7 +400,7 @@ describe('runFlowPollOnce', () => {
     await runFlowPollOnce()
 
     expect(consoleError).not.toHaveBeenCalled()
-    expect(findEnabledFlow.mock.calls).toEqual([[3], [4]])
+    expect(findEnabledFlow.mock.calls).toEqual([[3], [4], [4], [4]])
     expect(findItems).toHaveBeenCalledTimes(1)
     expect(findItems).toHaveBeenCalledWith(7, stillOn.graph.blocks[0], stillOn.triggerCheckedAt, {
       watchedSince: stillOn.watchedSince,
@@ -410,6 +418,90 @@ describe('runFlowPollOnce', () => {
     })
     expect(setFlowCheckedAt).toHaveBeenCalledTimes(1)
     expect(setFlowCheckedAt).toHaveBeenCalledWith(4, expect.any(Date), stillOn.triggerCheckedAt)
+
+    consoleError.mockRestore()
+  })
+
+  it('starts no run for the items left once the flow is turned off during its check', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    findEnabledFlow.mockResolvedValueOnce(FLOW).mockResolvedValueOnce(FLOW).mockResolvedValueOnce(null)
+
+    await runFlowPollOnce()
+
+    expect(startFlowRun).toHaveBeenCalledTimes(1)
+    expect(startFlowRun).toHaveBeenCalledWith(FLOW, { userId: 7, trigger: { id: '48213' }, itemKey: 'ticket:48213' })
+    expect(claimFlowItem).not.toHaveBeenCalled()
+    expect(consoleError).not.toHaveBeenCalled()
+
+    consoleError.mockRestore()
+  })
+
+  it('starts a run with the graph saved during the check, and none once what starts the flow changed', async () => {
+    const edited = { ...FLOW, graph: { ...FLOW.graph, lines: [{ id: 'l1', from: 'a', to: 'b' }] } }
+    const restarted = { ...FLOW, triggerCheckedAt: new Date('2026-12-21T09:03:00Z') }
+
+    findEnabledFlow.mockResolvedValueOnce(FLOW).mockResolvedValueOnce(edited).mockResolvedValueOnce(restarted)
+
+    await runFlowPollOnce()
+
+    expect(startFlowRun).toHaveBeenCalledTimes(1)
+    expect(startFlowRun).toHaveBeenCalledWith(edited, {
+      userId: 7,
+      trigger: { id: '48213' },
+      itemKey: 'ticket:48213',
+    })
+  })
+
+  it('counts the tries of an item from one again after it dropped out of a check', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    readItem.mockImplementation(async (_userId, item) => {
+      if (item.ref === '48213') throw new Error('Gmail answered 503.')
+      return { id: item.ref }
+    })
+    findItems
+      .mockResolvedValueOnce({
+        items: [
+          { key: 'ticket:48213', ref: '48213' },
+          { key: 'ticket:48217', ref: '48217' },
+        ],
+        checkedUntil: null,
+      })
+      .mockResolvedValueOnce({ items: [{ key: 'ticket:48217', ref: '48217' }], checkedUntil: null })
+
+    await runFlowPollOnce()
+    await runFlowPollOnce()
+    await runFlowPollOnce()
+    await runFlowPollOnce()
+
+    expect(readItem.mock.calls.filter(([, item]) => item.ref === '48213')).toHaveLength(3)
+    expect(claimFlowItem).not.toHaveBeenCalled()
+    expect(notifyFlowMissed).not.toHaveBeenCalled()
+
+    consoleError.mockRestore()
+  })
+
+  it('keeps counting the tries of an item of another flow while checking one that no longer lists it', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const other = { ...FLOW, id: 30, userId: 70 }
+
+    listEnabledFlows.mockResolvedValue([FLOW, other])
+    readItem.mockImplementation(async (userId, item) => {
+      if (userId === 70 && item.ref === '48213') throw new Error('Gmail answered 503.')
+      return { id: item.ref }
+    })
+    findItems.mockImplementation(async userId => {
+      if (userId === 70) return { items: [{ key: 'ticket:48213', ref: '48213' }], checkedUntil: null }
+      return { items: [{ key: 'ticket:48217', ref: '48217' }], checkedUntil: null }
+    })
+
+    await runFlowPollOnce()
+    await runFlowPollOnce()
+    await runFlowPollOnce()
+
+    expect(claimFlowItem).toHaveBeenCalledTimes(1)
+    expect(claimFlowItem).toHaveBeenCalledWith(30, 'ticket:48213')
 
     consoleError.mockRestore()
   })
@@ -631,8 +723,6 @@ describe('runFlowPollOnce', () => {
 
     expect(startFlowRun).toHaveBeenCalledTimes(4)
     expect(startFlowRun.mock.calls[3][1].trigger.id).toBe('4')
-
-    vi.useRealTimers()
   })
 
   it('skips a ticket that keeps failing after three tries and tells the owner, so the check time moves on', async () => {
@@ -1157,7 +1247,7 @@ describe('startFlowPoller', () => {
 
     isChannelConfigured.mockResolvedValue(false)
     resumeInterruptedFlowRuns.mockImplementation(async canResume => {
-      const runs = interrupted.filter(run => canResume(run))
+      const runs = interrupted.filter(run => !resumedIds.flat().includes(run.id) && canResume(run))
 
       resumedIds.push(runs.map(run => run.id))
 
@@ -1171,7 +1261,6 @@ describe('startFlowPoller', () => {
 
     isChannelConfigured.mockResolvedValue(true)
 
-    await runFlowPollOnce()
     await runFlowPollOnce()
 
     expect(resumeInterruptedFlowRuns).toHaveBeenCalledTimes(2)
@@ -1241,14 +1330,14 @@ describe('startFlowPoller', () => {
 
     await runFlowPollOnce()
 
-    expect(resumedIds).toEqual([[11, 12, 13]])
+    expect(resumedIds).toEqual([[11, 12, 13], []])
 
     ends[0]()
     await vi.waitFor(() => expect(hasRoomForRun(3)).toBe(true))
 
     await runFlowPollOnce()
 
-    expect(resumedIds).toEqual([[11, 12, 13], [14]])
+    expect(resumedIds).toEqual([[11, 12, 13], [], [14]])
     expect(hasRoomForRun(3)).toBe(false)
   })
 
@@ -1295,7 +1384,7 @@ describe('startFlowPoller', () => {
     expect(hasRoomForRun(3)).toBe(false)
   })
 
-  it('lists the interrupted runs again at the next check when listing them failed at start, and only until it works', async () => {
+  it('looks for runs left running at every check, so one that nothing runs any more goes on without a restart', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
 
     const graph = {
@@ -1309,14 +1398,15 @@ describe('startFlowPoller', () => {
       ],
       lines: [],
     }
-    const interrupted = [{ id: 11, flowId: 3, graph }]
     const resumedIds = []
+    let leftRunning = []
 
     resumeInterruptedFlowRuns
       .mockRejectedValueOnce(new Error('Connection lost'))
       .mockImplementation(async canResume => {
-        const runs = interrupted.filter(run => canResume(run))
+        const runs = leftRunning.filter(run => canResume(run))
 
+        leftRunning = []
         resumedIds.push(runs.map(run => run.id))
 
         return runs.map(run => ({ run, finished: Promise.resolve() }))
@@ -1328,11 +1418,14 @@ describe('startFlowPoller', () => {
     expect(listEnabledFlows).toHaveBeenCalledWith()
 
     await runFlowPollOnce()
+
+    leftRunning = [{ id: 11, flowId: 3, graph }]
+
     await runFlowPollOnce()
 
-    expect(resumeInterruptedFlowRuns).toHaveBeenCalledTimes(2)
+    expect(resumeInterruptedFlowRuns).toHaveBeenCalledTimes(3)
     expect(resumeInterruptedFlowRuns).toHaveBeenCalledWith(expect.any(Function))
-    expect(resumedIds).toEqual([[11]])
+    expect(resumedIds).toEqual([[], [11]])
     expect(consoleError).toHaveBeenCalledTimes(1)
     expect(consoleError).toHaveBeenCalledWith('[flows] Failed to go on with interrupted runs:', 'Connection lost')
 
@@ -1352,52 +1445,6 @@ describe('startFlowPoller', () => {
     expect(listEnabledFlows).toHaveBeenCalledWith()
     expect(consoleError).toHaveBeenCalledTimes(1)
     expect(consoleError).toHaveBeenCalledWith('[flows] Failed to go on with interrupted run 11:', 'Gone')
-
-    consoleError.mockRestore()
-  })
-
-  it('keeps the held runs when going on with them fails, and goes on with them at the next check', async () => {
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
-
-    const graph = {
-      blocks: [
-        {
-          id: 'a',
-          type: FLOW_ZENDESK_TICKETS_BLOCK,
-          values: { view: { id: '1', title: 'Inbox' }, mode: FLOW_TICKET_MODE },
-        },
-        { id: 'b', type: FLOW_AGENT_BLOCK },
-      ],
-      lines: [],
-    }
-    const interrupted = [{ id: 11, flowId: 3, graph }]
-    const resumedIds = []
-
-    isChannelConfigured.mockResolvedValue(false)
-    resumeInterruptedFlowRuns.mockImplementation(async canResume => {
-      const runs = interrupted.filter(run => canResume(run))
-
-      resumedIds.push(runs.map(run => run.id))
-
-      return runs.map(run => ({ run, finished: Promise.resolve() }))
-    })
-
-    await startFlowPoller()
-
-    await vi.waitFor(() => expect(listAnsweredFlowRuns).toHaveBeenCalledTimes(1))
-    expect(listAnsweredFlowRuns).toHaveBeenCalledWith()
-
-    isChannelConfigured.mockResolvedValue(true)
-    resumeInterruptedFlowRuns.mockRejectedValueOnce(new Error('DB down'))
-
-    await runFlowPollOnce()
-    await runFlowPollOnce()
-
-    expect(resumedIds).toEqual([[], [11]])
-    expect(listAnsweredFlowRuns).toHaveBeenCalledTimes(3)
-    expect(listAnsweredFlowRuns).toHaveBeenCalledWith()
-    expect(consoleError).toHaveBeenCalledTimes(1)
-    expect(consoleError).toHaveBeenCalledWith('[flows] Failed to go on with held runs:', 'DB down')
 
     consoleError.mockRestore()
   })

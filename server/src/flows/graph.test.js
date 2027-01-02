@@ -202,6 +202,18 @@ describe('parseFlowGraph', () => {
         id: 'b',
         type: FLOW_AGENT_BLOCK,
         title: 'Triage',
+        ref: 'constructor',
+        x: 312,
+        y: 300,
+        values: { prompt: 'Read @ticket.body', sources: ['zendesk'], outputs: ['urgency', 'summary'] },
+      },
+      '"constructor" cannot be the short name of "Triage": Soporti uses that word itself. Pick another.',
+    ],
+    [
+      {
+        id: 'b',
+        type: FLOW_AGENT_BLOCK,
+        title: 'Triage',
         ref: 'triage',
         x: '312',
         y: 300,

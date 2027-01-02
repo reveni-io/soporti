@@ -172,6 +172,9 @@ export const FLOW_FIRST_DAY = 1
 
 export const FLOW_DEFAULT_TRIES = 2
 
+export const FLOW_MAX_BLOCKS = 30
+export const FLOW_MAX_LINES = 60
+
 export const FLOW_SAVE_DELAY_MS = 700
 
 export const FLOW_CHANGE_KEY_PREFIX = 'change:'

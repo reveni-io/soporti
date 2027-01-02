@@ -445,6 +445,33 @@ describe('getThread', () => {
     expect(thread.truncated).toBe(true)
   })
 
+  it('cuts a long email between whole characters', async () => {
+    routeFetch({
+      '/threads/thread-1?': {
+        id: 'thread-1',
+        messages: [threadMessage('m1', { body: `${'a'.repeat(MAX_MESSAGE_CHARS - 1)}😀b` })],
+      },
+    })
+
+    const [message] = (await getThread(7, 'thread-1')).messages
+
+    expect(message.body).toBe('a'.repeat(MAX_MESSAGE_CHARS - 1))
+    expect(message.truncated).toBe(true)
+  })
+
+  it('drops the null characters of a body decoded from a wider encoding', async () => {
+    routeFetch({
+      '/threads/thread-1?': {
+        id: 'thread-1',
+        messages: [threadMessage('m1', { body: 'W\u0000h\u0000e\u0000r\u0000e\u0000?\u0000' })],
+      },
+    })
+
+    const [message] = (await getThread(7, 'thread-1')).messages
+
+    expect(message.body).toBe('Where?')
+  })
+
   it('encodes the thread id into the path', async () => {
     routeFetch({ '/threads/': { id: 'a/b', messages: [] } })
 

@@ -3,14 +3,14 @@ import OutputName from './OutputName/OutputName.jsx'
 import './OutputsInput.css'
 
 export default function OutputsInput({ value, onChange }) {
-  const { names, nextName, handleRename, isTakenBy, handleRemove, handleAdd } = useOutputList({ value, onChange })
+  const { rows, nextName, handleRename, isTakenBy, handleRemove, handleAdd } = useOutputList({ value, onChange })
 
   return (
     <div className="outputs-input">
-      {names.map((name, index) => (
+      {rows.map((row, index) => (
         <OutputName
-          key={index}
-          name={name}
+          key={row.id}
+          name={row.name}
           isTaken={candidate => isTakenBy(index, candidate)}
           onRename={next => handleRename(index, next)}
           onRemove={() => handleRemove(index)}

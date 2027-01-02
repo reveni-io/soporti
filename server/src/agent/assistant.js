@@ -98,6 +98,12 @@ function resolveCodeChanges(githubWrites, conversationId) {
   return getCodeChangeSession(conversationId ?? randomUUID())
 }
 
+function buildSourceSection(selectedSources, configured, { hasRepoTools, hasNoTools, keepsEveryRepo }) {
+  if (hasNoTools) return ''
+
+  return buildSourceInstructions(selectedSources, configured, { hasRepoTools, keepsEveryRepo })
+}
+
 export async function createAgent(
   selectedSources,
   profile,
@@ -128,10 +134,12 @@ export async function createAgent(
     requestText = null,
     stopSignal = null,
     gmailWrites = [],
+    hasNoTools = false,
+    keepsEveryRepo = false,
   } = {}
 ) {
   const { zone, isUserTimezone } = resolveUserZone(timezone)
-  const policy = buildSourcePolicy(selectedSources)
+  const policy = buildSourcePolicy(selectedSources, { keepsEveryRepo })
   const { botId, memoryBotId, canManageRoutines } = resolveBotRole(bot, { unattended })
 
   const [
@@ -190,7 +198,7 @@ export async function createAgent(
     isWebSearchConfigured(),
     areGithubWritesEnabled(),
     isYoloMode(selectedSources) ? buildRepoCatalogPrompt() : '',
-    resolveActiveSubagents(),
+    hasNoTools ? [] : resolveActiveSubagents(),
     getMainAgentTools(),
     listUsableGuards(),
     loadBotMemories(memoryBotId, userId),
@@ -219,7 +227,7 @@ export async function createAgent(
     webSearchConfigured,
   }
 
-  const registered = buildAgentTools(policy, configured, {
+  const toolContext = {
     userId,
     conversationId,
     onArtifactPublished,
@@ -249,7 +257,8 @@ export async function createAgent(
     requestText,
     stopSignal,
     gmailWrites,
-  })
+  }
+  const registered = hasNoTools ? [] : buildAgentTools(policy, configured, toolContext)
   const allowed = mainAgentTools ? restrictToolsByName(registered, mainAgentTools) : registered
   const subagentTools = await buildSubagentTools(subagents, registered, {
     onNestedToolCall,
@@ -270,7 +279,11 @@ export async function createAgent(
   const hasRepoTools = parentTools.some(candidate => REPO_TOOL_NAMES.has(candidate.name))
   const parentConfigured = parentConfiguredFlags(configured, parentTools)
 
-  const sourceInstructions = buildSourceInstructions(selectedSources, parentConfigured, { hasRepoTools })
+  const sourceInstructions = buildSourceSection(selectedSources, parentConfigured, {
+    hasRepoTools,
+    hasNoTools,
+    keepsEveryRepo,
+  })
   const profileInstructions = buildProfileInstructions(profile)
   const userInstructions = typeof customInstructions === 'string' ? customInstructions.trim() : ''
   const skillsPrompt = buildSkillsPrompt(invokedSkills, skillArguments)
@@ -294,7 +307,8 @@ export async function createAgent(
     parts.push(buildBotDirectoryPrompt(otherBots, { canRunRoutines: Boolean(botRoutines) }))
   }
   const datePrompt = buildCurrentDatePrompt(describeInstant(new Date(), zone), { isUserTimezone })
-  parts.push(profileInstructions, `## Current context\n\n${datePrompt}\n\n${sourceInstructions}`)
+  const contextLines = [datePrompt, sourceInstructions].filter(Boolean)
+  parts.push(profileInstructions, `## Current context\n\n${contextLines.join('\n\n')}`)
   if (catalogPrompt && hasRepoTools) parts.push(catalogPrompt)
   if (userInstructions) {
     parts.push(

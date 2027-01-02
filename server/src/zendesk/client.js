@@ -1,3 +1,4 @@
+import { capText, stripNullChars } from '../integrations/text.js'
 import { redactSecrets } from '../review/output-guard.js'
 import { renderNoteHtml } from './note-html.js'
 import { getZendeskConnection, isZendeskConfigured } from './settings.js'
@@ -40,7 +41,9 @@ async function describeFailure(res, path) {
 }
 
 async function requestFailure(res, path) {
-  return Object.assign(new Error(await describeFailure(res, path)), { status: res.status })
+  const message = await describeFailure(res, path)
+
+  return Object.assign(new Error(message), { status: res.status, needsReconnect: res.status === 401 })
 }
 
 async function request(connection, path, { method = 'GET', body } = {}) {
@@ -75,7 +78,7 @@ export async function ticketLink(userId, ticketId) {
 
 async function requireConnection(userId) {
   const connection = await getZendeskConnection(userId)
-  if (!connection) throw new Error(NOT_CONNECTED_MESSAGE)
+  if (!connection) throw Object.assign(new Error(NOT_CONNECTED_MESSAGE), { needsReconnect: true })
 
   return connection
 }
@@ -135,10 +138,10 @@ function toPerson(user) {
 }
 
 function toCommentBody(comment) {
-  const body = comment.plain_body ?? comment.body ?? ''
+  const body = stripNullChars(comment.plain_body ?? comment.body ?? '')
   if (body.length <= MAX_COMMENT_CHARS) return { body }
 
-  return { body: body.slice(0, MAX_COMMENT_CHARS), truncated: true }
+  return { body: capText(body, MAX_COMMENT_CHARS), truncated: true }
 }
 
 function toComment(comment, users) {
@@ -189,8 +192,8 @@ export async function getLatestComment(userId, ticketId) {
   return comment ?? null
 }
 
-export function getNewestComments(userId, ticketId, count = PAGE_SIZE) {
-  return fetchNewestComments(userId, ticketId, count)
+export function getNewestComments(userId, ticketId) {
+  return fetchNewestComments(userId, ticketId, PAGE_SIZE)
 }
 
 async function* newestCommentPages(userId, ticketId) {

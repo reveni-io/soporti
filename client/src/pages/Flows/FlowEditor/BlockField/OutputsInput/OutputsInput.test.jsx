@@ -85,6 +85,29 @@ describe('OutputsInput', () => {
     expect(onChange.mock.calls).toEqual([[['a']], [['b']]])
   })
 
+  it('takes the typed name once an earlier field that had it is removed', async () => {
+    const onChange = vi.fn()
+
+    const { rerender } = render(<OutputsInput value={['a', 'b']} onChange={onChange} />)
+
+    const second = screen.getAllByRole('textbox', { name: FIELD_NAME })[1]
+
+    await userEvent.clear(second)
+    await userEvent.type(second, 'a')
+    await userEvent.click(screen.getByRole('button', { name: 'Remove a' }))
+
+    rerender(<OutputsInput value={['b']} onChange={onChange} />)
+
+    expect(onChange).toHaveBeenCalledTimes(2)
+    expect(onChange.mock.calls).toEqual([[['b']], [['a']]])
+
+    rerender(<OutputsInput value={['a']} onChange={onChange} />)
+
+    expect(screen.getByRole('textbox', { name: FIELD_NAME })).toHaveValue('a')
+    expect(screen.getByRole('textbox', { name: FIELD_NAME })).toHaveAttribute('aria-invalid', 'false')
+    expect(onChange).toHaveBeenCalledTimes(2)
+  })
+
   it('takes the typed name once the field that had it is renamed', async () => {
     const onChange = vi.fn()
 

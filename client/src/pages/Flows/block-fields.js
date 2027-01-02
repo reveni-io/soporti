@@ -108,6 +108,10 @@ const WAIT_FOR_LABEL = 'Wait for'
 const WHAT_TO_DO_LABEL = 'What to do'
 
 const WHO_HELP = 'The email they sign in to Soporti with. Leave it empty to answer yourself.'
+const NOT_AN_EMAIL = 'Not a whole email address yet, so it is not saved.'
+const NOT_A_TIME_ZONE = 'Not a time zone yet, so it is not saved.'
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 const TICKET_FIELDS = [ID_DATA, URL_DATA, FLOW_SUBJECT_FIELD, FLOW_CUSTOMER_FIELD, FLOW_BODY_FIELD]
 const EMAIL_FIELDS = [ID_DATA, URL_DATA, FLOW_SUBJECT_FIELD, FROM_DATA, FLOW_BODY_FIELD]
@@ -183,7 +187,14 @@ const BLOCK_FIELDS = {
     { key: 'repeats', label: 'Repeats', kind: FLOW_PICK_FIELD, options: REPEAT_OPTIONS, update: pickRepeats },
     { key: 'day', label: 'Day', kind: FLOW_DAY_FIELD, shown: values => DAY_REPEATS.has(values.repeats) },
     { key: 'at', label: 'At', kind: FLOW_TIME_FIELD },
-    { key: 'timezone', label: 'Time zone', kind: FLOW_TEXT_FIELD, help: 'Like Europe/Madrid.' },
+    {
+      key: 'timezone',
+      label: 'Time zone',
+      kind: FLOW_TEXT_FIELD,
+      help: 'Like Europe/Madrid.',
+      isValid: isTimeZoneOrEmpty,
+      invalidHelp: NOT_A_TIME_ZONE,
+    },
   ],
   [FLOW_AGENT_BLOCK]: [
     { key: 'prompt', label: 'What it has to do', kind: FLOW_AREA_FIELD },
@@ -303,6 +314,21 @@ const INITIAL_VALUES = {
   [FLOW_SCHEDULE_BLOCK]: () => ({ timezone: BROWSER_TIMEZONE }),
 }
 
+function isEmailOrEmpty(value) {
+  return value === '' || EMAIL_RE.test(value.trim())
+}
+
+function isTimeZoneOrEmpty(value) {
+  if (value === '') return true
+
+  try {
+    new Intl.DateTimeFormat(undefined, { timeZone: value })
+    return true
+  } catch {
+    return false
+  }
+}
+
 function pickRepeats(values, repeats) {
   const isDayReset = DAY_REPEATS.has(repeats) && values.repeats !== repeats
 
@@ -311,7 +337,14 @@ function pickRepeats(values, repeats) {
 
 function pauseFields(textLabel, lateHelp) {
   return [
-    { key: 'who', label: 'Who answers', kind: FLOW_TEXT_FIELD, help: WHO_HELP },
+    {
+      key: 'who',
+      label: 'Who answers',
+      kind: FLOW_TEXT_FIELD,
+      help: WHO_HELP,
+      isValid: isEmailOrEmpty,
+      invalidHelp: NOT_AN_EMAIL,
+    },
     { key: 'text', label: textLabel, kind: FLOW_AREA_FIELD },
     { key: 'wait', label: WAIT_FOR_LABEL, kind: FLOW_PICK_FIELD, options: WAIT_OPTIONS, help: lateHelp },
   ]

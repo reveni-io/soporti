@@ -1,5 +1,5 @@
 import BlockIcon from '../../BlockIcon/BlockIcon.jsx'
-import { FLOW_REFERENCE_PREFIX, FLOW_START_KIND } from '../../../../constants.js'
+import { FLOW_MAX_BLOCKS, FLOW_MAX_LINES, FLOW_REFERENCE_PREFIX, FLOW_START_KIND } from '../../../../constants.js'
 import { BLOCK_TYPES, blockTypesOfKind, paletteKinds } from '../../block-catalog.js'
 import './BlockPalette.css'
 
@@ -9,10 +9,19 @@ const IN_FLOW_LABEL = 'Already in this flow'
 const NEXT_TITLE = 'What comes next?'
 const ADD_TITLE = 'Add block'
 const TAKEN_SUFFIX = ': this flow already has one'
+const BLOCK_LIMIT = `A flow can have up to ${FLOW_MAX_BLOCKS} blocks. Delete one to add another.`
+const LINE_LIMIT = `A flow can have up to ${FLOW_MAX_LINES} lines. Remove one to draw another.`
 
-export default function BlockPalette({ isNext, hasStart, targets, onAdd, onPick, onClose }) {
+function limitOf({ isNext, isBlockFull, isLineFull }) {
+  if (isNext && isLineFull) return LINE_LIMIT
+
+  return isBlockFull ? BLOCK_LIMIT : null
+}
+
+export default function BlockPalette({ isNext, hasStart, isBlockFull, isLineFull, targets, onAdd, onPick, onClose }) {
   const title = isNext ? NEXT_TITLE : ADD_TITLE
   const groups = paletteKinds(isNext)
+  const limit = limitOf({ isNext, isBlockFull, isLineFull })
 
   return (
     <div className="block-palette card card--floating" role="dialog" aria-label={title}>
@@ -22,14 +31,16 @@ export default function BlockPalette({ isNext, hasStart, targets, onAdd, onPick,
           Close
         </button>
       </div>
-      {groups.map(group => (
-        <PaletteGroup
-          key={group.kind}
-          group={group}
-          isTaken={group.kind === FLOW_START_KIND && hasStart}
-          onAdd={onAdd}
-        />
-      ))}
+      {limit && <p className="block-palette__limit">{limit}</p>}
+      {!limit &&
+        groups.map(group => (
+          <PaletteGroup
+            key={group.kind}
+            group={group}
+            isTaken={group.kind === FLOW_START_KIND && hasStart}
+            onAdd={onAdd}
+          />
+        ))}
       {isNext && targets.length > 0 && (
         <section className="block-palette__group" aria-label={IN_FLOW_LABEL}>
           <p className="block-palette__group-name">{IN_FLOW_LABEL}</p>

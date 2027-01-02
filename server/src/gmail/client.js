@@ -15,6 +15,7 @@ import {
 import { googleRequest, toZonedTime } from '../google-workspace/api.js'
 import { describeGoogleConnection, isGmailConfigured } from '../google-workspace/settings.js'
 import { stripHtml } from '../integrations/html.js'
+import { capText, stripNullChars } from '../integrations/text.js'
 import { mapWithConcurrency } from '../review/concurrency.js'
 import { redactSecrets } from '../review/output-guard.js'
 import { addressEmail, buildRawMessage, isEmailAddress, isSingleAddress, parseAddressList } from './mime.js'
@@ -247,7 +248,7 @@ function collectAttachments(part, found = []) {
 function cleanBody(text, { keepQuotes }) {
   const unquoted = keepQuotes ? text : text.replace(QUOTED_LINE_RE, '')
 
-  return redactSecrets(unquoted.replace(EXTRA_BLANK_LINES_RE, '\n\n').trim())
+  return redactSecrets(stripNullChars(unquoted).replace(EXTRA_BLANK_LINES_RE, '\n\n').trim())
 }
 
 function toThreadMessage(message, { timeZone, keepQuotes }) {
@@ -270,7 +271,7 @@ function toThreadMessage(message, { timeZone, keepQuotes }) {
 function capBody(message, limit) {
   if (message.body.length <= limit) return message
 
-  return { ...message, body: message.body.slice(0, limit), truncated: true }
+  return { ...message, body: capText(message.body, limit), truncated: true }
 }
 
 function fitThreadBudget(messages) {

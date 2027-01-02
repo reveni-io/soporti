@@ -52,6 +52,7 @@ import {
   SCHEDULE_WEEKDAY_MAX,
   SCHEDULE_WEEKLY,
 } from '../constants.js'
+import { capText } from '../integrations/text.js'
 import { isGuardId } from '../jev/documents.js'
 import { isValidTimezone } from '../schedules/next-run.js'
 
@@ -296,7 +297,7 @@ function parsePicked(what, isId = isNumericId) {
 
     if (!isId(id)) return { error: `needs the id of ${what}` }
 
-    const title = typeof value.title === 'string' ? value.title.trim().slice(0, SHORT_TEXT_MAX_LENGTH) : ''
+    const title = typeof value.title === 'string' ? capText(value.title.trim(), SHORT_TEXT_MAX_LENGTH) : ''
 
     return { value: { id, title } }
   }

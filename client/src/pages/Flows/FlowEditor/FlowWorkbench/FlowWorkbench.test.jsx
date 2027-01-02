@@ -4,17 +4,22 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import {
   FLOW_AGENT_BLOCK,
+  FLOW_ASK_QUESTION,
   FLOW_BOT_BLOCK,
   FLOW_CONDITION_BLOCK,
+  FLOW_MAX_BLOCKS,
   FLOW_NAME_MAX_LENGTH,
   FLOW_NO_PORT,
   FLOW_OUT_PORT,
+  FLOW_QUESTION_BLOCK,
   FLOW_RUN_DONE,
   FLOW_RUN_RUNNING,
   FLOW_RUN_STOPPED,
+  FLOW_RUN_WAITING,
   FLOW_SCHEDULE_BLOCK,
   FLOW_SLACK_MESSAGE_BLOCK,
   FLOW_SPENT_PORT,
+  FLOW_ZENDESK_NOTE_BLOCK,
   FLOW_ZENDESK_TICKETS_BLOCK,
   FLOW_ZENDESK_TICKETS_TITLE,
 } from '../../../../constants.js'
@@ -801,6 +806,73 @@ describe('FlowWorkbench', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
 
     expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled()
+  })
+
+  it('keeps the answer typed for a test when another block is picked', async () => {
+    const flow = { id: 3, name: 'Urgent tickets', enabled: false, graph: { blocks: [], lines: [] } }
+    const start = {
+      id: 'a',
+      type: FLOW_ZENDESK_TICKETS_BLOCK,
+      title: 'New tickets',
+      ref: 'ticket',
+      x: 0,
+      y: 0,
+      values: {},
+    }
+    const question = { id: 'b', type: FLOW_QUESTION_BLOCK, title: 'Ask the plan', ref: 'plan', x: 0, y: 0, values: {} }
+    const graph = { blocks: [start, question], lines: [{ from: 'a', port: FLOW_OUT_PORT, to: 'b', max: null }] }
+    const steps = [{ blockId: 'a', port: FLOW_OUT_PORT, values: { subject: 'Which plan fits me?' } }]
+
+    mockApi({
+      [`POST ${FLOW_TESTS_PATH}`]: respond({ run: { id: 11, status: FLOW_RUN_RUNNING, steps: null } }),
+      [`GET ${FLOW_TEST_PATH}`]: respond({
+        run: { id: 11, status: FLOW_RUN_WAITING, steps },
+        ask: { id: 7, kind: FLOW_ASK_QUESTION, text: 'Which plan?', blockId: 'b' },
+      }),
+    })
+
+    render(
+      <MemoryRouter>
+        <FlowWorkbench flow={{ ...flow, graph }} token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Test flow' }))
+    await userEvent.type(
+      await screen.findByRole('textbox', { name: 'Your answer' }, { timeout: TEST_END_TIMEOUT_MS }),
+      'Pro'
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'New tickets' }))
+
+    expect(screen.getByRole('textbox', { name: 'Your answer' })).toHaveValue('Pro')
+  })
+
+  it('offers no block to add once the flow has as many as the server takes, and says why', async () => {
+    const flow = { id: 3, name: 'Urgent tickets', enabled: false, graph: { blocks: [], lines: [] } }
+    const blocks = Array.from({ length: FLOW_MAX_BLOCKS }, (_, at) => {
+      return {
+        id: `n${at}`,
+        type: FLOW_ZENDESK_NOTE_BLOCK,
+        title: `Note ${at}`,
+        ref: `note${at}`,
+        x: 0,
+        y: 0,
+        values: {},
+      }
+    })
+
+    mockApi({})
+
+    render(
+      <MemoryRouter>
+        <FlowWorkbench flow={{ ...flow, graph: { blocks, lines: [] } }} token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Add block' }))
+
+    expect(screen.getByText('A flow can have up to 30 blocks. Delete one to add another.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: SLACK_MESSAGE_RE })).not.toBeInTheDocument()
   })
 
   it('adds what comes next from a dropped line, or links a block already there', async () => {

@@ -24,7 +24,7 @@ const OFF_BADGE = { className: 'badge', label: 'Off' }
 
 export default function FlowList({ token, onLogout }) {
   const { flows, loading, error } = useFlows(token, onLogout)
-  const { asks, loading: asksLoading, error: asksError } = useFlowAsks(token, onLogout)
+  const { asks, loading: asksLoading, error: asksError, reload: reloadAsks } = useFlowAsks(token, onLogout)
   const creator = useFlowCreate({ token, onLogout })
   const { templates, loading: templatesLoading } = useFlowTemplates(token, onLogout)
 
@@ -50,7 +50,7 @@ export default function FlowList({ token, onLogout }) {
           <ImportFlow isBusy={creator.isCreating} onImport={creator.handleCreate} />
           <button
             type="button"
-            className="btn btn--primary"
+            className="btn btn--primary btn--sm"
             disabled={creator.isCreating}
             onClick={() => creator.handleCreate(NEW_FLOW)}
           >
@@ -65,7 +65,7 @@ export default function FlowList({ token, onLogout }) {
           isLoading={loading || asksLoading || templatesLoading}
           flows={flows}
           error={error}
-          waiting={<WaitingAsks asks={asks} error={asksError} token={token} onLogout={onLogout} />}
+          waiting={<WaitingAsks asks={asks} error={asksError} token={token} onLogout={onLogout} onStale={reloadAsks} />}
         >
           <section aria-label={TEMPLATES_TITLE}>
             <h2 className="flow-list__subtitle">{TEMPLATES_TITLE}</h2>

@@ -18,7 +18,7 @@ export default function AdminFlowTemplates({ token, onLogout }) {
   const remover = useSaveField(onLogout)
   const sharing = useShareFlowTemplate({ token, onLogout, onShared: reload })
 
-  if (sharedError || !shared || flowsLoading) return <AdminSectionStatus title={TITLE} error={sharedError} />
+  if (!shared || flowsLoading) return <AdminSectionStatus title={TITLE} error={sharedError} />
 
   async function handleDelete(id) {
     if (await remover.save(() => deleteFlowTemplate(token, id))) reload()
@@ -31,6 +31,7 @@ export default function AdminFlowTemplates({ token, onLogout }) {
         starts their own flow from it and picks their own Zendesk view, Slack channel, bot, guard, Shortcut team and who
         answers. Changing your flow later does not change the copy.
       </p>
+      {sharedError && <p className="alert alert--error">{sharedError}</p>}
       {remover.error && <p className="alert alert--error">{remover.error}</p>}
       <SharedTemplates templates={shared.templates} isBusy={remover.saving} onDelete={handleDelete} />
       <ShareForm flows={flows} flowsError={flowsError} sharing={sharing} />

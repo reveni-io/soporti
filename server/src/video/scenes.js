@@ -5,12 +5,12 @@ import {
   MIN_VIDEO_DURATION_SECONDS,
   MS_PER_SECOND,
 } from '../constants.js'
+import { capText } from '../integrations/text.js'
 
 const SCENE_ID_BYTES = 4
 const LEGACY_ID_PREFIX = 'scene-'
 const TIME_STEPS_PER_SECOND = 10
 const MAX_ON_SCREEN_TEXT_LENGTH = 500
-const TRAILING_HIGH_SURROGATE_RE = /[\uD800-\uDBFF]$/
 const MAX_SCENE_ID_LENGTH = 64
 const MIN_SCENE_STEPS = 1
 const MAX_SCENE_STEPS = MAX_VIDEO_DURATION_SECONDS * TIME_STEPS_PER_SECOND
@@ -63,12 +63,6 @@ export function layOutScenes(scenes, steps) {
 
     return { ...scene, start, end: elapsed / TIME_STEPS_PER_SECOND }
   })
-}
-
-export function capText(text, limit) {
-  const cut = text.slice(0, limit)
-
-  return cut.replace(TRAILING_HIGH_SURROGATE_RE, '')
 }
 
 export function capSceneTexts(scenes) {

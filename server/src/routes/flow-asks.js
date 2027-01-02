@@ -21,12 +21,11 @@ const ASK_NOT_FOUND = 'Question not found.'
 const LOAD_FAILED = 'Failed to load the question.'
 const LOAD_FAILED_LOG = 'Failed to load a flow question:'
 
-function parseText(body) {
+function parseText(body, limit = FLOW_LONG_TEXT_MAX_LENGTH) {
   const text = typeof body?.text === 'string' ? body.text.trim() : ''
 
   if (!text) return { error: 'Write an answer.' }
-  if (text.length > FLOW_LONG_TEXT_MAX_LENGTH)
-    return { error: `The answer is too long (max ${FLOW_LONG_TEXT_MAX_LENGTH} characters).` }
+  if (text.length > limit) return { error: `The answer is too long (max ${limit} characters).` }
 
   return { value: text }
 }
@@ -56,7 +55,7 @@ function parseApproval(ask, body) {
   if (!ask.isEditable) return { value: { port: body.answer } }
   if (body.answer === FLOW_NO_PORT && !hasText(body)) return { value: { port: FLOW_NO_PORT } }
 
-  const text = parseText(body)
+  const text = parseText(body, Math.max(FLOW_LONG_TEXT_MAX_LENGTH, ask.text.length))
 
   if (text.error) return text
 

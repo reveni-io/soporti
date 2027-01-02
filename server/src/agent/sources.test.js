@@ -169,6 +169,14 @@ describe('buildSourcePolicy', () => {
     expect(policy.repos).toEqual(['org/repo'])
     expect(policy.unrestricted).toBe(false)
   })
+
+  it('keeps every repository for a list that names none, only when asked to, and still narrows its integrations', () => {
+    const kept = buildSourcePolicy(['integration:notion'], { keepsEveryRepo: true })
+
+    expect(kept).toEqual({ unrestricted: false, everyRepo: true, repos: [], integrations: ['notion'] })
+    expect(buildSourcePolicy(['integration:notion']).everyRepo).toBe(false)
+    expect(buildSourcePolicy(['org/app', 'integration:notion'], { keepsEveryRepo: true }).everyRepo).toBe(false)
+  })
 })
 
 describe('collectConsultedSources', () => {

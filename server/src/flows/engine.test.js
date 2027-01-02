@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { MemorySaver, interrupt } from '@langchain/langgraph'
+import { MemorySaver } from '@langchain/langgraph'
 import {
   FLOW_AGAIN_PORT,
   FLOW_AGENT_BLOCK,
+  FLOW_APPROVAL_BLOCK,
   FLOW_CONDITION_BLOCK,
   FLOW_MAX_BLOCKS,
   FLOW_MAX_LOOP_TIMES,
@@ -13,6 +14,7 @@ import {
   FLOW_RUN_STOPPED,
   FLOW_SLACK_MESSAGE_BLOCK,
   FLOW_SPENT_PORT,
+  FLOW_WAIT_BLOCK,
   FLOW_YES_PORT,
   FLOW_ZENDESK_NOTE_BLOCK,
   FLOW_ZENDESK_TICKETS_BLOCK,
@@ -78,11 +80,11 @@ describe('runFlowGraph', () => {
     expect(result.ending).toBeNull()
     expect(execute).toHaveBeenCalledTimes(5)
     expect(execute.mock.calls).toEqual([
-      [blocks[0], {}],
-      [blocks[1], { ticket: { done: 'a' } }],
-      [blocks[2], { ticket: { done: 'a' }, draft: { done: 'b' } }],
-      [blocks[3], { ticket: { done: 'a' }, draft: { done: 'b' }, review: { done: 'c' } }],
-      [blocks[4], { ticket: { done: 'a' }, draft: { done: 'b' }, review: { done: 'c' }, holds: {} }],
+      [blocks[0], {}, null],
+      [blocks[1], { ticket: { done: 'a' } }, null],
+      [blocks[2], { ticket: { done: 'a' }, draft: { done: 'b' } }, null],
+      [blocks[3], { ticket: { done: 'a' }, draft: { done: 'b' }, review: { done: 'c' } }, null],
+      [blocks[4], { ticket: { done: 'a' }, draft: { done: 'b' }, review: { done: 'c' }, holds: {} }, null],
     ])
   })
 
@@ -130,7 +132,11 @@ describe('runFlowGraph', () => {
     expect(ranBlocks(result)).toBe('abcde')
     expect(execute).toHaveBeenCalledTimes(5)
     expect(execute.mock.calls.filter(([block]) => block.id === 'e')).toHaveLength(1)
-    expect(execute).toHaveBeenLastCalledWith(blocks[4], expect.objectContaining({ draft: { done: 'b' }, holds: {} }))
+    expect(execute).toHaveBeenLastCalledWith(
+      blocks[4],
+      expect.objectContaining({ draft: { done: 'b' }, holds: {} }),
+      null
+    )
   })
 
   it('runs a join that waits for another join once', async () => {
@@ -158,14 +164,15 @@ describe('runFlowGraph', () => {
     expect(ranBlocks(result)).toBe('abcdef')
     expect(execute).toHaveBeenCalledTimes(6)
     expect(execute.mock.calls).toEqual([
-      [blocks[0], {}],
-      [blocks[1], { ticket: { done: 'a' } }],
-      [blocks[2], { ticket: { done: 'a' } }],
-      [blocks[3], { ticket: { done: 'a' } }],
-      [blocks[4], { ticket: { done: 'a' }, draft: { done: 'b' }, review: { done: 'c' }, holds: {} }],
+      [blocks[0], {}, null],
+      [blocks[1], { ticket: { done: 'a' } }, null],
+      [blocks[2], { ticket: { done: 'a' } }, null],
+      [blocks[3], { ticket: { done: 'a' } }, null],
+      [blocks[4], { ticket: { done: 'a' }, draft: { done: 'b' }, review: { done: 'c' }, holds: {} }, null],
       [
         blocks[5],
         { ticket: { done: 'a' }, draft: { done: 'b' }, review: { done: 'c' }, holds: {}, note: { done: 'e' } },
+        null,
       ],
     ])
   })
@@ -538,14 +545,9 @@ describe('runFlowGraph', () => {
         { from: 'd', port: FLOW_NO_PORT, to: 'b', max: 2 },
       ],
     }
-    const execute = vi.fn(async block => {
-      if (block.id === 'c') {
-        return {
-          values: { said: interrupt({ blockId: 'c', text: 'Is it right?' }) },
-          port: FLOW_OUT_PORT,
-          waited: WAITED_MS,
-        }
-      }
+    const execute = vi.fn(async (block, _outputs, resumed) => {
+      if (block.id === 'c' && !resumed) return { ask: { text: 'Is it right?' } }
+      if (block.id === 'c') return { values: { said: resumed.answer }, port: FLOW_OUT_PORT, waited: WAITED_MS }
       if (block.type === FLOW_CONDITION_BLOCK) return { values: {}, port: FLOW_YES_PORT }
 
       return { values: {}, port: FLOW_OUT_PORT }
@@ -568,6 +570,233 @@ describe('runFlowGraph', () => {
       waited: WAITED_MS,
     })
     expect(result.asks).toEqual([])
+  })
+
+  it('keeps running the blocks that do not depend on a block that asks, and runs that block on once answered', async () => {
+    const checkpointer = new MemorySaver()
+    const graph = {
+      blocks: [
+        { id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, title: 'New tickets', ref: 'ticket' },
+        { id: 'w', type: FLOW_WAIT_BLOCK, title: 'Wait a week', ref: 'week' },
+        { id: 'x', type: FLOW_SLACK_MESSAGE_BLOCK, title: 'Remind the team', ref: 'reminder' },
+        { id: 'b', type: FLOW_AGENT_BLOCK, title: 'Write the reply', ref: 'draft' },
+        { id: 'c', type: FLOW_ZENDESK_NOTE_BLOCK, title: 'Leave the reply', ref: 'note' },
+      ],
+      lines: [
+        { from: 'a', port: FLOW_OUT_PORT, to: 'w', max: null },
+        { from: 'w', port: FLOW_OUT_PORT, to: 'x', max: null },
+        { from: 'a', port: FLOW_OUT_PORT, to: 'b', max: null },
+        { from: 'b', port: FLOW_OUT_PORT, to: 'c', max: null },
+      ],
+    }
+    const execute = vi.fn(async (block, _outputs, resumed) => {
+      if (block.id === 'w' && !resumed) return { ask: { text: '' } }
+      if (block.id === 'w') return { values: {}, port: FLOW_OUT_PORT, waited: resumed.answer.waited }
+
+      return { values: { done: block.id }, port: FLOW_OUT_PORT }
+    })
+
+    const paused = await runFlowGraph(graph, { execute, checkpointer, threadId: 'beside' })
+
+    const answers = { [paused.asks[0].interruptId]: { waited: WAITED_MS } }
+
+    const result = await runFlowGraph(graph, { execute, checkpointer, threadId: 'beside', answers })
+
+    expect(ranBlocks(paused)).toBe('abc')
+    expect(paused.ending).toBeNull()
+    expect(paused.asks).toEqual([{ blockId: 'w', text: '', interruptId: expect.any(String) }])
+    expect(ranBlocks(result)).toBe('abcwx')
+    expect(result.steps[3]).toEqual({ blockId: 'w', port: FLOW_OUT_PORT, values: {}, took: 0, waited: WAITED_MS })
+    expect(result.asks).toEqual([])
+    expect(execute).toHaveBeenCalledTimes(6)
+  })
+
+  it('makes a block that joins a way that asks wait for the answer, and runs it once after', async () => {
+    const checkpointer = new MemorySaver()
+    const graph = {
+      blocks: [
+        { id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, title: 'New tickets', ref: 'ticket' },
+        { id: 'p', type: FLOW_APPROVAL_BLOCK, title: 'Is it urgent?', ref: 'urgent' },
+        { id: 'b', type: FLOW_AGENT_BLOCK, title: 'Write the reply', ref: 'draft' },
+        { id: 'j', type: FLOW_SLACK_MESSAGE_BLOCK, title: 'Tell the team', ref: 'slack' },
+      ],
+      lines: [
+        { from: 'a', port: FLOW_OUT_PORT, to: 'p', max: null },
+        { from: 'p', port: FLOW_YES_PORT, to: 'j', max: null },
+        { from: 'a', port: FLOW_OUT_PORT, to: 'b', max: null },
+        { from: 'b', port: FLOW_OUT_PORT, to: 'j', max: null },
+      ],
+    }
+    const execute = vi.fn(async (block, outputs, resumed) => {
+      if (block.id === 'p' && !resumed) return { ask: { text: 'Urgent?' } }
+      if (block.id === 'p') return { values: { text: resumed.answer }, port: FLOW_YES_PORT }
+      if (block.id === 'j')
+        return { values: { said: outputs.urgent.text, reply: outputs.draft.done }, port: FLOW_OUT_PORT }
+
+      return { values: { done: block.id }, port: FLOW_OUT_PORT }
+    })
+
+    const paused = await runFlowGraph(graph, { execute, checkpointer, threadId: 'join-asks' })
+
+    const answers = { [paused.asks[0].interruptId]: 'Yes' }
+
+    const result = await runFlowGraph(graph, { execute, checkpointer, threadId: 'join-asks', answers })
+
+    expect(ranBlocks(paused)).toBe('ab')
+    expect(ranBlocks(result)).toBe('abpj')
+    expect(result.steps[3]).toEqual({ blockId: 'j', port: FLOW_OUT_PORT, values: { said: 'Yes', reply: 'b' }, took: 0 })
+    expect(execute.mock.calls.filter(([block]) => block.id === 'j')).toHaveLength(1)
+  })
+
+  it('runs a block that joined a way that asks once the answer takes the run another way', async () => {
+    const checkpointer = new MemorySaver()
+    const graph = {
+      blocks: [
+        { id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, title: 'New tickets', ref: 'ticket' },
+        { id: 'p', type: FLOW_APPROVAL_BLOCK, title: 'Is it urgent?', ref: 'urgent' },
+        { id: 'x', type: FLOW_ZENDESK_NOTE_BLOCK, title: 'Leave a note', ref: 'note' },
+        { id: 'b', type: FLOW_AGENT_BLOCK, title: 'Write the reply', ref: 'draft' },
+        { id: 'j', type: FLOW_SLACK_MESSAGE_BLOCK, title: 'Tell the team', ref: 'slack' },
+      ],
+      lines: [
+        { from: 'a', port: FLOW_OUT_PORT, to: 'p', max: null },
+        { from: 'p', port: FLOW_YES_PORT, to: 'j', max: null },
+        { from: 'p', port: FLOW_NO_PORT, to: 'x', max: null },
+        { from: 'a', port: FLOW_OUT_PORT, to: 'b', max: null },
+        { from: 'b', port: FLOW_OUT_PORT, to: 'j', max: null },
+      ],
+    }
+    const execute = vi.fn(async (block, _outputs, resumed) => {
+      if (block.id === 'p' && !resumed) return { ask: { text: 'Urgent?' } }
+      if (block.id === 'p') return { values: {}, port: FLOW_NO_PORT }
+
+      return { values: { done: block.id }, port: FLOW_OUT_PORT }
+    })
+
+    const paused = await runFlowGraph(graph, { execute, checkpointer, threadId: 'join-other-way' })
+
+    const answers = { [paused.asks[0].interruptId]: 'No' }
+
+    const result = await runFlowGraph(graph, { execute, checkpointer, threadId: 'join-other-way', answers })
+
+    expect(ranBlocks(paused)).toBe('ab')
+    expect(ranBlocks(result).slice(0, 3)).toBe('abp')
+    expect([...ranBlocks(result).slice(3)].sort()).toEqual(['j', 'x'])
+    expect(execute.mock.calls.filter(([block]) => block.id === 'j')).toHaveLength(1)
+    expect(result.ending).toBeNull()
+  })
+
+  it('keeps what two asks side by side change in one earlier block when both answers come together', async () => {
+    const checkpointer = new MemorySaver()
+    const graph = {
+      blocks: [
+        { id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, title: 'New tickets', ref: 'ticket' },
+        { id: 'd', type: FLOW_AGENT_BLOCK, title: 'Write the reply', ref: 'draft' },
+        { id: 'c', type: FLOW_APPROVAL_BLOCK, title: 'Check the reply', ref: 'check' },
+        { id: 'e', type: FLOW_APPROVAL_BLOCK, title: 'Check the summary', ref: 'brief' },
+        { id: 'f', type: FLOW_ZENDESK_NOTE_BLOCK, title: 'Leave the reply', ref: 'note' },
+        { id: 'g', type: FLOW_SLACK_MESSAGE_BLOCK, title: 'Tell the team', ref: 'slack' },
+      ],
+      lines: [
+        { from: 'a', port: FLOW_OUT_PORT, to: 'd', max: null },
+        { from: 'd', port: FLOW_OUT_PORT, to: 'c', max: null },
+        { from: 'd', port: FLOW_OUT_PORT, to: 'e', max: null },
+        { from: 'c', port: FLOW_YES_PORT, to: 'f', max: null },
+        { from: 'e', port: FLOW_YES_PORT, to: 'g', max: null },
+      ],
+    }
+    const execute = vi.fn(async (block, outputs, resumed) => {
+      if (block.id === 'd') return { values: { reply: 'Hi', summary: 'Long' }, port: FLOW_OUT_PORT }
+      if ((block.id === 'c' || block.id === 'e') && !resumed) return { ask: { text: 'Good?' } }
+      if (block.id === 'c') return { values: {}, port: FLOW_YES_PORT, updates: { draft: { reply: resumed.answer } } }
+      if (block.id === 'e') return { values: {}, port: FLOW_YES_PORT, updates: { draft: { summary: resumed.answer } } }
+
+      return { values: { sent: outputs.draft }, port: FLOW_OUT_PORT }
+    })
+
+    const paused = await runFlowGraph(graph, { execute, checkpointer, threadId: 'two-edits' })
+
+    const [reply, summary] = ['c', 'e'].map(blockId => paused.asks.find(ask => ask.blockId === blockId).interruptId)
+    const answers = { [reply]: 'Hello', [summary]: 'Short' }
+
+    const result = await runFlowGraph(graph, { execute, checkpointer, threadId: 'two-edits', answers })
+
+    expect(paused.asks).toHaveLength(2)
+    expect(result.steps.filter(step => ['f', 'g'].includes(step.blockId)).map(step => step.values)).toEqual([
+      { sent: { reply: 'Hello', summary: 'Short' } },
+      { sent: { reply: 'Hello', summary: 'Short' } },
+    ])
+  })
+
+  it('goes on with each answer as it comes, running each block that asked only once', async () => {
+    const checkpointer = new MemorySaver()
+    const graph = {
+      blocks: [
+        { id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, title: 'New tickets', ref: 'ticket' },
+        { id: 'c', type: FLOW_APPROVAL_BLOCK, title: 'Check the reply', ref: 'check' },
+        { id: 'e', type: FLOW_APPROVAL_BLOCK, title: 'Check the summary', ref: 'brief' },
+        { id: 'f', type: FLOW_ZENDESK_NOTE_BLOCK, title: 'Leave the reply', ref: 'note' },
+        { id: 'g', type: FLOW_SLACK_MESSAGE_BLOCK, title: 'Tell the team', ref: 'slack' },
+      ],
+      lines: [
+        { from: 'a', port: FLOW_OUT_PORT, to: 'c', max: null },
+        { from: 'a', port: FLOW_OUT_PORT, to: 'e', max: null },
+        { from: 'c', port: FLOW_YES_PORT, to: 'f', max: null },
+        { from: 'e', port: FLOW_YES_PORT, to: 'g', max: null },
+      ],
+    }
+    const execute = vi.fn(async (block, _outputs, resumed) => {
+      if (['c', 'e'].includes(block.id) && !resumed) return { ask: { text: 'Good?' } }
+      if (['c', 'e'].includes(block.id)) return { values: {}, port: FLOW_YES_PORT }
+
+      return { values: {}, port: FLOW_OUT_PORT }
+    })
+
+    const paused = await runFlowGraph(graph, { execute, checkpointer, threadId: 'one-by-one' })
+    const [first, second] = ['c', 'e'].map(blockId => paused.asks.find(ask => ask.blockId === blockId).interruptId)
+
+    const halfway = await runFlowGraph(graph, {
+      execute,
+      checkpointer,
+      threadId: 'one-by-one',
+      answers: { [first]: 'yes' },
+    })
+
+    const result = await runFlowGraph(graph, {
+      execute,
+      checkpointer,
+      threadId: 'one-by-one',
+      answers: { [second]: 'yes' },
+    })
+
+    expect(ranBlocks(halfway)).toBe('acf')
+    expect(halfway.asks).toEqual([{ blockId: 'e', text: 'Good?', interruptId: second }])
+    expect(ranBlocks(result)).toBe('acfeg')
+    expect(result.asks).toEqual([])
+  })
+
+  it('runs nothing again when the answers match no block that is waiting', async () => {
+    const checkpointer = new MemorySaver()
+    const graph = {
+      blocks: [
+        { id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, title: 'New tickets', ref: 'ticket' },
+        { id: 'p', type: FLOW_APPROVAL_BLOCK, title: 'Is it urgent?', ref: 'urgent' },
+      ],
+      lines: [{ from: 'a', port: FLOW_OUT_PORT, to: 'p', max: null }],
+    }
+    const execute = vi.fn(async block => {
+      if (block.id === 'p') return { ask: { text: 'Urgent?' } }
+
+      return { values: {}, port: FLOW_OUT_PORT }
+    })
+
+    const paused = await runFlowGraph(graph, { execute, checkpointer, threadId: 'stale' })
+
+    const result = await runFlowGraph(graph, { execute, checkpointer, threadId: 'stale', answers: { gone: 'yes' } })
+
+    expect(execute).toHaveBeenCalledTimes(2)
+    expect(result.asks).toEqual(paused.asks)
+    expect(ranBlocks(result)).toBe('a')
   })
 
   it('keeps on the step that an agent ran out of turns', async () => {
@@ -607,7 +836,7 @@ describe('runFlowGraph', () => {
     expect(result.steps[0].wrappedUp).toBeUndefined()
   })
 
-  it('goes on from where it was saved when it runs again without answers', async () => {
+  it('keeps a block that asks waiting when the run goes on again without answers', async () => {
     const checkpointer = new MemorySaver()
     const graph = {
       blocks: [
@@ -627,18 +856,18 @@ describe('runFlowGraph', () => {
       ],
     }
     const execute = vi.fn(async block => {
-      if (block.id === 'c') interrupt({ blockId: 'c' })
+      if (block.id === 'c') return { ask: { text: 'Is it right?' } }
 
       return { values: {}, port: FLOW_OUT_PORT }
     })
 
-    await runFlowGraph(graph, { execute, checkpointer, threadId: 'again' })
+    const paused = await runFlowGraph(graph, { execute, checkpointer, threadId: 'again' })
 
     const result = await runFlowGraph(graph, { execute, checkpointer, threadId: 'again' })
 
-    expect(result.asks).toHaveLength(1)
-    expect(execute).toHaveBeenCalledTimes(4)
-    expect(execute.mock.calls.map(([block]) => block.id).join('')).toBe('abcc')
+    expect(result.asks).toEqual(paused.asks)
+    expect(execute).toHaveBeenCalledTimes(3)
+    expect(execute.mock.calls.map(([block]) => block.id).join('')).toBe('abc')
   })
 
   it('flags the block that stopped the run, not a block of another line that ended after it', async () => {
@@ -774,9 +1003,9 @@ describe('runFlowGraph', () => {
     expect(ranBlocks(result)).toBe('acde')
     expect(execute).toHaveBeenCalledTimes(3)
     expect(execute.mock.calls).toEqual([
-      [blocks[2], { ticket: { id: '7' } }],
-      [blocks[3], { ticket: { id: '7' }, review: { seen: '7' } }],
-      [blocks[4], { ticket: { id: '7' }, review: { seen: '7' }, holds: {} }],
+      [blocks[2], { ticket: { id: '7' } }, null],
+      [blocks[3], { ticket: { id: '7' }, review: { seen: '7' } }, null],
+      [blocks[4], { ticket: { id: '7' }, review: { seen: '7' }, holds: {} }, null],
     ])
     expect(result.steps[1]).toEqual({
       blockId: 'c',
@@ -804,7 +1033,7 @@ describe('readFlowSteps', () => {
       ],
     }
     const execute = vi.fn(async block => {
-      if (block.id === 'c') return { values: { said: interrupt({ blockId: 'c' }) }, port: FLOW_OUT_PORT }
+      if (block.id === 'c') return { ask: { text: 'Is it right?' } }
 
       return { values: { reply: 'Hi' }, port: FLOW_OUT_PORT }
     })
@@ -842,5 +1071,36 @@ describe('readFlowSteps', () => {
 
     expect(steps.find(step => step.error).pending).toEqual(['e'])
     expect(steps).toEqual(failed.steps)
+  })
+
+  it('counts a block still waiting for its answer among what a failed run left to run', async () => {
+    const checkpointer = new MemorySaver()
+    const graph = {
+      blocks: [
+        { id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, title: 'New tickets', ref: 'ticket' },
+        { id: 'b', type: FLOW_AGENT_BLOCK, title: 'Write the reply', ref: 'draft' },
+        { id: 'p', type: FLOW_APPROVAL_BLOCK, title: 'Is it urgent?', ref: 'urgent' },
+      ],
+      lines: [
+        { from: 'a', port: FLOW_OUT_PORT, to: 'b', max: null },
+        { from: 'a', port: FLOW_OUT_PORT, to: 'p', max: null },
+      ],
+    }
+    const execute = vi.fn(async block => {
+      if (block.id === 'b') throw new Error(SHOPIFY_DOWN)
+      if (block.id === 'p') return { ask: { text: 'Urgent?' } }
+
+      return { values: {}, port: FLOW_OUT_PORT }
+    })
+
+    const failed = await runFlowGraph(graph, { execute, checkpointer, threadId: 'failed-asking' })
+    const steps = await readFlowSteps(graph, { checkpointer, threadId: 'failed-asking' })
+
+    expect(failed.ending).toEqual({
+      status: FLOW_RUN_FAILED,
+      blockId: 'b',
+      reason: `"Write the reply" failed: ${SHOPIFY_DOWN}`,
+    })
+    expect(steps.find(step => step.error).pending).toEqual(['p'])
   })
 })

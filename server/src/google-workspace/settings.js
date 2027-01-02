@@ -67,6 +67,10 @@ async function getConnection(userId) {
   return value
 }
 
+function reconnectError(message) {
+  return Object.assign(new Error(message), { needsReconnect: true })
+}
+
 function clearCaches(userId) {
   connectionCache.delete(userId)
   accessTokenCache.delete(userId)
@@ -118,16 +122,16 @@ async function requestAccessToken(credentials, refreshToken) {
 async function toRefreshError(userId, err) {
   if (err.response?.data?.error !== INVALID_GRANT) {
     console.error('Failed to refresh the Google access token:', err.message)
-    return new Error(REFRESH_FAILED_MESSAGE)
+    return Object.assign(new Error(REFRESH_FAILED_MESSAGE), { isTemporary: true })
   }
 
   await removeGoogleConnection(userId)
-  return new Error(REVOKED_MESSAGE)
+  return reconnectError(REVOKED_MESSAGE)
 }
 
 async function refreshAccessToken(userId) {
   const [credentials, connection] = await Promise.all([getClientCredentials(), getConnection(userId)])
-  if (!credentials || !connection) throw new Error(NOT_CONNECTED_MESSAGE)
+  if (!credentials || !connection) throw reconnectError(NOT_CONNECTED_MESSAGE)
 
   try {
     const { token, expiresAt } = await requestAccessToken(credentials, connection.refreshToken)
@@ -139,7 +143,7 @@ async function refreshAccessToken(userId) {
 }
 
 export async function getGoogleAccessToken(userId) {
-  if (!userId || isImpersonating()) throw new Error(NOT_CONNECTED_MESSAGE)
+  if (!userId || isImpersonating()) throw reconnectError(NOT_CONNECTED_MESSAGE)
 
   const cached = getCachedAccessToken(userId)
   if (cached) return cached

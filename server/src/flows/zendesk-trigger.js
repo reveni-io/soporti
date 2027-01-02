@@ -1,10 +1,8 @@
-import { FLOW_EACH_MESSAGE_MODE, MS_PER_SECOND, ZENDESK_LOOK_BACK_MS } from '../constants.js'
+import { FLOW_EACH_MESSAGE_MODE, MS_PER_SECOND, ZENDESK_LOOK_BACK_MS, ZENDESK_OPEN_STATUSES } from '../constants.js'
 import { findCustomerMessages, isCustomerComment } from '../schedules/zendesk-input.js'
 import { messageIdOf } from '../schedules/input-keys.js'
 import { findComment, getNewestComments, getTicket } from '../zendesk/client.js'
 import { windowStart } from './trigger-window.js'
-
-const OPEN_STATUSES = ['new', 'open', 'pending', 'hold']
 
 const TICKET_KEY_PREFIX = 'ticket:'
 const VIEW_TOO_BIG =
@@ -69,7 +67,7 @@ function wholeSecondOf(date) {
 }
 
 export async function findTicketItems(userId, start, since, { watchedSince = since } = {}) {
-  const settings = { views: [start.values.view], statuses: OPEN_STATUSES }
+  const settings = { views: [start.values.view], statuses: ZENDESK_OPEN_STATUSES }
   const window = { since: wholeSecondOf(windowStart(since, { watchedSince, lookBackMs: ZENDESK_LOOK_BACK_MS })) }
   const { candidates, isTruncated, uncheckedSince } = await findCustomerMessages(userId, settings, window)
   const items = candidates.map(candidate => toItem(candidate, start.values.mode))

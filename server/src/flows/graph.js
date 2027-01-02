@@ -44,6 +44,10 @@ function spentGoesBack(title) {
   return `The way out of "${title}" after its tries cannot go back.`
 }
 
+function reservedRef(ref, title) {
+  return `"${ref}" cannot be the short name of "${title}": Soporti uses that word itself. Pick another.`
+}
+
 export function isStart(block) {
   return findBlock(block.type).kind === FLOW_START_KIND
 }
@@ -63,6 +67,7 @@ function parseBlockShape(raw) {
   if (typeof raw.ref !== 'string' || !FLOW_NAME_RE.test(raw.ref)) {
     return { error: `The short name of "${title}" must use lowercase letters, digits and underscores.` }
   }
+  if (Object.hasOwn(Object.prototype, raw.ref)) return { error: reservedRef(raw.ref, title) }
   if (!Number.isFinite(raw.x) || !Number.isFinite(raw.y)) return { error: `"${title}" needs a place on the canvas.` }
 
   return { value: { id: raw.id, type: raw.type, title, ref: raw.ref, x: raw.x, y: raw.y } }

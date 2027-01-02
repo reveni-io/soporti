@@ -80,6 +80,28 @@ describe('useAnswerAsk', () => {
     expect(onAnswered).not.toHaveBeenCalled()
   })
 
+  it('asks for the question again when it was already answered, and not on other failures', async () => {
+    global.fetch = vi
+      .fn()
+      .mockResolvedValueOnce(respond({ error: 'This question already has an answer.' }, CONFLICT_STATUS))
+      .mockResolvedValueOnce(respond({ error: 'Failed to save your answer.' }, 500))
+
+    const onStale = vi.fn()
+
+    const { result } = renderHook(() => useAnswerAsk({ token: TOKEN, onLogout: vi.fn(), onAnswered: vi.fn(), onStale }))
+
+    await act(() => result.current.answer(ASK_ID, { port: FLOW_YES_PORT }))
+
+    expect(onStale).toHaveBeenCalledTimes(1)
+    expect(onStale).toHaveBeenCalledWith()
+
+    await act(() => result.current.answer(ASK_ID, { port: FLOW_YES_PORT }))
+
+    expect(result.current.error).toBe('Failed to save your answer.')
+    expect(onStale).toHaveBeenCalledTimes(1)
+    expect(global.fetch).toHaveBeenCalledTimes(2)
+  })
+
   it('clears the last error when the person answers again', async () => {
     const ask = { id: ASK_ID, kind: FLOW_ASK_APPROVAL, answer: { port: FLOW_YES_PORT, text: ANSWER_TEXT } }
 

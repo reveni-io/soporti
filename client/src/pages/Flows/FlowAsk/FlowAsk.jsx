@@ -15,7 +15,7 @@ const WROTE = 'wrote'
 const NEXT_PANEL_TITLE = 'When you answer'
 
 export default function FlowAsk({ askId, token, onLogout }) {
-  const { ask, loading, error, setAsk } = useFlowAsk(token, askId, onLogout)
+  const { ask, loading, error, setAsk, reload } = useFlowAsk(token, askId, onLogout)
 
   if (loading) return <p className="flow-ask__muted">Loading...</p>
   if (error) return <p className="alert alert--error flow-ask__notice">{error}</p>
@@ -23,13 +23,15 @@ export default function FlowAsk({ askId, token, onLogout }) {
   return (
     <main className="flow-ask">
       <header>
+        <h1 className="flow-ask__title">{askHeadline(ask)}</h1>
         <p className="flow-ask__muted">
           <Link to={ROUTES.FLOWS}>{ask.flowName}</Link> stopped here on {formatWhen(ask.createdAt)}
         </p>
-        <h1 className="flow-ask__title">{askHeadline(ask)}</h1>
       </header>
-      <AskBody ask={ask} token={token} onLogout={onLogout} onAnswered={setAsk} />
-      {!ask.answer && ask.canDraftAgain && <SendBack ask={ask} token={token} onLogout={onLogout} onAnswered={setAsk} />}
+      <AskBody ask={ask} token={token} onLogout={onLogout} onAnswered={setAsk} onStale={reload} />
+      {!ask.answer && ask.canDraftAgain && (
+        <SendBack ask={ask} token={token} onLogout={onLogout} onAnswered={setAsk} onStale={reload} />
+      )}
       <div className="flow-ask__context">
         {ask.guard && <GuardPanel guard={ask.guard} />}
         <WrotePanel ask={ask} />
@@ -76,11 +78,11 @@ function NextPanel({ next }) {
   )
 }
 
-function AskBody({ ask, token, onLogout, onAnswered }) {
+function AskBody({ ask, token, onLogout, onAnswered, onStale }) {
   if (!ask.answer) {
     return (
       <section className="flow-ask__card" aria-label="Your answer">
-        <AnswerForm ask={ask} token={token} onLogout={onLogout} onAnswered={onAnswered} />
+        <AnswerForm ask={ask} token={token} onLogout={onLogout} onAnswered={onAnswered} onStale={onStale} />
       </section>
     )
   }

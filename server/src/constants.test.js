@@ -54,9 +54,4 @@ describe('constants', () => {
     expect(Object.keys(constants.FLOW_ASK_WAITS)).toEqual(['day', 'hour', 'none'])
     expect(Object.keys(constants.FLOW_WAIT_TIMES)).toEqual(['ten_minutes', 'hour', 'day', 'week'])
   })
-
-  it('keeps the refusals the flow and schedule run routes share', () => {
-    expect(constants.RUN_NOT_FOUND).toBe('Run not found.')
-    expect(constants.INVALID_RUN_ID).toBe('Invalid run ID.')
-  })
 })

@@ -121,8 +121,8 @@ function TestAsk({ test, token, onLogout }) {
   return (
     <aside className="block-inspector" aria-label={FLOW_WAITING_FOR_YOU}>
       <div>
-        <p className="block-inspector__muted">{FLOW_WAITING_FOR_YOU}</p>
         <h2 className="block-inspector__heading">{askHeadline(test.ask)}</h2>
+        <p className="block-inspector__muted">{FLOW_WAITING_FOR_YOU}</p>
       </div>
       <AnswerForm
         key={test.ask.id}

@@ -12,11 +12,11 @@ const APPROVAL_LABEL = 'What goes on. You can change it.'
 const ANSWER_LABEL = 'Your answer'
 const QUESTION_HELP = 'Write it as you would tell a colleague. The next blocks use it as it is.'
 
-export default function AnswerForm({ ask, token, onLogout, onAnswered }) {
+export default function AnswerForm({ ask, token, onLogout, onAnswered, onStale }) {
   const isApproval = ask.kind === FLOW_ASK_APPROVAL
   const canWrite = !isApproval || ask.isEditable
   const [text, setText] = useState(isApproval ? ask.text : '')
-  const { answer: send, isSending, error } = useAnswerAsk({ token, onLogout, onAnswered })
+  const { answer: send, isSending, error } = useAnswerAsk({ token, onLogout, onAnswered, onStale })
   const textId = useId()
 
   function handleAnswer(answer) {
@@ -45,7 +45,7 @@ export default function AnswerForm({ ask, token, onLogout, onAnswered }) {
         {isApproval && (
           <button
             type="button"
-            className="btn btn--primary"
+            className="btn btn--primary btn--sm"
             disabled={isSending}
             onClick={() => handleAnswer({ port: FLOW_YES_PORT })}
           >
@@ -55,7 +55,7 @@ export default function AnswerForm({ ask, token, onLogout, onAnswered }) {
         {isApproval && (
           <button
             type="button"
-            className="btn btn--secondary"
+            className="btn btn--secondary btn--sm"
             disabled={isSending}
             onClick={() => handleAnswer({ port: FLOW_NO_PORT })}
           >
@@ -65,7 +65,7 @@ export default function AnswerForm({ ask, token, onLogout, onAnswered }) {
         {!isApproval && (
           <button
             type="button"
-            className="btn btn--primary"
+            className="btn btn--primary btn--sm"
             disabled={isSending || !text.trim()}
             onClick={() => handleAnswer({})}
           >
@@ -75,7 +75,7 @@ export default function AnswerForm({ ask, token, onLogout, onAnswered }) {
         {!isApproval && (
           <button
             type="button"
-            className="btn btn--secondary"
+            className="btn btn--secondary btn--sm"
             disabled={isSending}
             onClick={() => handleAnswer({ stop: true })}
           >

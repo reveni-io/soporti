@@ -5,9 +5,9 @@ import './SendBack.css'
 
 const FLOW_NOTE_MAX_LENGTH = 1000
 
-export default function SendBack({ ask, token, onLogout, onAnswered }) {
+export default function SendBack({ ask, token, onLogout, onAnswered, onStale }) {
   const [note, setNote] = useState('')
-  const { answer, isSending, error } = useAnswerAsk({ token, onLogout, onAnswered })
+  const { answer, isSending, error } = useAnswerAsk({ token, onLogout, onAnswered, onStale })
   const noteId = useId()
 
   function handleSubmit(event) {
@@ -33,7 +33,7 @@ export default function SendBack({ ask, token, onLogout, onAnswered }) {
           value={note}
           onChange={handleNoteChange}
         />
-        <button type="submit" className="btn btn--secondary" disabled={isSending || !note.trim()}>
+        <button type="submit" className="btn btn--secondary btn--sm" disabled={isSending || !note.trim()}>
           Draft it again
         </button>
       </div>

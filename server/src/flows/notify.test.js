@@ -25,7 +25,7 @@ const { notifyFlowAsk, notifyFlowCannotCheck, notifyFlowEnded, notifyFlowMissed,
 
 const ASK_PATH = `${FLOW_ASKS_PATH}/21`
 const FLOW_PATH = `${FLOWS_PATH}/3`
-const RUNS_PATH = `${FLOW_PATH}/runs`
+const RUN_PATH = `${FLOW_PATH}/runs?run=11`
 
 const FLOW_NAME = 'Urgent tickets'
 const OWNER_SLACK_ID = 'U7'
@@ -138,7 +138,7 @@ describe('notifyFlowEnded', () => {
     findUserById.mockResolvedValue({ id: 7, slackId: OWNER_SLACK_ID, email: OWNER_EMAIL })
   })
 
-  it('tells the owner why the run stopped, with a link to the runs of the flow', async () => {
+  it('tells the owner why the run stopped, with a link to that run', async () => {
     const reason = '"Does it hold?" used all its tries and nothing comes after.'
 
     await notifyFlowEnded({ id: 3, name: FLOW_NAME, userId: 7 }, { runId: 11, status: FLOW_RUN_STOPPED, reason })
@@ -148,13 +148,13 @@ describe('notifyFlowEnded', () => {
     expect(postDirectMessage).toHaveBeenCalledTimes(1)
     expect(postDirectMessage).toHaveBeenCalledWith(
       { slackId: OWNER_SLACK_ID, email: OWNER_EMAIL },
-      `*${FLOW_NAME}* stopped. ${reason}\n${BASE_URL}${RUNS_PATH}`
+      `*${FLOW_NAME}* stopped. ${reason}\n${BASE_URL}${RUN_PATH}`
     )
     expect(notifyUser).toHaveBeenCalledTimes(1)
     expect(notifyUser).toHaveBeenCalledWith(7, {
       title: `${FLOW_NAME} stopped`,
       body: reason,
-      url: RUNS_PATH,
+      url: RUN_PATH,
       tag: 'flow-run-11',
     })
   })
@@ -167,13 +167,13 @@ describe('notifyFlowEnded', () => {
     expect(postDirectMessage).toHaveBeenCalledTimes(1)
     expect(postDirectMessage).toHaveBeenCalledWith(
       { slackId: OWNER_SLACK_ID, email: OWNER_EMAIL },
-      `*${FLOW_NAME}* failed. "Look it up" failed: [redacted] was refused.\n${BASE_URL}${RUNS_PATH}`
+      `*${FLOW_NAME}* failed. "Look it up" failed: [redacted] was refused.\n${BASE_URL}${RUN_PATH}`
     )
     expect(notifyUser).toHaveBeenCalledTimes(1)
     expect(notifyUser).toHaveBeenCalledWith(7, {
       title: `${FLOW_NAME} failed`,
       body: '"Look it up" failed: [redacted] was refused.',
-      url: RUNS_PATH,
+      url: RUN_PATH,
       tag: 'flow-run-11',
     })
   })
@@ -186,13 +186,13 @@ describe('notifyFlowEnded', () => {
     expect(postDirectMessage).toHaveBeenCalledTimes(1)
     expect(postDirectMessage).toHaveBeenCalledWith(
       { slackId: OWNER_SLACK_ID, email: OWNER_EMAIL },
-      `*Urgent [redacted]* failed. Zendesk is down.\n${BASE_URL}${RUNS_PATH}`
+      `*Urgent [redacted]* failed. Zendesk is down.\n${BASE_URL}${RUN_PATH}`
     )
     expect(notifyUser).toHaveBeenCalledTimes(1)
     expect(notifyUser).toHaveBeenCalledWith(7, {
       title: 'Urgent [redacted] failed',
       body: 'Zendesk is down.',
-      url: RUNS_PATH,
+      url: RUN_PATH,
       tag: 'flow-run-11',
     })
   })
@@ -208,7 +208,7 @@ describe('notifyFlowEnded', () => {
     expect(postDirectMessage).toHaveBeenCalledTimes(1)
     expect(postDirectMessage).toHaveBeenCalledWith(
       { slackId: OWNER_SLACK_ID, email: OWNER_EMAIL },
-      `*Urgent (https://evil.example)* failed. "File it" failed: "Open the ticket (https://evil.example)" is not a Shortcut story.\n${BASE_URL}${RUNS_PATH}`
+      `*Urgent (https://evil.example)* failed. "File it" failed: "Open the ticket (https://evil.example)" is not a Shortcut story.\n${BASE_URL}${RUN_PATH}`
     )
   })
 
@@ -228,7 +228,7 @@ describe('notifyFlowEnded', () => {
     expect(notifyUser).toHaveBeenCalledWith(7, {
       title: `${FLOW_NAME} failed`,
       body: 'Slack said no.',
-      url: RUNS_PATH,
+      url: RUN_PATH,
       tag: 'flow-run-11',
     })
 

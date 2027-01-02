@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { answerFlowAsk, isUnauthorized } from '../../../../services/services.js'
+import { answerFlowAsk, isConflict, isUnauthorized } from '../../../../services/services.js'
 
-export function useAnswerAsk({ token, onLogout, onAnswered }) {
+export function useAnswerAsk({ token, onLogout, onAnswered, onStale }) {
   const [isSending, setIsSending] = useState(false)
   const [error, setError] = useState(null)
 
@@ -20,6 +20,8 @@ export function useAnswerAsk({ token, onLogout, onAnswered }) {
       }
 
       setError(err.message)
+
+      if (isConflict(err)) onStale?.()
     } finally {
       setIsSending(false)
     }

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { sql } from 'drizzle-orm'
 import { PgDialect } from 'drizzle-orm/pg-core'
 import {
@@ -85,15 +85,22 @@ const {
   listLastFlowRuns,
   waitFlowRun,
   claimAnsweredFlowRun,
+  claimInterruptedFlowRun,
   releaseFlowRun,
+  renewFlowRunLeases,
   listInterruptedFlowRuns,
-  listWaitingFlowRunIds,
+  listLiveFlowRunIds,
   getFlowRun,
+  stopFlowRun,
   stopLiveFlowTests,
+  stopWaitingFlowRuns,
   markFlowRunContinued,
   clearFlowRunContinued,
   listAnsweredFlowRuns,
 } = await import('./flow-runs.js')
+
+const NOW = new Date('2026-12-21T09:00:00Z')
+const LEASE_END = new Date('2026-12-21T09:02:00Z')
 
 function render(sql) {
   return new PgDialect().sqlToQuery(sql)
@@ -102,10 +109,15 @@ function render(sql) {
 beforeEach(() => {
   queue = []
   calls = []
+  vi.useFakeTimers({ now: NOW, toFake: ['Date'] })
+})
+
+afterEach(() => {
+  vi.useRealTimers()
 })
 
 describe('createItemFlowRun', () => {
-  it('claims the item and inserts its run in one transaction', async () => {
+  it('claims the item and inserts its run in one transaction, leased to this process for a while', async () => {
     const trigger = { id: '48213' }
     const graph = { blocks: [{ id: 'a', ref: 'ticket' }], lines: [] }
     const row = { id: 11, flowId: 3, status: FLOW_RUN_RUNNING, trigger }
@@ -114,7 +126,14 @@ describe('createItemFlowRun', () => {
     expect(await createItemFlowRun(3, 'ticket:48213', { trigger, graph })).toEqual(row)
     expect(calls.map(call => call.op)).toEqual(['tx.insert', 'tx.insert'])
     expect(calls[0].steps.values).toEqual({ flowId: 3, itemKey: 'ticket:48213' })
-    expect(calls[1].steps.values).toEqual({ flowId: 3, status: FLOW_RUN_RUNNING, trigger, graph, isTest: false })
+    expect(calls[1].steps.values).toEqual({
+      flowId: 3,
+      status: FLOW_RUN_RUNNING,
+      trigger,
+      graph,
+      isTest: false,
+      leasedUntil: LEASE_END,
+    })
   })
 
   it('inserts no run when the item was already claimed', async () => {
@@ -128,7 +147,7 @@ describe('createItemFlowRun', () => {
 })
 
 describe('createFlowRun', () => {
-  it('inserts the run of the flow', async () => {
+  it('inserts the run of the flow, leased to this process for a while', async () => {
     const trigger = { id: '48213' }
     const graph = { blocks: [{ id: 'a', ref: 'ticket' }], lines: [] }
     const row = { id: 11, flowId: 3, status: FLOW_RUN_RUNNING, trigger }
@@ -142,6 +161,28 @@ describe('createFlowRun', () => {
       trigger,
       graph,
       isTest: false,
+      start: null,
+      leasedUntil: LEASE_END,
+    })
+  })
+
+  it('keeps the block a run that goes on starts at, so a restart goes on from there', async () => {
+    const trigger = { id: '48213' }
+    const graph = { blocks: [{ id: 'a', ref: 'ticket' }], lines: [] }
+    const start = { blockIds: ['b'], steps: [], outputs: { ticket: trigger } }
+    queue = [[{ id: 12, flowId: 3, status: FLOW_RUN_RUNNING, trigger }]]
+
+    await createFlowRun(3, { status: FLOW_RUN_RUNNING, trigger, graph, start })
+
+    expect(calls.map(call => call.op)).toEqual(['insert'])
+    expect(calls[0].steps.values).toEqual({
+      flowId: 3,
+      status: FLOW_RUN_RUNNING,
+      trigger,
+      graph,
+      isTest: false,
+      start,
+      leasedUntil: LEASE_END,
     })
   })
 
@@ -159,6 +200,8 @@ describe('createFlowRun', () => {
       trigger,
       graph,
       isTest: true,
+      start: null,
+      leasedUntil: LEASE_END,
     })
   })
 })
@@ -386,13 +429,13 @@ describe('releaseFlowRun', () => {
 })
 
 describe('claimAnsweredFlowRun', () => {
-  it('takes a waiting run with an answer to go on with', async () => {
+  it('takes a waiting run with an answer to go on with, leased to this process for a while', async () => {
     const row = { id: 11, flowId: 3, status: FLOW_RUN_RUNNING, trigger: { id: '48213' } }
     queue = [[row]]
 
     expect(await claimAnsweredFlowRun(11)).toEqual(row)
     expect(calls.map(call => call.op)).toEqual(['update', 'select'])
-    expect(calls[0].steps.set).toEqual({ status: FLOW_RUN_RUNNING })
+    expect(calls[0].steps.set).toEqual({ status: FLOW_RUN_RUNNING, leasedUntil: LEASE_END })
   })
 
   it('returns null when another process took it or nobody answered', async () => {
@@ -464,13 +507,14 @@ describe('markFlowRunContinued', () => {
 })
 
 describe('listInterruptedFlowRuns', () => {
-  it('returns the runs still marked as running, with the graph they started with or the flow graph', async () => {
+  it('returns the runs still marked as running that no process renewed the lease of, with the graph and block they started with', async () => {
     const row = {
       id: 11,
       flowId: 3,
       status: FLOW_RUN_RUNNING,
       trigger: { id: '48213' },
       graph: { blocks: [], lines: [] },
+      start: null,
     }
 
     queue = [[row]]
@@ -478,19 +522,52 @@ describe('listInterruptedFlowRuns', () => {
     expect(await listInterruptedFlowRuns()).toEqual([row])
     expect(calls.map(call => call.op)).toEqual(['select'])
     expect(render(calls[0].columns.graph).sql).toBe('coalesce("flow_runs"."graph", "flows"."graph")')
-    expect(render(calls[0].steps.where)).toMatchObject({ sql: '"flow_runs"."status" = $1', params: [FLOW_RUN_RUNNING] })
+    expect(render(sql`${calls[0].columns.start}`).sql).toBe('"flow_runs"."start"')
+    expect(render(calls[0].steps.where)).toMatchObject({
+      sql: '("flow_runs"."status" = $1 and ("flow_runs"."leased_until" is null or "flow_runs"."leased_until" < $2))',
+      params: [FLOW_RUN_RUNNING, NOW.toISOString()],
+    })
   })
 })
 
-describe('listWaitingFlowRunIds', () => {
-  it('returns the ids of the runs of the flow waiting for an answer', async () => {
+describe('claimInterruptedFlowRun', () => {
+  it('takes the lease of a run still marked as running once its lease ran out, so only one process goes on with it', async () => {
+    queue = [[{ id: 11 }], []]
+
+    expect(await claimInterruptedFlowRun(11)).toBe(true)
+    expect(await claimInterruptedFlowRun(11)).toBe(false)
+    expect(calls.map(call => call.op)).toEqual(['update', 'update'])
+    expect(calls[0].steps.set).toEqual({ leasedUntil: LEASE_END })
+    expect(render(calls[0].steps.where)).toMatchObject({
+      sql: '("flow_runs"."id" = $1 and "flow_runs"."status" = $2 and ("flow_runs"."leased_until" is null or "flow_runs"."leased_until" < $3))',
+      params: [11, FLOW_RUN_RUNNING, NOW.toISOString()],
+    })
+  })
+})
+
+describe('renewFlowRunLeases', () => {
+  it('keeps the runs this process is running leased to it, and reaches for nothing when it runs none', async () => {
+    await renewFlowRunLeases([11, 12])
+    await renewFlowRunLeases([])
+
+    expect(calls.map(call => call.op)).toEqual(['update'])
+    expect(calls[0].steps.set).toEqual({ leasedUntil: LEASE_END })
+    expect(render(calls[0].steps.where)).toMatchObject({
+      sql: '("flow_runs"."id" in ($1, $2) and "flow_runs"."status" = $3)',
+      params: [11, 12, FLOW_RUN_RUNNING],
+    })
+  })
+})
+
+describe('listLiveFlowRunIds', () => {
+  it('returns the ids of the runs of the flow still running or waiting for an answer', async () => {
     queue = [[{ id: 11 }, { id: 12 }]]
 
-    expect(await listWaitingFlowRunIds(3, 1)).toEqual([11, 12])
+    expect(await listLiveFlowRunIds(3, 1)).toEqual([11, 12])
     expect(calls.map(call => call.op)).toEqual(['select'])
     expect(render(calls[0].steps.where)).toMatchObject({
-      sql: '("flow_runs"."flow_id" = $1 and "flows"."user_id" = $2 and "flow_runs"."status" = $3)',
-      params: [3, 1, FLOW_RUN_WAITING],
+      sql: '("flow_runs"."flow_id" = $1 and "flows"."user_id" = $2 and "flow_runs"."status" in ($3, $4))',
+      params: [3, 1, FLOW_RUN_RUNNING, FLOW_RUN_WAITING],
     })
   })
 })
@@ -531,6 +608,51 @@ describe('stopLiveFlowTests', () => {
     )
     expect(render(stop.steps.where).params.slice(0, 4)).toEqual([3, true, FLOW_RUN_RUNNING, FLOW_RUN_WAITING])
     expect(render(owned.steps.where)).toMatchObject({ params: [1] })
+  })
+})
+
+describe('stopWaitingFlowRuns', () => {
+  it('stops the runs of the flow waiting for an answer, tests left out, and returns their ids', async () => {
+    queue = [[{ id: 11 }, { id: 12 }]]
+
+    expect(await stopWaitingFlowRuns(3, 1)).toEqual([11, 12])
+
+    const [owned, stop] = calls
+
+    expect(calls.map(call => call.op)).toEqual(['select', 'update'])
+    expect(stop.steps.set).toEqual({
+      status: FLOW_RUN_STOPPED,
+      error: 'You turned the flow off while the run waited.',
+      finishedAt: NOW,
+    })
+    expect(render(stop.steps.where).sql).toBe(
+      '("flow_runs"."flow_id" = $1 and "flow_runs"."is_test" = $2 and "flow_runs"."status" = $3 and exists $4)'
+    )
+    expect(render(stop.steps.where).params.slice(0, 3)).toEqual([3, false, FLOW_RUN_WAITING])
+    expect(render(owned.steps.where)).toMatchObject({ params: [1] })
+  })
+})
+
+describe('stopFlowRun', () => {
+  it('stops a run of the user still running or waiting, and returns it, or null when there is none to stop', async () => {
+    const stopped = { id: 11, flowId: 3, status: FLOW_RUN_STOPPED, trigger: { id: '48213' }, isTest: false }
+    queue = [[stopped], []]
+
+    expect(await stopFlowRun(11, { flowId: 3, userId: 1 })).toEqual(stopped)
+    expect(await stopFlowRun(11, { flowId: 3, userId: 1 })).toBeNull()
+
+    const [owned, stop] = calls
+
+    expect(calls.map(call => call.op)).toEqual(['select', 'update', 'select', 'update'])
+    expect(stop.steps.set).toEqual({ status: FLOW_RUN_STOPPED, error: 'You stopped the run.', finishedAt: NOW })
+    expect(render(stop.steps.where).sql).toBe(
+      '("flow_runs"."id" = $1 and "flow_runs"."flow_id" = $2 and "flow_runs"."is_test" = $3 and "flow_runs"."status" in ($4, $5) and exists $6)'
+    )
+    expect(render(stop.steps.where).params.slice(0, 5)).toEqual([11, 3, false, FLOW_RUN_RUNNING, FLOW_RUN_WAITING])
+    expect(render(owned.steps.where)).toMatchObject({
+      sql: '("flows"."id" = "flow_runs"."flow_id" and "flows"."user_id" = $1)',
+      params: [1],
+    })
   })
 })
 

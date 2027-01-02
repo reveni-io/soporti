@@ -20,7 +20,7 @@ export default function ImportFlow({ isBusy, onImport }) {
 
   return (
     <>
-      <button type="button" className="btn btn--secondary" disabled={isBusy} onClick={handleOpen}>
+      <button type="button" className="btn btn--secondary btn--sm" disabled={isBusy} onClick={handleOpen}>
         Import JSON
       </button>
       {isOpen && (
@@ -39,7 +39,7 @@ export default function ImportFlow({ isBusy, onImport }) {
               onChange={handleTextChange}
             />
             {error && <p className="alert alert--error">{error}</p>}
-            <button type="submit" className="btn btn--primary import-flow__submit" disabled={!text.trim()}>
+            <button type="submit" className="btn btn--primary btn--sm import-flow__submit" disabled={!text.trim()}>
               Import
             </button>
           </form>

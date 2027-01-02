@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import {
   FLOW_AGENT_BLOCK,
   FLOW_CONDITION_BLOCK,
@@ -12,12 +12,14 @@ import {
   FLOW_RUN_FAILED,
   FLOW_RUN_LABELS,
   FLOW_RUN_RUNNING,
+  FLOW_RUN_STOPPED,
   FLOW_RUN_WAITING,
   FLOW_SLACK_MESSAGE_BLOCK,
   FLOW_YES_PORT,
   FLOW_ZENDESK_TICKETS_BLOCK,
 } from '../../../constants.js'
-import { flowRunPath } from '../block-catalog.js'
+import { ROUTES } from '../../../router/constants.js'
+import { flowRunPath, flowRunsPath } from '../block-catalog.js'
 import FlowRuns from './FlowRuns.jsx'
 
 vi.mock('@xyflow/react', async () => {
@@ -62,6 +64,7 @@ vi.mock('@xyflow/react', async () => {
 })
 
 const RUNS_URL_RE = /\/api\/flows\/3\/runs$/
+const STOP_URL_RE = /\/api\/flows\/3\/runs\/6\/stop$/
 const TRIAGE_RE = /Triage/
 const CHARGED_TWICE_RE = /Charged twice/
 const ORDER_BROKEN_RE = /My order arrived broken/
@@ -69,6 +72,7 @@ const IS_IT_URGENT_RE = /Is it urgent\?/
 const SAVED_IN_ANOTHER_TAB_RE = /Tickets saved in another tab/
 const TELL_THE_TEAM_RE = /Tell the team/
 const TICKETS_AS_THEY_WERE_RE = /Tickets as they were/
+const FIND_THE_BUG_RE = /Find the bug/
 
 const GO_ON = 'Go on from this block'
 const LOADING = 'Loading...'
@@ -84,6 +88,7 @@ const GET_RUNS = 'GET /api/flows/3/runs'
 const GET_INTEGRATIONS = 'GET /api/integrations'
 const POST_RUN = 'POST /api/flows/3/runs'
 const POST_GO_ON = 'POST /api/flows/3/runs/7/go-on'
+const POST_STOP = 'POST /api/flows/3/runs/6/stop'
 
 function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
@@ -366,6 +371,178 @@ describe('FlowRuns', () => {
     expect(posts).toHaveLength(1)
     expect(posts[0][0]).toMatch(RUNS_URL_RE)
     expect(JSON.parse(posts[0][1].body)).toEqual({ ticket: '48209' })
+  })
+
+  it('stops a waiting run and shows it as stopped', async () => {
+    const flow = {
+      id: 3,
+      name: 'Urgent tickets to Slack',
+      graph: { blocks: [{ id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, title: 'New tickets' }], lines: [] },
+    }
+    const waiting = {
+      id: 6,
+      status: FLOW_RUN_WAITING,
+      isTest: false,
+      error: null,
+      trigger: { subject: 'Size question' },
+      steps: [{ blockId: 'a', port: FLOW_OUT_PORT, values: { subject: 'Size question' } }],
+      waitingAt: [],
+      startedAt: '2026-12-18T11:00:00.000Z',
+    }
+    const stopped = { ...waiting, status: FLOW_RUN_STOPPED }
+    let runs = [waiting]
+
+    mockApi({
+      [GET_FLOW]: respond({ flow }),
+      [GET_RUNS]: () => respond({ graph: flow.graph, runs }),
+      [POST_STOP]: () => {
+        runs = [stopped]
+
+        return respond({ run: stopped })
+      },
+    })
+
+    render(
+      <MemoryRouter>
+        <FlowRuns flowId={3} token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Stop the run' }))
+
+    const steps = screen.getByRole('region', { name: STEPS })
+
+    expect(await within(steps).findByText(FLOW_RUN_LABELS[FLOW_RUN_STOPPED])).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Stop the run' })).toBeNull()
+
+    const posts = global.fetch.mock.calls.filter(([, options]) => options?.method === 'POST')
+
+    expect(posts).toHaveLength(1)
+    expect(posts[0][0]).toMatch(STOP_URL_RE)
+    expect(posts[0][1]).toEqual({ method: 'POST', headers: { Authorization: 'Bearer tok' } })
+  })
+
+  it('stays on the page you moved to when a run you started comes back', async () => {
+    const flow = {
+      id: 3,
+      name: 'Urgent tickets to Slack',
+      graph: { blocks: [{ id: 'a', type: FLOW_ZENDESK_TICKETS_BLOCK, title: 'New tickets' }], lines: [] },
+    }
+    const started = {
+      id: 12,
+      status: FLOW_RUN_RUNNING,
+      error: null,
+      trigger: { subject: 'Size question' },
+      steps: [],
+      startedAt: '2026-12-18T11:00:00.000Z',
+    }
+    let runs = []
+    let finishRun
+
+    mockApi({
+      [GET_FLOW]: respond({ flow }),
+      [GET_RUNS]: () => respond({ graph: flow.graph, runs }),
+      [POST_RUN]: () => {
+        return new Promise(resolve => {
+          finishRun = () => resolve(respond({ run: started }, 202))
+        })
+      },
+    })
+
+    render(
+      <MemoryRouter initialEntries={[flowRunsPath(3)]}>
+        <Routes>
+          <Route path={ROUTES.FLOW_RUNS} element={<FlowRuns flowId={3} token="tok" onLogout={vi.fn()} />} />
+          <Route path={ROUTES.FLOW} element={<p>The editor</p>} />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Zendesk ticket' }), '48209')
+    await userEvent.click(screen.getByRole('button', { name: 'Run now' }))
+    await userEvent.click(screen.getByRole('link', { name: 'Editor' }))
+
+    runs = [started]
+
+    await act(async () => {
+      finishRun()
+      await new Promise(resolve => setTimeout(resolve, 0))
+    })
+
+    const runLoads = global.fetch.mock.calls.filter(
+      ([url, options]) => options.method === 'GET' && RUNS_URL_RE.test(url)
+    )
+
+    expect(screen.getByText('The editor')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Size question' })).toBeNull()
+    expect(runLoads).toHaveLength(2)
+  })
+
+  it('names what an agent given a list still reads: every repo unless it names some, and the sources nobody can turn off', async () => {
+    const flow = {
+      id: 3,
+      name: 'Urgent tickets to Slack',
+      graph: {
+        blocks: [
+          {
+            id: 'b',
+            type: FLOW_AGENT_BLOCK,
+            title: 'Triage',
+            values: { sources: [`${FLOW_INTEGRATION_PREFIX}notion`] },
+          },
+          {
+            id: 'c',
+            type: FLOW_AGENT_BLOCK,
+            title: 'Find the bug',
+            values: {
+              sources: ['reveni-io/backend', `${FLOW_INTEGRATION_PREFIX}notion`, `${FLOW_INTEGRATION_PREFIX}sentry`],
+            },
+          },
+        ],
+        lines: [],
+      },
+    }
+    const done = {
+      id: 8,
+      status: FLOW_RUN_DONE,
+      error: null,
+      trigger: { subject: 'My order arrived broken' },
+      steps: [
+        { blockId: 'b', port: FLOW_OUT_PORT, values: { summary: 'Two items missing.' } },
+        { blockId: 'c', port: FLOW_OUT_PORT, values: { cause: 'A race.' } },
+      ],
+      startedAt: '2026-12-18T11:00:00.000Z',
+    }
+
+    mockApi({
+      [GET_FLOW]: respond({ flow }),
+      [GET_RUNS]: respond({ graph: flow.graph, runs: [done] }),
+      [GET_INTEGRATIONS]: respond({
+        integrations: [
+          { id: 'github', name: 'GitHub', selectable: false },
+          { id: 'notion', name: 'Notion', selectable: true },
+          { id: 'shopify', name: 'Shopify', selectable: true },
+          { id: 'shortcut', name: 'Shortcut', selectable: false },
+          { id: 'sentry', name: 'Sentry', selectable: false },
+          { id: 'web-search', name: 'Web search', selectable: false },
+        ],
+      }),
+    })
+
+    render(
+      <MemoryRouter>
+        <FlowRuns flowId={3} token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+
+    const steps = await screen.findByRole('region', { name: STEPS })
+    const detail = screen.getByRole('complementary', { name: BLOCK_DETAILS })
+
+    expect(await within(detail).findByText('Notion, GitHub, Shortcut, Sentry, Web search')).toBeInTheDocument()
+
+    await userEvent.click(within(steps).getByRole('button', { name: FIND_THE_BUG_RE }))
+
+    expect(within(detail).getByText('reveni-io/backend, Notion, Sentry, Shortcut, Web search')).toBeInTheDocument()
   })
 
   it('names every source an agent that was given none could read', async () => {

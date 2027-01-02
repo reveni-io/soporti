@@ -143,10 +143,19 @@ function tellOnlyYou(respond, text) {
   return respond({ response_type: 'ephemeral', replace_original: false, text })
 }
 
+async function describeRecorded(ask) {
+  const current = (await getFlowAsk(ask.id, ask.userId)) ?? ask
+  const said = ANSWERED[current.answer?.port]
+
+  if (said) return `*${shown(ask.flowName)}*: ${said}`
+
+  return findAnswerRefusal(current) ?? ALREADY_ANSWERED
+}
+
 async function saveAnswer(ask, port) {
   const answered = await answerFlowAsk(ask.id, ask.userId, ask.isEditable ? { port, text: ask.text } : { port })
 
-  if (!answered) return findAnswerRefusal(ask) ?? ALREADY_ANSWERED
+  if (!answered) return describeRecorded(ask)
 
   continueAnsweredRun({ id: ask.runId, flowId: ask.flowId, graph: ask.graph, isTest: ask.isTest })
 

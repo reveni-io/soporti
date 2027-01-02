@@ -121,7 +121,7 @@ export default function FlowWorkbench({ flow, token, onLogout }) {
           />
         </FlowCanvas>
         <BlockInspector
-          key={selected?.id}
+          key={testing.test?.ask?.id ?? selected?.id}
           block={selected}
           graph={drawing.graph}
           sources={sources}

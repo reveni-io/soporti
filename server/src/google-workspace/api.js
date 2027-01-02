@@ -40,8 +40,12 @@ function isTemporaryFailure(failure) {
   return isRateLimited(failure) || failure.status >= SERVER_ERROR_STATUS
 }
 
-function requestError(message, { isTemporary, cause = undefined }) {
-  return Object.assign(new Error(message, { cause }), { isTemporary })
+function isReconnectFailure({ status, reason }) {
+  return status === 401 || SCOPE_REASONS.has(reason)
+}
+
+function requestError(message, { isTemporary, needsReconnect = false, cause = undefined }) {
+  return Object.assign(new Error(message, { cause }), { isTemporary, needsReconnect })
 }
 
 function describeFailure(service, failure) {
@@ -156,7 +160,12 @@ export async function googleRequest(
     result = await sendAuthorized(userId, url, options)
   }
 
-  if (!result.ok) throw requestError(describeFailure(service, result), { isTemporary: isTemporaryFailure(result) })
+  if (!result.ok) {
+    throw requestError(describeFailure(service, result), {
+      isTemporary: isTemporaryFailure(result),
+      needsReconnect: isReconnectFailure(result),
+    })
+  }
 
   return result.data
 }
