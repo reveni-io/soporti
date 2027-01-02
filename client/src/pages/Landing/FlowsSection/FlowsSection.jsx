@@ -19,12 +19,12 @@ const POINTS = [
   {
     icon: 'check',
     title: 'A person says yes',
-    text: 'Ask someone for a yes or ask them a question. The flow waits, even for days, tells them in Slack, with Yes and No right there when the whole text fits, and on their devices, and goes on with their answer, also after a restart. Not happy with what the agent right before it wrote? Send it back with a note. Or just wait a day and go on.',
+    text: 'Ask someone for a yes or ask them a question. The flow waits, even for days, while the blocks that do not need the answer keep going. It tells them in Slack, with Yes and No right there when the whole text fits, and on their devices, and goes on with their answer, also after a restart. Not happy with what the agent right before it wrote? Send it back with a note. Or just wait a day and go on.',
   },
   {
     icon: 'clock',
     title: 'Every run, step by step',
-    text: 'Test it on a sample ticket first: it sends nothing and you answer its pauses right there. Then run it by hand or turn it on. Each run shows on the drawing where it waits, stopped or failed, what every block got, read and gave, goes on from the block that failed once you fix it, and the list tells you which flow last failed.',
+    text: 'Test it on a sample ticket first: it sends nothing and you answer its pauses right there. Then run it by hand or turn it on, and stop a run that should not go on. Each run shows on the drawing where it waits, stopped or failed, what every block got, read and gave, goes on from the block that failed once you fix it, and the list tells you which flow last failed.',
   },
 ]
 

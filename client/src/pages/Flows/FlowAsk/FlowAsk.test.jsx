@@ -122,6 +122,50 @@ describe('FlowAsk', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('The flow goes on with your answer.')
   })
 
+  it('shows the answer given elsewhere when the question was already answered', async () => {
+    const ask = {
+      id: 5,
+      runId: 11,
+      kind: FLOW_ASK_QUESTION,
+      title: 'Ask the team',
+      text: 'Which plan?',
+      isEditable: false,
+      answer: null,
+      flowName: 'Legal reply, checked',
+      createdAt: CREATED,
+      expiresAt: null,
+      flowId: null,
+      wrote: null,
+      next: [],
+      canDraftAgain: false,
+    }
+    let stored = ask
+
+    global.fetch = vi.fn().mockImplementation((url, options = {}) => {
+      if (options.method !== 'POST') return Promise.resolve(respond({ ask: stored }))
+
+      stored = { ...ask, answer: { text: 'Pro plan' } }
+
+      return Promise.resolve(respond({ error: 'This question already has an answer.' }, 409))
+    })
+
+    render(
+      <MemoryRouter>
+        <FlowAsk askId={5} token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Your answer' }), 'Basic')
+    await userEvent.click(screen.getByRole('button', { name: 'Answer and go on' }))
+
+    const loads = global.fetch.mock.calls.filter(([url, options]) => options.method === 'GET' && ASK_URL_RE.test(url))
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Pro plan')
+    expect(screen.queryByRole('button', { name: 'Answer and go on' })).toBeNull()
+    expect(postedBodies()).toEqual([{ text: 'Basic' }])
+    expect(loads).toHaveLength(2)
+  })
+
   it('sends a draft back with a note, and shows what the customer wrote and the run', async () => {
     const ask = {
       id: 5,

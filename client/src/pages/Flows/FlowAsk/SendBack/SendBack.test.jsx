@@ -50,7 +50,7 @@ describe('SendBack', () => {
     expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ answer: FLOW_AGAIN_PORT, note: NOTE })
   })
 
-  it('says why the draft could not go back', async () => {
+  it('says why the draft could not go back, and asks for the question again once it has an answer', async () => {
     const ask = {
       id: 5,
       kind: FLOW_ASK_APPROVAL,
@@ -62,10 +62,14 @@ describe('SendBack', () => {
 
     global.fetch = vi.fn().mockResolvedValue(respond({ error: ANSWERED }, CONFLICT_STATUS))
 
-    render(<SendBack ask={ask} token="tok" onLogout={vi.fn()} onAnswered={vi.fn()} />)
+    const onStale = vi.fn()
+
+    render(<SendBack ask={ask} token="tok" onLogout={vi.fn()} onAnswered={vi.fn()} onStale={onStale} />)
 
     await userEvent.type(screen.getByRole('textbox', { name: SEND_BACK }), `${NOTE}{Enter}`)
 
     expect(await screen.findByText(ANSWERED)).toBeInTheDocument()
+    expect(onStale).toHaveBeenCalledTimes(1)
+    expect(onStale).toHaveBeenCalledWith()
   })
 })

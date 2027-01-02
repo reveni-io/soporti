@@ -475,6 +475,40 @@ describe('registerFlowAskActions', () => {
     expect(respond).toHaveBeenCalledWith({ replace_original: true, text: ALREADY_ANSWERED_TEXT })
   })
 
+  it('shows the answer that counted when a second press loses to the first one', async () => {
+    const [, handler] = captureHandler()
+    const ask = {
+      id: 21,
+      runId: 11,
+      userId: 9,
+      kind: FLOW_APPROVAL_BLOCK,
+      title: 'You say yes',
+      text: 'We will delete it.\nWithin 30 days.',
+      isEditable: false,
+      flowId: 3,
+      isTest: false,
+      graph: { blocks: [], lines: [] },
+      flowName: 'Legal reply',
+    }
+
+    findUserByEmail.mockResolvedValue({ id: 9 })
+    getFlowAsk
+      .mockResolvedValueOnce(ask)
+      .mockResolvedValueOnce({ ...ask, answeredAt: new Date(), answer: { port: FLOW_YES_PORT } })
+    answerFlowAsk.mockResolvedValue(null)
+
+    const { respond } = await click(handler, { port: FLOW_NO_PORT })
+
+    expect(getFlowAsk).toHaveBeenCalledTimes(2)
+    expect(getFlowAsk).toHaveBeenLastCalledWith(21, 9)
+    expect(continueAnsweredRun).not.toHaveBeenCalled()
+    expect(respond).toHaveBeenCalledTimes(1)
+    expect(respond).toHaveBeenCalledWith({
+      replace_original: true,
+      text: '*Legal reply*: You said yes. The flow goes on through Yes.',
+    })
+  })
+
   it('says the run ended when the button is pressed after it ended without an answer', async () => {
     const [, handler] = captureHandler()
     const answeredAt = new Date(Date.now() - MS_PER_SECOND)

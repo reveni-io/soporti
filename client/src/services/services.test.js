@@ -142,6 +142,7 @@ import {
   runFlow,
   setFlowEnabled,
   shareFlowTemplate,
+  stopFlowRun,
   stopFlowTest,
   testFlow,
   updateFlow,
@@ -240,6 +241,14 @@ const FLOW_ENDPOINTS = [
     method: 'POST',
     body: undefined,
     errorMessage: 'Failed to go on with the run',
+  },
+  {
+    name: 'stops a run',
+    call: token => stopFlowRun(token, 3, 8),
+    path: '/api/flows/3/runs/8/stop',
+    method: 'POST',
+    body: undefined,
+    errorMessage: 'Failed to stop the run',
   },
   {
     name: 'runs a flow on a ticket',

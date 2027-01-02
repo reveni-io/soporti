@@ -16,6 +16,7 @@ import {
 import {
   FLOW_AGENT_BLOCK,
   FLOW_CONDITION_BLOCK,
+  FLOW_MAX_LINES,
   FLOW_NO_PORT,
   FLOW_OUT_PORT,
   FLOW_SCHEDULE_BLOCK,
@@ -264,6 +265,18 @@ describe('canConnect', () => {
 
     expect(canConnect(withNext, lines, { source: 'c', sourceHandle: FLOW_SPENT_PORT, target: 'b' })).toBe(false)
     expect(canConnect(withNext, lines, { source: 'c', sourceHandle: FLOW_SPENT_PORT, target: 'd' })).toBe(true)
+  })
+  it('draws no more lines once the flow has as many as the server takes', () => {
+    const agent = { id: 'b', type: FLOW_AGENT_BLOCK, title: AGENT_TITLE, ref: 'agent', x: 328, y: 200, values: {} }
+    const check = { id: 'c', type: FLOW_CONDITION_BLOCK, title: CHECK_TITLE, ref: 'check', x: 608, y: 200, values: {} }
+    const nodes = [agent, check].map(toNode)
+    const others = Array.from({ length: FLOW_MAX_LINES }, (_, at) => {
+      return { from: `x${at}`, port: FLOW_OUT_PORT, to: `y${at}`, max: null }
+    })
+    const connection = { source: 'b', sourceHandle: FLOW_OUT_PORT, target: 'c' }
+
+    expect(canConnect(nodes, others.slice(1), connection)).toBe(true)
+    expect(canConnect(nodes, others, connection)).toBe(false)
   })
 })
 

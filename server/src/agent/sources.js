@@ -23,12 +23,14 @@ export function isYoloMode(selectedSources) {
 
 export const INTEGRATION_PREFIX = 'integration:'
 
-export function buildSourcePolicy(selectedSources) {
+export function buildSourcePolicy(selectedSources, { keepsEveryRepo = false } = {}) {
   const list = Array.isArray(selectedSources) ? selectedSources.filter(s => typeof s === 'string') : []
   const unrestricted = list.length === 0 || list.includes(YOLO_SOURCE)
   const repos = list.filter(s => s !== YOLO_SOURCE && !s.startsWith(INTEGRATION_PREFIX))
   const integrations = list.filter(s => s.startsWith(INTEGRATION_PREFIX)).map(s => s.slice(INTEGRATION_PREFIX.length))
-  return { unrestricted, repos, integrations }
+  const everyRepo = keepsEveryRepo && repos.length === 0
+
+  return { unrestricted, everyRepo, repos, integrations }
 }
 
 const REPO_TOOLS = new Set([

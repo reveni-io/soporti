@@ -135,6 +135,35 @@ describe('AdminFlowTemplates', () => {
     expect(callsTo('DELETE', templatePath)[0][1]).toEqual({ method: 'DELETE', headers: AUTH_HEADERS })
   })
 
+  it('keeps the list and the share form when the list fails to load again after sharing', async () => {
+    const graph = { blocks: [{ id: 'a', type: FLOW_GMAIL_EMAILS_BLOCK }], lines: [] }
+    const template = { id: 'a1b2c3d4', name: TEMPLATE_NAME, about: TEMPLATE_USE, graph }
+    const flow = { id: 3, name: OTHER_FLOW, graph }
+    let templatesResponse = respond({ templates: [template] })
+
+    mockApi({
+      [`GET ${FLOW_TEMPLATES_PATH}`]: () => templatesResponse,
+      [`GET ${FLOWS_PATH}`]: respond({ flows: [flow] }),
+      [`POST ${ADMIN_FLOW_TEMPLATES_PATH}`]: () => {
+        templatesResponse = respond({ error: TEMPLATES_FAILED }, 500)
+
+        return respond({ template: { ...template, id: 'ffffffff', name: OTHER_FLOW, about: OTHER_USE } }, 201)
+      },
+    })
+
+    render(<AdminFlowTemplates token={TOKEN} onLogout={vi.fn()} />)
+
+    await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Flow to share' }), OTHER_FLOW)
+    await userEvent.type(screen.getByRole('textbox', { name: 'What it does' }), OTHER_USE)
+    await userEvent.click(screen.getByRole('button', { name: 'Share with everyone' }))
+
+    expect(await screen.findByText(TEMPLATES_FAILED)).toBeInTheDocument()
+    expect(screen.getByRole('cell', { name: TEMPLATE_USE })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Share with everyone' })).toBeInTheDocument()
+    expect(callsTo('GET', FLOW_TEMPLATES_PATH)).toHaveLength(2)
+    expect(callsTo('GET', FLOW_TEMPLATES_PATH)[1][1]).toEqual({ method: 'GET', headers: AUTH_HEADERS })
+  })
+
   it('says when nothing is shared and you have no flow to share, or when the list cannot be loaded', async () => {
     mockApi({
       [`GET ${FLOW_TEMPLATES_PATH}`]: respond({ templates: [] }),

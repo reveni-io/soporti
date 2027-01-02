@@ -262,10 +262,10 @@ describe('getGoogleAccessToken', () => {
     expect(requestAccessToken).toHaveBeenCalledTimes(2)
   })
 
-  it('throws a not-connected error when the user has no connection', async () => {
+  it('throws a not-connected error that asks to reconnect when the user has no connection', async () => {
     getGoogleConnection.mockResolvedValue(null)
 
-    await expect(getGoogleAccessToken(7)).rejects.toThrow(NOT_CONNECTED)
+    await expect(getGoogleAccessToken(7)).rejects.toMatchObject({ message: NOT_CONNECTED, needsReconnect: true })
     expect(requestAccessToken).not.toHaveBeenCalled()
   })
 
@@ -282,15 +282,18 @@ describe('getGoogleAccessToken', () => {
     expect(requestAccessToken).toHaveBeenCalledTimes(1)
   })
 
-  it('throws a not-connected error without a user', async () => {
-    await expect(getGoogleAccessToken(undefined)).rejects.toThrow(NOT_CONNECTED)
+  it('throws a not-connected error that asks to reconnect without a user', async () => {
+    await expect(getGoogleAccessToken(undefined)).rejects.toMatchObject({
+      message: NOT_CONNECTED,
+      needsReconnect: true,
+    })
     expect(getGoogleConnection).not.toHaveBeenCalled()
   })
 
   it('deletes the connection and asks to reconnect when Google revoked the grant', async () => {
     requestAccessToken.mockRejectedValue(invalidGrant())
 
-    await expect(getGoogleAccessToken(7)).rejects.toThrow(REVOKED)
+    await expect(getGoogleAccessToken(7)).rejects.toMatchObject({ message: REVOKED, needsReconnect: true })
     expect(deleteGoogleConnection).toHaveBeenCalledTimes(1)
     expect(deleteGoogleConnection).toHaveBeenCalledWith(7)
 
@@ -298,7 +301,7 @@ describe('getGoogleAccessToken', () => {
     expect(await isGmailConfigured(7)).toBe(false)
   })
 
-  it('throws a plain error and keeps the connection on any other failure, without logging the token', async () => {
+  it('throws a temporary error and keeps the connection on any other failure, without logging the token', async () => {
     const failure = Object.assign(new Error('socket hang up'), { config: { data: `refresh_token=${REFRESH_TOKEN}` } })
     requestAccessToken.mockRejectedValue(failure)
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -306,6 +309,8 @@ describe('getGoogleAccessToken', () => {
     const err = await getGoogleAccessToken(7).catch(error => error)
 
     expect(err.message).toBe('Google did not refresh the access token. Try again in a moment.')
+    expect(err.isTemporary).toBe(true)
+    expect(err.needsReconnect).toBeUndefined()
     expect(err.config).toBeUndefined()
     expect(deleteGoogleConnection).not.toHaveBeenCalled()
     expect(JSON.stringify(consoleError.mock.calls)).not.toContain(REFRESH_TOKEN)

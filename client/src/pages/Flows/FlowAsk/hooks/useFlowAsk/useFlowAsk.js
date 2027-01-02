@@ -4,11 +4,11 @@ import { useAuthedConfig } from '../../../../../hooks/useAuthedConfig/useAuthedC
 
 export function useFlowAsk(token, askId, onLogout) {
   const fetchAsk = useCallback(authToken => getFlowAsk(authToken, askId), [askId])
-  const { config, error, patchConfig } = useAuthedConfig(fetchAsk, token, onLogout)
+  const { config, error, patchConfig, reload } = useAuthedConfig(fetchAsk, token, onLogout)
 
   function setAsk(ask) {
     patchConfig({ ask })
   }
 
-  return { ask: config?.ask ?? null, loading: !config && !error, error, setAsk }
+  return { ask: config?.ask ?? null, loading: !config && !error, error, setAsk, reload }
 }

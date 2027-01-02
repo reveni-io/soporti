@@ -6,6 +6,7 @@ import { useFlowRuns } from './hooks/useFlowRuns/useFlowRuns.js'
 import { useRunSelection } from './hooks/useRunSelection/useRunSelection.js'
 import GoOn from './GoOn/GoOn.jsx'
 import RunNow from './RunNow/RunNow.jsx'
+import StopRun from './StopRun/StopRun.jsx'
 import RunBody from './RunBody/RunBody.jsx'
 import { describeRunning } from '../run-summary.js'
 import './FlowRuns.css'
@@ -52,6 +53,9 @@ export default function FlowRuns({ flowId, token, onLogout }) {
         onPickStep={selection.handleStepPick}
         onPickBlock={selection.handleBlockPick}
       >
+        {run && (
+          <StopRun key={run.id} flowId={flow.id} run={run} token={token} onLogout={onLogout} onStopped={reload} />
+        )}
         {run && (
           <GoOn
             key={run.id}

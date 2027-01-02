@@ -18,10 +18,12 @@ import {
   getFlowRun,
   listFlowRuns,
   listLastFlowRuns,
-  listWaitingFlowRunIds,
+  listLiveFlowRunIds,
   clearFlowRunContinued,
   markFlowRunContinued,
+  stopFlowRun,
   stopLiveFlowTests,
+  stopWaitingFlowRuns,
 } from '../db/flow-runs.js'
 import { createFlow, deleteFlow, getFlow, listFlows, setFlowEnabled, updateFlow } from '../db/flows.js'
 import { NoEmailMatchError } from '../flows/gmail-trigger.js'
@@ -51,6 +53,7 @@ const FLOW_SAVED_ELSEWHERE =
   'This flow was saved from another tab or device at the same time. Reload the page to see that version, or make another change here to replace it.'
 
 const ALREADY_WENT_ON = 'This run already went on from that block: open the newer run.'
+const RUN_ALREADY_ENDED = 'This run already ended, so there is nothing to stop.'
 const FLOW_BUSY = `This flow already has ${FLOW_MAX_RUNNING} runs at work. Run it again when one of them ends.`
 const FLOW_BUSY_TESTING = `This flow already has ${FLOW_MAX_TESTING} tests at work. Test it again when one of them ends.`
 const TOO_MANY_FLOWS = `You can have up to ${FLOW_MAX_PER_USER} flows. Delete one you no longer use to make another.`
@@ -107,6 +110,18 @@ async function stopTests(flowId, userId) {
   await forgetFlowRuns(await stopLiveFlowTests(flowId, userId))
 }
 
+async function stopWaitingRuns(flowId, userId) {
+  await forgetFlowRuns(await stopWaitingFlowRuns(flowId, userId))
+}
+
+async function stopRun(runId, owner) {
+  const run = await stopFlowRun(runId, owner)
+
+  if (run) await forgetFlowRuns([run.id])
+
+  return run
+}
+
 async function startTest(flow, { userId, trigger }) {
   await stopTests(flow.id, userId)
 
@@ -149,11 +164,15 @@ function isOutage(err) {
   return isServerDown || err.isTemporary === true || err.name === 'AbortError' || err instanceof TypeError
 }
 
+function isToldAsIs(err) {
+  return err.needsReconnect === true || err instanceof NoEmailMatchError || err instanceof TicketReferenceError
+}
+
 async function readManualTrigger(source, { userId, ticket, start }) {
   try {
     return { trigger: await source.readManual(userId, ticket, start) }
   } catch (err) {
-    if (err instanceof NoEmailMatchError || err instanceof TicketReferenceError) return { unreadable: err.message }
+    if (isToldAsIs(err)) return { unreadable: err.message }
     if (isOutage(err)) throw err
 
     console.error('Failed to read what starts a flow run:', err)
@@ -305,6 +324,7 @@ router.patch('/:id', refuseWhileImpersonating, async (req, res) => {
     const checkedGraph = enabled ? flow.graph : null
     const updated = await setFlowEnabled(req.flowId, req.user.id, { enabled, checkedGraph })
 
+    if (updated && !enabled) await stopWaitingRuns(req.flowId, req.user.id)
     if (updated) return res.json({ flow: updated })
     if (checkedGraph && (await getFlow(req.flowId, req.user.id))) return res.status(409).json({ error: FLOW_CHANGED })
 
@@ -388,6 +408,25 @@ router.post('/:id/runs/:runId/go-on', refuseWhileImpersonating, async (req, res)
   }
 })
 
+router.post('/:id/runs/:runId/stop', refuseWhileImpersonating, async (req, res) => {
+  const { error, value: runId } = parseRunId(req.params.runId, INVALID_RUN_ID)
+
+  if (error) return res.status(400).json({ error })
+
+  try {
+    const owner = { flowId: req.flowId, userId: req.user.id }
+    const run = await stopRun(runId, owner)
+
+    if (run) return res.json({ run })
+    if (await getFlowRun(runId, { ...owner, isTest: false })) return res.status(409).json({ error: RUN_ALREADY_ENDED })
+
+    res.status(404).json({ error: RUN_NOT_FOUND })
+  } catch (err) {
+    console.error('Failed to stop a flow run:', err)
+    res.status(500).json({ error: 'Failed to stop the run.' })
+  }
+})
+
 router.post('/:id/tests', refuseWhileImpersonating, async (req, res) => {
   const { error, value: sample } = parseSample(req.body)
 
@@ -447,12 +486,12 @@ router.delete('/:id/tests', refuseWhileImpersonating, async (req, res) => {
 
 router.delete('/:id', refuseWhileImpersonating, async (req, res) => {
   try {
-    const waiting = await listWaitingFlowRunIds(req.flowId, req.user.id)
+    const live = await listLiveFlowRunIds(req.flowId, req.user.id)
     const isDeleted = await deleteFlow(req.flowId, req.user.id)
 
     if (!isDeleted) return res.status(404).json({ error: FLOW_NOT_FOUND })
 
-    await forgetFlowRuns(waiting)
+    await forgetFlowRuns(live)
 
     res.json({ ok: true })
   } catch (err) {

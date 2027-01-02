@@ -329,6 +329,23 @@ describe('createAgent', () => {
     expect(agent.instructions).toContain('Repository tools are not available')
   })
 
+  it('keeps every repository beside the integrations of a list that names no repository when asked to', async () => {
+    isNotionConfigured.mockResolvedValue(true)
+
+    const agent = await createAgent(['integration:notion'], 'support', { keepsEveryRepo: true })
+
+    expect(buildAgentTools).toHaveBeenCalledTimes(1)
+    expect(buildAgentTools.mock.calls[0][0]).toEqual({
+      unrestricted: false,
+      everyRepo: true,
+      repos: [],
+      integrations: ['notion'],
+    })
+    expect(agent.instructions).toContain('## How to explore code')
+    expect(agent.instructions).toContain('Use list_repos first to see what is available.')
+    expect(agent.instructions).not.toContain('Repository tools are not available')
+  })
+
   it('omits the section and instructions of a selected integration that is not configured', async () => {
     const agent = await createAgent(['integration:notion'], 'support')
 
@@ -1166,6 +1183,23 @@ describe('createAgent with subagents', () => {
 
     expect(agent.instructions).not.toContain('## Specialists')
     expect(agent.tools).toEqual(toolList())
+  })
+
+  it('builds an agent with no tools, and instructions that name none, when the run has none', async () => {
+    isNotionConfigured.mockResolvedValue(true)
+    listEnabledSubagents.mockResolvedValue([subagentRow()])
+
+    const agent = await createAgent([], 'support', { unattended: true, hasNoTools: true, userId: 7 })
+
+    expect(agent.tools).toEqual([])
+    expect(buildAgentTools).not.toHaveBeenCalled()
+    expect(listEnabledSubagents).not.toHaveBeenCalled()
+    expect(agent.instructions).not.toContain('## How to explore code')
+    expect(agent.instructions).not.toContain('list_repos')
+    expect(agent.instructions).not.toContain('## Specialists')
+    expect(agent.instructions).not.toContain('they belong to a specialist agent')
+    expect(agent.instructions).not.toContain('## Notion integration')
+    expect(agent.instructions).toContain('## Current context\n\nToday is ')
   })
 
   it('appends one tool per subagent, after the parent tools', async () => {

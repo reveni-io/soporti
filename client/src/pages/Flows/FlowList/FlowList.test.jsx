@@ -210,6 +210,48 @@ describe('FlowList', () => {
     expect(await screen.findByText('Failed asks.')).toBeInTheDocument()
   })
 
+  it('takes a yes answered elsewhere off the list once the server says it already has an answer', async () => {
+    const createdAt = '2026-12-18T17:20:00.000Z'
+    const approval = {
+      id: 5,
+      kind: FLOW_ASK_APPROVAL,
+      title: 'Send this reply?',
+      text: 'Hi',
+      flowName: 'Legal',
+      createdAt,
+    }
+    let asks = [approval]
+
+    mockApi({
+      [GET_FLOWS_ROUTE]: respond({ flows: [] }),
+      [GET_ASKS_ROUTE]: () => respond({ asks }),
+      'POST /api/flow-asks/5/answer': () => {
+        asks = []
+
+        return respond({ error: 'This question already has an answer.' }, 409)
+      },
+    })
+
+    render(
+      <MemoryRouter>
+        <FlowList token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Yes' }))
+
+    await waitFor(() => expect(screen.queryByRole('region', { name: FLOW_WAITING_FOR_YOU })).toBeNull())
+
+    const loads = global.fetch.mock.calls.filter(([url, options]) => {
+      return options.method === 'GET' && new URL(url, 'http://localhost').pathname === '/api/flow-asks'
+    })
+    const posts = global.fetch.mock.calls.filter(([, options]) => options.method === 'POST')
+
+    expect(loads).toHaveLength(2)
+    expect(posts).toHaveLength(1)
+    expect(JSON.parse(posts[0][1].body)).toEqual({ answer: FLOW_YES_PORT, text: 'Hi' })
+  })
+
   it('says when there are no flows yet, and when they cannot be loaded', async () => {
     mockApi({ [GET_FLOWS_ROUTE]: respond({ flows: [] }) })
 

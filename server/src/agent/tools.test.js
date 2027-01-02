@@ -868,6 +868,15 @@ describe('buildAgentTools', () => {
     expect(names(tools)).toEqual([...names(allTools), ...TIME_TOOL_NAMES])
   })
 
+  it('gives every repository tool, but only the integrations picked, to a list that keeps every repository', async () => {
+    const { buildSourcePolicy } = await import('./sources.js')
+    const policy = buildSourcePolicy(['integration:notion'], { keepsEveryRepo: true })
+
+    const tools = buildAgentTools(policy, { notionConfigured: true, slackConfigured: true })
+
+    expect(names(tools)).toEqual([...names(allTools), 'search_notion_pages', 'get_notion_page', ...TIME_TOOL_NAMES])
+  })
+
   it('registers render_artifact alongside the restricted repo tools, since a panel is available either way', () => {
     const tools = buildAgentTools(
       { unrestricted: false, repos: ['org/app'], integrations: [] },

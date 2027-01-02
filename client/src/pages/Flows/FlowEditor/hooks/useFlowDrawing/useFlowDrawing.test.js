@@ -76,6 +76,74 @@ describe('useFlowDrawing', () => {
     expect(result.current.canUndo).toBe(true)
   })
 
+  it('closes the palette opened from the way out after the tries once the line back is removed', async () => {
+    const start = {
+      id: 'a',
+      type: FLOW_ZENDESK_TICKETS_BLOCK,
+      title: 'New tickets',
+      ref: 'ticket',
+      x: 48,
+      y: 200,
+      values: {},
+    }
+    const agent = { id: 'b', type: FLOW_AGENT_BLOCK, title: 'Triage', ref: 'triage', x: 328, y: 200, values: {} }
+    const check = { id: 'c', type: FLOW_CONDITION_BLOCK, title: 'Holds?', ref: 'check', x: 608, y: 200, values: {} }
+    const back = { from: 'c', port: FLOW_NO_PORT, to: 'b', max: 2 }
+    const lines = [
+      { from: 'a', port: FLOW_OUT_PORT, to: 'b', max: null },
+      { from: 'b', port: FLOW_OUT_PORT, to: 'c', max: null },
+      back,
+    ]
+
+    const { result } = renderHook(() => useFlowDrawing({ blocks: [start, agent, check], lines }))
+
+    await act(() => result.current.setPalette({ from: 'c', port: FLOW_SPENT_PORT }))
+
+    expect(result.current.palette).toEqual({ from: 'c', port: FLOW_SPENT_PORT })
+
+    await act(() => result.current.handleLineRemove(back))
+
+    expect(result.current.palette).toBeNull()
+
+    await act(() => result.current.handleAdd(FLOW_SLACK_MESSAGE_BLOCK))
+
+    expect(result.current.graph.lines).toEqual(lines.slice(0, 2))
+  })
+
+  it('never keeps a way out after the tries drawn from a block with no line back', async () => {
+    const agent = { id: 'b', type: FLOW_AGENT_BLOCK, title: 'Triage', ref: 'triage', x: 328, y: 200, values: {} }
+    const check = { id: 'c', type: FLOW_CONDITION_BLOCK, title: 'Holds?', ref: 'check', x: 608, y: 200, values: {} }
+    const lines = [{ from: 'b', port: FLOW_OUT_PORT, to: 'c', max: null }]
+
+    const { result } = renderHook(() => useFlowDrawing({ blocks: [agent, check], lines }))
+
+    await act(() => result.current.handleConnect({ source: 'c', sourceHandle: FLOW_SPENT_PORT, target: 'b' }))
+
+    expect(result.current.graph.lines).toEqual(lines)
+  })
+
+  it('gives a new block an id no block had while the editor was open', async () => {
+    const start = {
+      id: 'a',
+      type: FLOW_ZENDESK_TICKETS_BLOCK,
+      title: 'New tickets',
+      ref: 'ticket',
+      x: 48,
+      y: 200,
+      values: {},
+    }
+    const agent = { id: 'b', type: FLOW_AGENT_BLOCK, title: 'Triage', ref: 'triage', x: 328, y: 200, values: {} }
+
+    const { result } = renderHook(() => useFlowDrawing({ blocks: [start, agent], lines: [] }))
+
+    await act(() => result.current.handleBlockRemove('b'))
+    await act(() => result.current.handleAdd(FLOW_AGENT_BLOCK))
+    await act(() => result.current.handleUndo())
+    await act(() => result.current.handleAdd(FLOW_SLACK_MESSAGE_BLOCK))
+
+    expect(result.current.graph.blocks.map(block => block.id)).toEqual(['a', 'b3'])
+  })
+
   it('undoes each drag of the same block on its own', async () => {
     const start = {
       id: 'a',

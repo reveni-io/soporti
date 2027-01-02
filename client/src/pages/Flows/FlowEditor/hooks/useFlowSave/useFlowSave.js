@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { FLOW_KEEPALIVE_MAX_BYTES, FLOW_SAVE_DELAY_MS } from '../../../../../constants.js'
-import { isConflict, isTemporaryFailure, isUnauthorized, updateFlow } from '../../../../../services/services.js'
+import { isConflict, isUnauthorized, updateFlow } from '../../../../../services/services.js'
 import { forgetUnsavedDraft, keepUnsavedDraft } from '../../unsaved-drafts.js'
 
 const SAVED = { isSaving: false, error: null }
 const SAVING = { isSaving: true, error: null }
+
+const FORBIDDEN_STATUS = 403
+const NOT_FOUND_STATUS = 404
+const DROPPED_ON_CLOSE_STATUSES = [FORBIDDEN_STATUS, NOT_FOUND_STATUS]
 
 function keepRefused({ savedRef, refusedRef }, { flowId, draft }) {
   return err => {
@@ -54,6 +58,10 @@ async function writeUntilSaved(token, flowId, refs) {
 
     if (written && isMountedRef.current) callbacksRef.current.onSaved?.(written, { isTurnedOff })
   }
+}
+
+function isKeptOnClose(err) {
+  return !isConflict(err) && !DROPPED_ON_CLOSE_STATUSES.includes(err.status)
 }
 
 function keepUnsentDraft(flowId, { pendingRef, savedAtRef }) {
@@ -173,7 +181,7 @@ export function useFlowSave({ token, flowId, draft, savedAt, isUnsaved = false, 
           return
         }
 
-        if (isTemporaryFailure(err)) keepUnsentDraft(flowId, { pendingRef, savedAtRef })
+        if (isKeptOnClose(err)) keepUnsentDraft(flowId, { pendingRef, savedAtRef })
       })
     }
   }, [flush, flowId])

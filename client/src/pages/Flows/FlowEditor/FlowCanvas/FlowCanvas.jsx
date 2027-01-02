@@ -25,7 +25,12 @@ export default function FlowCanvas({
   onPick,
   children,
 }) {
-  const { lines, shownNodes, shownEdges, hasStart, targets } = useCanvasView({ nodes, edges, marks, palette })
+  const { lines, shownNodes, shownEdges, hasStart, isBlockFull, isLineFull, targets } = useCanvasView({
+    nodes,
+    edges,
+    marks,
+    palette,
+  })
 
   function handleConnectEnd(_event, connection) {
     const opened = paletteFromDrop(connection)
@@ -63,7 +68,7 @@ export default function FlowCanvas({
       {nodes.length === 0 && <p className="flow-canvas__empty">Add the block that starts the flow.</p>}
       <button
         type="button"
-        className="btn btn--secondary flow-canvas__add"
+        className="btn btn--secondary btn--sm flow-canvas__add"
         aria-expanded={Boolean(palette)}
         onClick={handleTogglePalette}
       >
@@ -74,6 +79,8 @@ export default function FlowCanvas({
         <BlockPalette
           isNext={Boolean(palette.from)}
           hasStart={hasStart}
+          isBlockFull={isBlockFull}
+          isLineFull={isLineFull}
           targets={targets}
           onAdd={onAdd}
           onPick={onPick}

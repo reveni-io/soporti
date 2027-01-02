@@ -1,6 +1,6 @@
 .block-palette {
   position: absolute;
-  top: calc(var(--sp4) + var(--sp12));
+  top: calc(var(--sp12) + var(--sp1));
   left: var(--sp4);
   z-index: 6;
   display: flex;
@@ -16,6 +16,10 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+}
+
+.block-palette__limit {
+  color: var(--text-secondary);
 }
 
 .block-palette__group {

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { act, renderHook } from '@testing-library/react'
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { act, renderHook, screen } from '@testing-library/react'
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { FLOW_ID_PARAM, ROUTES } from '../../../../../router/constants.js'
 import { useFlowActions } from './useFlowActions.js'
 
@@ -24,8 +24,27 @@ function RouterWrapper({ children }) {
   )
 }
 
+function CurrentPath() {
+  return <p>{useLocation().pathname}</p>
+}
+
+function EditorOnlyWrapper({ children }) {
+  return (
+    <MemoryRouter initialEntries={[ROUTES.FLOW.replace(FLOW_ID_PARAM, '3')]}>
+      <Routes>
+        <Route path={ROUTES.FLOW} element={children} />
+        <Route path="*" element={<CurrentPath />} />
+      </Routes>
+    </MemoryRouter>
+  )
+}
+
 function useActionsAndPath(options) {
   return { ...useFlowActions(options), path: useLocation().pathname }
+}
+
+function useActionsAndNavigate(options) {
+  return { ...useFlowActions(options), navigate: useNavigate() }
 }
 
 beforeEach(() => {
@@ -140,5 +159,40 @@ describe('useFlowActions', () => {
     })
     expect(result.current.path).toBe(ROUTES.FLOWS)
     expect(result.current.isDeleting).toBe(false)
+  })
+
+  it('stays on the page you moved to when a delete started in the editor comes back', async () => {
+    const flow = { id: 3, enabled: false }
+    const runsPath = ROUTES.FLOW_RUNS.replace(FLOW_ID_PARAM, '3')
+    let answerDelete
+
+    global.fetch = vi.fn().mockReturnValue(
+      new Promise(resolve => {
+        answerDelete = resolve
+      })
+    )
+
+    const { result } = renderHook(() => useActionsAndNavigate({ flow, token: 'tok' }), {
+      wrapper: EditorOnlyWrapper,
+    })
+
+    let removing
+
+    act(() => {
+      removing = result.current.handleRemove()
+    })
+    act(() => result.current.navigate(runsPath))
+
+    await act(async () => {
+      answerDelete(respond({ ok: true }))
+      await removing
+    })
+
+    expect(screen.getByText(runsPath)).toBeInTheDocument()
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(global.fetch).toHaveBeenCalledWith(expect.stringMatching(FLOW_URL_RE), {
+      method: 'DELETE',
+      headers: { Authorization: AUTHORIZATION },
+    })
   })
 })

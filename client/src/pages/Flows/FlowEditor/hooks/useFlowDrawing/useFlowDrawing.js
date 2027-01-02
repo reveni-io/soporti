@@ -1,24 +1,38 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { applyEdgeChanges, useEdgesState, useNodesState } from '@xyflow/react'
-import { connectLine, createBlock, dropLooseLines, toEdge, toGraph, toNode, withTries } from '../../../flow-graph.js'
+import {
+  connectLine,
+  createBlock,
+  dropLooseLines,
+  portsOf,
+  toEdge,
+  toGraph,
+  toNode,
+  withTries,
+} from '../../../flow-graph.js'
 import { startTypeOf } from '../../../block-catalog.js'
 import { useGraphHistory } from '../useGraphHistory/useGraphHistory.js'
 import { FLOW_CHANGE_KEY_PREFIX } from '../../../../../constants.js'
 
 const MOVE_KEY_PREFIX = 'move:'
 
-function livePalette(palette, nodes) {
+function livePalette(palette, graph) {
   if (!palette?.from) return palette
 
-  return nodes.some(node => node.id === palette.from) ? palette : null
+  const block = graph.blocks.find(other => other.id === palette.from)
+  const hasPort =
+    block && portsOf(block, { lines: graph.lines, isSelected: true }).some(port => port.id === palette.port)
+
+  return hasPort ? palette : null
 }
 
 export function useFlowDrawing(initialGraph) {
   const [openedPalette, setPalette] = useState(null)
   const [nodes, setNodes, onNodesChange] = useNodesState(initialGraph.blocks.map(toNode))
   const [edges, setEdges] = useEdgesState(initialGraph.lines.map(toEdge))
-  const palette = livePalette(openedPalette, nodes)
+  const usedIdsRef = useRef(new Set(initialGraph.blocks.map(block => block.id)))
   const graph = toGraph(nodes, edges)
+  const palette = livePalette(openedPalette, graph)
   const selected = nodes.find(node => node.selected)?.data.block ?? null
   const history = useGraphHistory({ nodes, edges, setNodes, setEdges })
 
@@ -27,15 +41,16 @@ export function useFlowDrawing(initialGraph) {
   }
 
   function addLine(connection) {
-    setEdges(current => [...current, toEdge(connectLine(graph.lines, connection))])
+    setEdges(current => dropLooseLines([...current, toEdge(connectLine(graph.lines, connection))]))
   }
 
   function handleAdd(type) {
     history.remember()
 
     const from = palette?.from ? palette : null
-    const block = createBlock(type, graph, from)
+    const block = createBlock(type, graph, from, usedIdsRef.current)
 
+    usedIdsRef.current.add(block.id)
     setNodes(current => [...current.map(node => ({ ...node, selected: false })), { ...toNode(block), selected: true }])
     if (from) addLine({ source: from.from, sourceHandle: from.port, target: block.id })
     setPalette(null)

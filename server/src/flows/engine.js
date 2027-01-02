@@ -1,4 +1,4 @@
-import { Annotation, Command, END, START, StateGraph, isGraphInterrupt } from '@langchain/langgraph'
+import { Annotation, END, START, StateGraph } from '@langchain/langgraph'
 import { FLOW_AGAIN_PORT, FLOW_RUN_FAILED, FLOW_RUN_STOPPED, FLOW_SPENT_PORT } from '../constants.js'
 import { isStart } from './graph.js'
 
@@ -6,9 +6,10 @@ const RECURSION_MARGIN = 2
 const QUEUED_BEFORE_START = -1
 const NEVER_RAN = -1
 const NODE_PREFIX = 'block-'
+const CHANGES_KEY = '_changes'
 
 const FLOW_STATE = Annotation.Root({
-  outputs: Annotation({ reducer: merge, default: () => ({}) }),
+  outputs: Annotation({ reducer: mergeOutputs, default: () => ({}) }),
   tries: Annotation({ reducer: merge, default: () => ({}) }),
   next: Annotation({ reducer: merge, default: () => ({}) }),
   queuedAt: Annotation({ reducer: merge, default: () => ({}) }),
@@ -16,10 +17,19 @@ const FLOW_STATE = Annotation.Root({
   steps: Annotation({ reducer: append, default: () => [] }),
   ending: Annotation({ reducer: keepFirst, default: () => null }),
   from: Annotation({ reducer: keepFirst, default: () => null }),
+  parked: Annotation({ reducer: merge, default: () => ({}) }),
+  resumed: Annotation({ reducer: merge, default: () => ({}) }),
+  held: Annotation({ reducer: merge, default: () => ({}) }),
 })
 
 function merge(current, update) {
   return { ...current, ...update }
+}
+
+function mergeOutputs(current, { [CHANGES_KEY]: changes = {}, ...given }) {
+  const changed = Object.entries(changes).map(([key, fields]) => [key, { ...current[key], ...fields }])
+
+  return { ...current, ...Object.fromEntries(changed), ...given }
 }
 
 function append(current, update) {
@@ -82,15 +92,23 @@ function stopAt(block, { status, step, reason }) {
   }
 }
 
+function idsOf(map) {
+  return Object.keys(map).filter(key => map[key])
+}
+
 function startFrom(startId) {
   return function route(state) {
+    const resumed = idsOf(state.resumed)
+
+    if (resumed.length > 0) return [...resumed, ...idsOf(state.held)].map(nodeName)
+
     return (state.from ?? [startId]).map(nodeName)
   }
 }
 
 function goBackTo(block, { values, updates, goTo }) {
   return {
-    outputs: { ...updates, [block.ref]: values },
+    outputs: { [CHANGES_KEY]: updates, [block.ref]: values },
     next: { [block.id]: [goTo] },
     steps: [{ blockId: block.id, port: FLOW_AGAIN_PORT, values }],
   }
@@ -105,7 +123,7 @@ function followResult(block, result, { lines, tries }) {
   const route = chooseNext(lines, { blockId: block.id, port, tries })
 
   return {
-    outputs: { ...updates, [block.ref]: values },
+    outputs: { [CHANGES_KEY]: updates, [block.ref]: values },
     tries: route.tries,
     next: { [block.id]: route.targets },
     steps: [{ blockId: block.id, port: route.leftBy, values, got: result.got }],
@@ -123,6 +141,18 @@ function isPending({ queuedAt, ranAt }, blockId) {
   return blockId in queuedAt && queuedAt[blockId] >= (ranAt[blockId] ?? NEVER_RAN)
 }
 
+function isParked(state, blockId) {
+  return Boolean(state.parked[blockId])
+}
+
+function isOnItsWay(state, blockId) {
+  return isPending(state, blockId) || (isParked(state, blockId) && Boolean(state.resumed[blockId]))
+}
+
+function isLeftToRun(state, blockId) {
+  return isPending(state, blockId) || isParked(state, blockId)
+}
+
 function stepOf(config) {
   return config?.metadata?.langgraph_step ?? 0
 }
@@ -133,20 +163,52 @@ function withQueue(update, { block, step }) {
   return { ...update, queuedAt: queued, ranAt: { [block.id]: step } }
 }
 
-async function runOnce(block, { state, lines, execute }) {
+function parkAt(block, { ask, step }) {
+  return {
+    next: { [block.id]: [] },
+    steps: [],
+    parked: { [block.id]: { ...ask, blockId: block.id, id: `${block.id}-${step}` } },
+  }
+}
+
+function settle(block, result, { state, lines, step }) {
+  if (result.ask) return parkAt(block, { ask: result.ask, step })
+
+  return followResult(block, result, { lines, tries: state.tries })
+}
+
+async function runOnce(block, { state, lines, execute, step }) {
   const startedAt = Date.now()
+  const resumed = state.resumed[block.id] ?? null
 
   try {
-    const result = await execute(block, state.outputs)
+    const result = await execute(block, state.outputs, resumed)
 
-    return timed(followResult(block, result, { lines, tries: state.tries }), { startedAt, result })
+    return timed(settle(block, result, { state, lines, step }), { startedAt, result })
   } catch (err) {
-    if (isGraphInterrupt(err)) throw err
-
     const reason = failedReason(block, err)
 
     return timed(stopAt(block, { status: FLOW_RUN_FAILED, step: { error: err.message }, reason }), { startedAt })
   }
+}
+
+function waitForUpstream(state, { block, upstream, step }) {
+  if (upstream.some(blockId => isOnItsWay(state, blockId))) {
+    return { next: { [block.id]: [block.id] }, queuedAt: { [block.id]: step }, held: { [block.id]: false } }
+  }
+  if (upstream.some(blockId => isParked(state, blockId))) {
+    return { next: { [block.id]: [] }, queuedAt: { [block.id]: step }, held: { [block.id]: true } }
+  }
+
+  return null
+}
+
+function withMarksCleared(update, { block, state }) {
+  const cleared = { ...update, held: { [block.id]: false } }
+
+  if (!state.resumed[block.id]) return cleared
+
+  return { ...cleared, resumed: { [block.id]: null }, parked: { [block.id]: null } }
 }
 
 function buildNode(block, { lines, execute, upstream }) {
@@ -154,11 +216,14 @@ function buildNode(block, { lines, execute, upstream }) {
     const step = stepOf(config)
 
     if (state.ending) return { next: { [block.id]: [] } }
-    if (upstream.some(blockId => isPending(state, blockId))) {
-      return { next: { [block.id]: [block.id] }, queuedAt: { [block.id]: step } }
-    }
 
-    return withQueue(await runOnce(block, { state, lines, execute }), { block, step })
+    const waiting = waitForUpstream(state, { block, upstream, step })
+
+    if (waiting) return waiting
+
+    const update = await runOnce(block, { state, lines, execute, step })
+
+    return withMarksCleared(withQueue(update, { block, step }), { block, state })
   }
 }
 
@@ -240,14 +305,29 @@ function startInput(lines, start) {
   }
 }
 
-async function chooseInput(app, config, { answers, start, lines }) {
-  if (answers) return new Command({ resume: answers })
+function resumeInput(values, answers) {
+  const parked = Object.entries(values.parked ?? {}).filter(([, ask]) => ask && ask.id in answers)
 
+  if (parked.length === 0) return null
+
+  return {
+    resumed: Object.fromEntries(parked.map(([blockId, ask]) => [blockId, { answer: answers[ask.id], asked: ask }])),
+  }
+}
+
+async function chooseInput(app, config, { answers, start, lines }) {
   const saved = await app.getState(config)
 
+  if (answers) return resumeInput(saved.values, answers)
   if (saved.createdAt) return null
 
   return startInput(lines, start)
+}
+
+function asksOf(state) {
+  return Object.values(state.parked ?? {})
+    .filter(Boolean)
+    .map(({ id, ...ask }) => ({ ...ask, interruptId: id }))
 }
 
 function withPending(state, graph) {
@@ -255,7 +335,7 @@ function withPending(state, graph) {
 
   if (ending?.status !== FLOW_RUN_FAILED) return steps
 
-  const pending = graph.blocks.map(block => block.id).filter(id => id !== ending.blockId && isPending(state, id))
+  const pending = graph.blocks.map(block => block.id).filter(id => id !== ending.blockId && isLeftToRun(state, id))
   const failed = steps.findLast(step => step.blockId === ending.blockId && step.error)
 
   if (pending.length === 0 || !failed) return steps
@@ -288,7 +368,5 @@ export async function runFlowGraph(graph, { execute, checkpointer, threadId, ans
   const app = buildFlowGraph(graph, { execute, checkpointer })
   const config = { configurable: { thread_id: threadId }, recursionLimit: recursionLimitOf(graph) }
   const state = await app.invoke(await chooseInput(app, config, { answers, start, lines: graph.lines }), config)
-  const asks = (state.__interrupt__ ?? []).map(({ id, value }) => ({ ...value, interruptId: id }))
-
-  return { steps: withStop(withPending(state, graph), state.ending), ending: state.ending, asks }
+  return { steps: withStop(withPending(state, graph), state.ending), ending: state.ending, asks: asksOf(state) }
 }

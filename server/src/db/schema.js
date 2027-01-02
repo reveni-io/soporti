@@ -205,6 +205,8 @@ export const flowRuns = pgTable(
     startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
     finishedAt: timestamp('finished_at', { withTimezone: true }),
     continuedAt: timestamp('continued_at', { withTimezone: true }),
+    start: jsonb('start'),
+    leasedUntil: timestamp('leased_until', { withTimezone: true }),
   },
   table => [index('flow_runs_flow_idx').on(table.flowId, table.startedAt)]
 )
@@ -233,10 +235,12 @@ export const flowAsks = pgTable(
     notifiedAt: timestamp('notified_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  table => [
-    uniqueIndex('flow_asks_run_interrupt_idx').on(table.runId, table.interruptId),
-    index('flow_asks_user_idx').on(table.userId, table.answeredAt),
-  ]
+  table => {
+    return [
+      uniqueIndex('flow_asks_run_interrupt_idx').on(table.runId, table.interruptId),
+      index('flow_asks_user_idx').on(table.userId, table.answeredAt),
+    ]
+  }
 )
 
 export const flowItems = pgTable(

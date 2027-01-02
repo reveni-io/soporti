@@ -1898,6 +1898,14 @@ export function goOnFlowRun(token, flowId, runId) {
   })
 }
 
+export function stopFlowRun(token, flowId, runId) {
+  return request(`/api/flows/${flowId}/runs/${runId}/stop`, {
+    token,
+    method: 'POST',
+    errorMessage: 'Failed to stop the run',
+  })
+}
+
 export function runFlow(token, id, ticket) {
   return request(`/api/flows/${id}/runs`, {
     token,

@@ -6,12 +6,13 @@ import { useAnswerAsk } from '../../../hooks/useAnswerAsk/useAnswerAsk.js'
 import { describeAnswer } from '../../../ask-text.js'
 import './WaitingAsk.css'
 
-export default function WaitingAsk({ ask, token, onLogout }) {
+export default function WaitingAsk({ ask, token, onLogout, onStale }) {
   const [said, setSaid] = useState(null)
   const { answer, isSending, error } = useAnswerAsk({
     token,
     onLogout,
     onAnswered: handleAnswered,
+    onStale,
   })
   const isApproval = ask.kind === FLOW_ASK_APPROVAL
 
@@ -26,12 +27,12 @@ export default function WaitingAsk({ ask, token, onLogout }) {
   return (
     <li className="waiting-ask">
       <div className="waiting-ask__text">
-        <span className="waiting-ask__meta">
-          {ask.flowName}, {formatWhen(ask.createdAt)}
-        </span>
         <Link className="waiting-ask__name" to={flowAskPath(ask.id)}>
           {askHeadline(ask)}
         </Link>
+        <span className="waiting-ask__meta">
+          {ask.flowName}, {formatWhen(ask.createdAt)}
+        </span>
         {isApproval && <span className="waiting-ask__excerpt">{ask.text}</span>}
         {error && <span className="alert alert--error">{error}</span>}
       </div>
@@ -44,7 +45,7 @@ export default function WaitingAsk({ ask, token, onLogout }) {
         <div className="waiting-ask__actions">
           <button
             type="button"
-            className="btn btn--primary btn--sm"
+            className="btn btn--secondary btn--sm"
             disabled={isSending}
             onClick={() => handleAnswer(FLOW_YES_PORT)}
           >

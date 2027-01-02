@@ -3,6 +3,7 @@ import {
   FLOW_CANVAS_FIRST_X,
   FLOW_CANVAS_FIRST_Y,
   FLOW_DEFAULT_TRIES,
+  FLOW_MAX_LINES,
   FLOW_NODE_TYPE,
   FLOW_NO_PORT,
   FLOW_PASS_PORT,
@@ -111,13 +112,13 @@ function placeNew(blocks, { source, port }) {
   }
 }
 
-export function createBlock(type, graph, after = null) {
+export function createBlock(type, graph, after = null, usedIds = []) {
   const definition = BLOCK_TYPES[type]
   const { blocks } = graph
   const source = (after && blocks.find(block => block.id === after.from)) ?? null
 
   return {
-    id: nextFree(BLOCK_ID_BASE, new Set(blocks.map(block => block.id))),
+    id: nextFree(BLOCK_ID_BASE, new Set([...usedIds, ...blocks.map(block => block.id)])),
     type,
     title: definition.name,
     ref: nextFree(definition.ref, new Set(blocks.map(block => block.ref))),
@@ -161,6 +162,7 @@ export function canConnect(nodes, lines, { source, sourceHandle, target }) {
   const targetNode = nodes.find(node => node.id === target)
   const key = lineKey({ from: source, port: sourceHandle, to: target })
 
+  if (lines.length >= FLOW_MAX_LINES) return false
   if (source === target || !targetNode || isStartBlock(targetNode.data.block)) return false
   if (sourceHandle === FLOW_SPENT_PORT && goesBack(lines, { from: source, to: target })) return false
 

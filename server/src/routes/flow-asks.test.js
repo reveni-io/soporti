@@ -640,6 +640,114 @@ describe('flow asks routes', () => {
       expect(answerFlowAsk).not.toHaveBeenCalled()
     })
 
+    it.each([FLOW_YES_PORT, FLOW_NO_PORT])(
+      'takes %s on an editable draft longer than the answer limit, as it was written',
+      async port => {
+        const draft = 'x'.repeat(FLOW_LONG_TEXT_MAX_LENGTH + 1)
+        const approval = {
+          id: 21,
+          runId: 11,
+          blockId: 'q',
+          kind: FLOW_APPROVAL_BLOCK,
+          title: 'You say yes',
+          text: draft,
+          isEditable: true,
+        }
+
+        getFlowAsk.mockResolvedValue({
+          ...approval,
+          flowId: 3,
+          ownerId: 9,
+          isTest: false,
+          graph: {
+            blocks: [
+              { id: 'b', type: FLOW_AGENT_BLOCK, ref: 'draft', title: 'Write it', values: {} },
+              {
+                id: 'q',
+                type: FLOW_APPROVAL_BLOCK,
+                ref: 'yes',
+                title: 'You say yes',
+                values: { text: '@draft.reply' },
+              },
+            ],
+            lines: [{ from: 'b', port: FLOW_OUT_PORT, to: 'q', max: null }],
+          },
+          trigger: { customer: 'Marta', body: 'Two items are missing.' },
+        })
+        answerFlowAsk.mockResolvedValue({ ...approval, answer: { port, text: draft } })
+
+        const res = await request(app).post('/21/answer').send({ answer: port, text: draft })
+
+        expect(res.status).toBe(200)
+        expect(answerFlowAsk).toHaveBeenCalledTimes(1)
+        expect(answerFlowAsk).toHaveBeenCalledWith(21, 9, { port, text: draft })
+      }
+    )
+
+    it('refuses an approval text longer than both the answer limit and the draft it was asked about', async () => {
+      const draft = 'x'.repeat(FLOW_LONG_TEXT_MAX_LENGTH + 1)
+
+      getFlowAsk.mockResolvedValue({
+        id: 21,
+        runId: 11,
+        blockId: 'q',
+        kind: FLOW_APPROVAL_BLOCK,
+        title: 'You say yes',
+        text: draft,
+        isEditable: true,
+        flowId: 3,
+        ownerId: 9,
+        isTest: false,
+        graph: {
+          blocks: [
+            { id: 'b', type: FLOW_AGENT_BLOCK, ref: 'draft', title: 'Write it', values: {} },
+            { id: 'q', type: FLOW_APPROVAL_BLOCK, ref: 'yes', title: 'You say yes', values: { text: '@draft.reply' } },
+          ],
+          lines: [{ from: 'b', port: FLOW_OUT_PORT, to: 'q', max: null }],
+        },
+        trigger: { customer: 'Marta', body: 'Two items are missing.' },
+      })
+
+      const res = await request(app)
+        .post('/21/answer')
+        .send({ answer: FLOW_YES_PORT, text: `${draft}y` })
+
+      expect(res.status).toBe(400)
+      expect(res.body.error).toBe(`The answer is too long (max ${FLOW_LONG_TEXT_MAX_LENGTH + 1} characters).`)
+      expect(answerFlowAsk).not.toHaveBeenCalled()
+    })
+
+    it('refuses an approval text over the answer limit when the draft it was asked about is short', async () => {
+      getFlowAsk.mockResolvedValue({
+        id: 21,
+        runId: 11,
+        blockId: 'q',
+        kind: FLOW_APPROVAL_BLOCK,
+        title: 'You say yes',
+        text: 'Sorry!',
+        isEditable: true,
+        flowId: 3,
+        ownerId: 9,
+        isTest: false,
+        graph: {
+          blocks: [
+            { id: 'b', type: FLOW_AGENT_BLOCK, ref: 'draft', title: 'Write it', values: {} },
+            { id: 'q', type: FLOW_APPROVAL_BLOCK, ref: 'yes', title: 'You say yes', values: { text: '@draft.reply' } },
+          ],
+          lines: [{ from: 'b', port: FLOW_OUT_PORT, to: 'q', max: null }],
+        },
+        trigger: { customer: 'Marta', body: 'Two items are missing.' },
+      })
+
+      const res = await request(app)
+        .post('/21/answer')
+        .send({ answer: FLOW_YES_PORT, text: 'x'.repeat(FLOW_LONG_TEXT_MAX_LENGTH + 1) })
+
+      expect(res.status).toBe(400)
+      expect(res.body.error).toBe(`The answer is too long (max ${FLOW_LONG_TEXT_MAX_LENGTH} characters).`)
+      expect(answerFlowAsk).not.toHaveBeenCalled()
+    })
+
     it('refuses an answer while an admin is viewing Soporti as the user, before looking the question up', async () => {
       const viewedAs = express()
       viewedAs.use(express.json())

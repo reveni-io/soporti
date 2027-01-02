@@ -27,13 +27,11 @@ const pollingFlows = new Set()
 const itemFailures = new Map()
 const heldChecks = new Map()
 const gaveUpByFlow = new Map()
-const heldResumes = new Map()
 const failedChecks = new Map()
 const runningByFlow = new Map()
 const testingByFlow = new Map()
 let checkSlots = createSemaphore(CHECK_CONCURRENCY)
 let intervalHandle = null
-let hasResumedInterrupted = false
 
 function failureKey(flow, item) {
   return `${flow.id}:${item.key}`
@@ -124,13 +122,20 @@ export function trackRun(flowId, finished, place = {}) {
   holdPlace(flowId, finished, place)
 }
 
+function isSameCheck(flow, current) {
+  return current.triggerCheckedAt?.getTime() === flow.triggerCheckedAt?.getTime()
+}
+
 async function startItem(flow, source, item) {
   if (await isFlowItemClaimed(flow.id, item.key)) return { shouldGoOn: true, finished: null }
 
   try {
     const trigger = await source.readItem(flow.userId, item)
+    const current = await findEnabledFlow(flow.id)
 
-    const { finished } = await startFlowRun(flow, { userId: flow.userId, trigger, itemKey: item.key })
+    if (!current || !isSameCheck(flow, current)) return { shouldGoOn: false, finished: null }
+
+    const { finished } = await startFlowRun(current, { userId: current.userId, trigger, itemKey: item.key })
 
     itemFailures.delete(failureKey(flow, item))
 
@@ -192,6 +197,15 @@ async function turnOff(flow, reason) {
   if (await turnFlowOff(flow.id, flow.triggerCheckedAt)) await notifyFlowTurnedOff(flow, reason)
 }
 
+function forgetUnlistedFailures(flow, items) {
+  const listed = new Set(items.map(item => failureKey(flow, item)))
+  const ofFlow = `${flow.id}:`
+
+  for (const key of itemFailures.keys()) {
+    if (key.startsWith(ofFlow) && !listed.has(key)) itemFailures.delete(key)
+  }
+}
+
 async function pollFlow(flow) {
   const checkedAt = new Date()
   const start = flow.graph.blocks.find(isStart)
@@ -205,6 +219,7 @@ async function pollFlow(flow) {
 
   for (const item of found.items) results.push(await runItem(flow, source, item))
 
+  forgetUnlistedFailures(flow, found.items)
   await tellGaveUp(flow)
 
   const next = await nextCheckAt(flow, { since, checkedAt, found, results })
@@ -308,7 +323,6 @@ export async function runFlowPollOnce() {
   const isModelReady = await isChannelConfigured(LLM_CHANNEL_BOTS)
 
   await resumeInterruptedRuns(isModelReady)
-  await resumeHeldRuns(isModelReady)
   await continueAnsweredRuns(isModelReady)
 
   const flows = await listFlowsToCheck(isModelReady)
@@ -335,48 +349,20 @@ function couldResume(run, isModelReady) {
 }
 
 function canResumeNow(run, isModelReady) {
-  if (!couldResume(run, isModelReady)) {
-    heldResumes.set(run.id, run)
-
-    return false
-  }
+  if (!couldResume(run, isModelReady)) return false
 
   countRunning(run.flowId, 1, { isTest: run.isTest })
 
   return true
 }
 
-async function resumeRuns(canResume) {
-  const resumed = await resumeInterruptedFlowRuns(canResume)
-
-  resumed.forEach(trackResumedRun)
-}
-
 async function resumeInterruptedRuns(isModelReady) {
-  if (hasResumedInterrupted) return
-
-  hasResumedInterrupted = true
-
   try {
-    await resumeRuns(run => canResumeNow(run, isModelReady))
+    const resumed = await resumeInterruptedFlowRuns(run => canResumeNow(run, isModelReady))
+
+    resumed.forEach(trackResumedRun)
   } catch (err) {
-    hasResumedInterrupted = false
     console.error('[flows] Failed to go on with interrupted runs:', err.message)
-  }
-}
-
-async function resumeHeldRuns(isModelReady) {
-  const held = new Map(heldResumes)
-
-  if (![...held.values()].some(run => couldResume(run, isModelReady))) return
-
-  heldResumes.clear()
-
-  try {
-    await resumeRuns(run => held.has(run.id) && canResumeNow(run, isModelReady))
-  } catch (err) {
-    held.forEach((run, id) => heldResumes.set(id, run))
-    console.error('[flows] Failed to go on with held runs:', err.message)
   }
 }
 
@@ -398,11 +384,9 @@ export function _resetFlowPollerForTests() {
   itemFailures.clear()
   heldChecks.clear()
   gaveUpByFlow.clear()
-  heldResumes.clear()
   failedChecks.clear()
   runningByFlow.clear()
   testingByFlow.clear()
-  hasResumedInterrupted = false
 }
 
 export function stopFlowPoller() {

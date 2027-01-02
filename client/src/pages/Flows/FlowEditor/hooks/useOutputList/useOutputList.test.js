@@ -8,7 +8,7 @@ describe('useOutputList', () => {
 
     const { result } = renderHook(() => useOutputList({ value: undefined, onChange }))
 
-    expect(result.current.names).toEqual([])
+    expect(result.current.rows).toEqual([])
     expect(result.current.nextName).toBe('field_1')
 
     await act(() => result.current.handleAdd())
@@ -28,6 +28,28 @@ describe('useOutputList', () => {
     expect(onChange).toHaveBeenCalledTimes(2)
     expect(onChange).toHaveBeenNthCalledWith(1, ['reason', 'order', 'urgency'])
     expect(onChange).toHaveBeenNthCalledWith(2, ['field_2', 'urgency'])
+  })
+
+  it('keeps the id of each field that stays, whether a field before it is removed or renamed', () => {
+    const { result, rerender } = renderHook(({ value }) => useOutputList({ value, onChange: vi.fn() }), {
+      initialProps: { value: ['reason', 'urgency', 'order'] },
+    })
+
+    const [reason, urgency, order] = result.current.rows
+
+    rerender({ value: ['urgency', 'order'] })
+
+    expect(result.current.rows).toEqual([urgency, order])
+
+    rerender({ value: ['topic', 'order', 'field_1'] })
+
+    expect(result.current.rows).toEqual([
+      { id: urgency.id, name: 'topic' },
+      order,
+      { id: expect.any(Number), name: 'field_1' },
+    ])
+    expect(new Set(result.current.rows.map(row => row.id)).size).toBe(3)
+    expect(result.current.rows.map(row => row.id)).not.toContain(reason.id)
   })
 
   it('says a name is taken only when another field has it, and offers no name once there are three', () => {

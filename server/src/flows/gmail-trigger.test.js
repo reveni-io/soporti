@@ -133,6 +133,26 @@ describe('findEmailItems', () => {
     ])
   })
 
+  it('lists the oldest email first, so a busy flow starts emails in the order they came', async () => {
+    const since = new Date('2026-12-21T09:00:00Z')
+
+    findCandidates.mockResolvedValue({
+      candidates: [
+        { key: 'gmail:t2:m5', ref: 't2' },
+        { key: 'gmail:t1:m2', ref: 't1' },
+      ],
+      notices: [],
+      uncheckedSince: null,
+    })
+
+    const found = await findEmailItems(7, { values: { query: QUERY, mode: FLOW_THREAD_MODE } }, since)
+
+    expect(found.items).toEqual([
+      { key: 'thread:t1', ref: 't1', messageId: 'm2' },
+      { key: 'thread:t2', ref: 't2', messageId: 'm5' },
+    ])
+  })
+
   it('always covers what came since the last check, and looks back up to six hours more but not to before the flow was turned on or changed', async () => {
     const start = { values: { query: QUERY, mode: FLOW_THREAD_MODE } }
     const since = new Date('2026-12-21T09:00:00Z')

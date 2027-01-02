@@ -2,6 +2,7 @@ import {
   FLOW_ASK_WAITS,
   FLOW_RUN_DONE,
   FLOW_RUN_FAILED,
+  FLOW_RUN_LEASE_MS,
   FLOW_RUN_RUNNING,
   FLOW_WAIT_BLOCK,
   FLOW_WAIT_TIMES,
@@ -16,12 +17,14 @@ import {
 } from '../db/flow-asks.js'
 import {
   claimAnsweredFlowRun,
+  claimInterruptedFlowRun,
   releaseFlowRun,
   createFlowRun,
   createItemFlowRun,
   finishFlowRun,
   isFlowRunLive,
   listInterruptedFlowRuns,
+  renewFlowRunLeases,
   waitFlowRun,
 } from '../db/flow-runs.js'
 import { findFlowToRun } from '../db/flows.js'
@@ -35,8 +38,39 @@ const RUN_BROKE =
   'Soporti hit an error of its own while running the flow. Run it again, and if it fails the same way, tell an admin: the server logs say what broke.'
 const RUN_GONE = 'The run was stopped, or its flow deleted, before this block.'
 const ERROR_MAX_LENGTH = 500
+const LEASE_RENEW_MS = FLOW_RUN_LEASE_MS / 4
 
-const activeRuns = new Set()
+const activeRuns = new Map()
+let leaseRenewal = null
+
+async function renewLeases() {
+  try {
+    await renewFlowRunLeases([...activeRuns.keys()])
+  } catch (err) {
+    console.error('[flows] Failed to renew the lease of the runs at work:', err.message)
+  }
+}
+
+function markActive(runId) {
+  activeRuns.set(runId, (activeRuns.get(runId) ?? 0) + 1)
+
+  if (leaseRenewal) return
+
+  leaseRenewal = setInterval(renewLeases, LEASE_RENEW_MS)
+  leaseRenewal.unref()
+}
+
+function markIdle(runId) {
+  const count = activeRuns.get(runId) - 1
+
+  if (count > 0) activeRuns.set(runId, count)
+  else activeRuns.delete(runId)
+
+  if (activeRuns.size > 0) return
+
+  clearInterval(leaseRenewal)
+  leaseRenewal = null
+}
 
 function waitMsOf(block, run) {
   if (block.type === FLOW_WAIT_BLOCK) return FLOW_WAIT_TIMES[block.values.time]
@@ -103,6 +137,7 @@ async function forgetRunState(runId) {
 
 async function endRun(flow, run, { status, steps, error }) {
   const isEnded = await finishFlowRun(run.id, { status, steps, error })
+
   await closeFlowAsks(run.id)
   await forgetRunState(run.id)
 
@@ -121,10 +156,10 @@ export async function forgetFlowRuns(runIds) {
 }
 
 function whileLive(execute, runId) {
-  return async function executeWhileLive(block, outputs) {
+  return async function executeWhileLive(block, outputs, resumed) {
     if (!(await isFlowRunLive(runId))) return { values: {}, stop: RUN_GONE }
 
-    return execute(block, outputs)
+    return execute(block, outputs, resumed)
   }
 }
 
@@ -166,7 +201,7 @@ async function readStepsSoFar(flow, run) {
 async function advanceRun(flow, run, { answers, start } = {}) {
   let steps
 
-  activeRuns.add(run.id)
+  markActive(run.id)
 
   try {
     const outcome = await runGraph(flow, run, { answers, start })
@@ -176,7 +211,7 @@ async function advanceRun(flow, run, { answers, start } = {}) {
   } catch (err) {
     await failRun(flow, run, { err, steps: steps ?? (await readStepsSoFar(flow, run)) })
   } finally {
-    activeRuns.delete(run.id)
+    markIdle(run.id)
   }
 }
 
@@ -188,14 +223,14 @@ async function findFlowAsStarted(run) {
   return { ...flow, graph: run.graph ?? flow.graph }
 }
 
-function createRun(flow, { trigger, isTest, itemKey }) {
+function createRun(flow, { trigger, isTest, start, itemKey }) {
   if (itemKey) return createItemFlowRun(flow.id, itemKey, { trigger, graph: flow.graph })
 
-  return createFlowRun(flow.id, { status: FLOW_RUN_RUNNING, trigger, graph: flow.graph, isTest })
+  return createFlowRun(flow.id, { status: FLOW_RUN_RUNNING, trigger, graph: flow.graph, isTest, start })
 }
 
 export async function startFlowRun(flow, { userId, trigger, isTest = false, start = null, itemKey = null }) {
-  const run = await createRun(flow, { trigger, isTest, itemKey })
+  const run = await createRun(flow, { trigger, isTest, start, itemKey })
 
   if (!run) return { run: null, finished: null }
 
@@ -214,7 +249,7 @@ async function readContinuation(run) {
   return { flow, answers: await readFlowAnswers(run.id) }
 }
 
-export async function continueFlowRun(runId) {
+async function continueClaimedRun(runId) {
   const run = await claimAnsweredFlowRun(runId)
 
   if (!run) return
@@ -224,15 +259,29 @@ export async function continueFlowRun(runId) {
     throw err
   })
 
-  if (!continuation) return
+  if (!continuation) return forgetRunState(run.id)
 
   await advanceRun(continuation.flow, run, { answers: continuation.answers })
 }
 
+export async function continueFlowRun(runId) {
+  markActive(runId)
+
+  try {
+    await continueClaimedRun(runId)
+  } finally {
+    markIdle(runId)
+  }
+}
+
 async function resumeRun(run) {
+  if (!(await claimInterruptedFlowRun(run.id))) return
+
   const flow = await findFlowAsStarted(run)
 
-  if (flow) await advanceRun(flow, run)
+  if (!flow) return forgetRunState(run.id)
+
+  await advanceRun(flow, run, { start: run.start })
 }
 
 export async function resumeInterruptedFlowRuns(canResume = () => true) {

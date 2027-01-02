@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ROUTES } from '../../../../../router/constants.js'
 import { deleteFlow, isUnauthorized, setFlowEnabled } from '../../../../../services/services.js'
@@ -10,7 +10,16 @@ export function useFlowActions({ flow, token, onLogout }) {
   const [notice, setNotice] = useState(null)
   const [isDeleting, setIsDeleting] = useState(false)
   const [isToggling, setIsToggling] = useState(false)
+  const isMountedRef = useRef(true)
   const navigate = useNavigate()
+
+  useEffect(() => {
+    isMountedRef.current = true
+
+    return () => {
+      isMountedRef.current = false
+    }
+  }, [])
 
   async function tryAction(action) {
     try {
@@ -47,6 +56,8 @@ export function useFlowActions({ flow, token, onLogout }) {
     setIsDeleting(true)
     await tryAction(async () => {
       await deleteFlow(token, flow.id)
+      if (!isMountedRef.current) return
+
       navigate(ROUTES.FLOWS)
     })
     setIsDeleting(false)

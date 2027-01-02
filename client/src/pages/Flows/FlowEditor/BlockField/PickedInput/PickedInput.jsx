@@ -12,7 +12,7 @@ export default function PickedInput({ field, value, picks, onChange }) {
   }
 
   return (
-    <select className="input" aria-label={field.label} value={value?.id ?? ''} onChange={handlePick}>
+    <select className="input input--select" aria-label={field.label} value={value?.id ?? ''} onChange={handlePick}>
       <option value="" disabled>
         Pick a {noun}
       </option>

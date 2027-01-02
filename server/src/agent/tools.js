@@ -2170,7 +2170,7 @@ export function buildAgentTools(policy, configured, context = {}) {
     ...guardTools,
   ]
 
-  if (!policy || policy.unrestricted) return [...buildRepoToolset(null, context), ...sharedTools]
+  if (!policy || policy.unrestricted || policy.everyRepo) return [...buildRepoToolset(null, context), ...sharedTools]
   if (policy.repos.length === 0) return sharedTools
 
   return [...buildRepoToolset(policy.repos, context), ...sharedTools]

@@ -54,6 +54,8 @@ describe('runUnattended', () => {
       botRoutines: null,
       gmailWrites: [],
       onBotSkill: expect.any(Function),
+      hasNoTools: false,
+      keepsEveryRepo: false,
     })
     expect(run).toHaveBeenCalledWith(expect.objectContaining({ name: 'agent' }), 'Review the new tickets.', {
       maxTurns: 30,
@@ -141,22 +143,31 @@ describe('runUnattended', () => {
     expect(result.finalOutput).toEqual({ tickets: [] })
   })
 
-  it('runs a copy of the agent with no tools at all when the task asks for none', async () => {
+  it('builds the agent with no tools at all when the task asks for none, so its prompt names none either', async () => {
     const bare = { name: 'bare agent' }
     const clone = vi.fn().mockReturnValue(bare)
-    createAgent.mockResolvedValue({
-      name: 'agent',
-      tools: [{ name: 'zendesk_get_ticket' }, { name: 'gmail_search' }],
-      clone,
-    })
+    createAgent.mockResolvedValue({ name: 'agent', tools: [], clone })
     const schema = { parse: vi.fn() }
     run.mockResolvedValue({ finalOutput: { reply: 'Shorter.' }, newItems: [] })
 
     await runUnattended({ ...TASK, readOnlyOutputType: schema, hasNoTools: true })
 
+    expect(createAgent).toHaveBeenCalledTimes(1)
+    expect(createAgent).toHaveBeenCalledWith(['yolo'], 'tech', expect.objectContaining({ hasNoTools: true }))
     expect(clone).toHaveBeenCalledTimes(1)
     expect(clone).toHaveBeenCalledWith({ tools: [], outputType: schema })
     expect(run.mock.calls[0][0]).toBe(bare)
+  })
+
+  it('tells the agent to keep every repository when the task asks for it', async () => {
+    await runUnattended({ ...TASK, sources: ['integration:notion'], keepsEveryRepo: true })
+
+    expect(createAgent).toHaveBeenCalledTimes(1)
+    expect(createAgent).toHaveBeenCalledWith(
+      ['integration:notion'],
+      'tech',
+      expect.objectContaining({ keepsEveryRepo: true })
+    )
   })
 
   it('returns the bare answer apart from the text with the consulted sources', async () => {

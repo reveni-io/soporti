@@ -26,6 +26,8 @@ describe('WaitingAsk', () => {
       </MemoryRouter>
     )
 
+    expect(screen.getByRole('listitem')).toHaveTextContent(/^Send this reply\?Legal, /)
+
     await userEvent.click(screen.getByRole('button', { name: 'Yes' }))
 
     expect(await screen.findByRole('status')).toHaveTextContent('You said yes. The flow goes on through Yes.')
@@ -40,17 +42,19 @@ describe('WaitingAsk', () => {
     expect(global.fetch.mock.calls[0][1].headers.Authorization).toBe('Bearer tok')
   })
 
-  it('sends only the no when the text cannot change, and says when it fails', async () => {
+  it('sends only the no when the text cannot change, says when it fails and asks for the list again', async () => {
     const approval = approvalAskFixture
 
     global.fetch = vi
       .fn()
       .mockResolvedValue(respond({ error: 'This question already has an answer.' }, CONFLICT_STATUS))
 
+    const onStale = vi.fn()
+
     render(
       <MemoryRouter>
         <ul>
-          <WaitingAsk ask={{ ...approval, isEditable: false }} token="tok" onLogout={vi.fn()} />
+          <WaitingAsk ask={{ ...approval, isEditable: false }} token="tok" onLogout={vi.fn()} onStale={onStale} />
         </ul>
       </MemoryRouter>
     )
@@ -58,6 +62,8 @@ describe('WaitingAsk', () => {
     await userEvent.click(screen.getByRole('button', { name: 'No' }))
 
     expect(await screen.findByText('This question already has an answer.')).toBeInTheDocument()
+    expect(onStale).toHaveBeenCalledTimes(1)
+    expect(onStale).toHaveBeenCalledWith()
     expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(global.fetch.mock.calls[0][0]).toMatch(ANSWER_URL_RE)
     expect(global.fetch.mock.calls[0][1].headers.Authorization).toBe('Bearer tok')

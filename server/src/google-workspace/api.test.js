@@ -88,9 +88,10 @@ describe('googleRequest', () => {
   it('asks to reconnect when the fresh token is rejected too', async () => {
     global.fetch.mockResolvedValue(jsonResponse({}, 401))
 
-    await expect(googleRequest(7, URL, { service: 'Gmail' })).rejects.toThrow(
-      'Gmail rejected the Google access. Reconnect Google from Settings → Connections.'
-    )
+    await expect(googleRequest(7, URL, { service: 'Gmail' })).rejects.toMatchObject({
+      message: 'Gmail rejected the Google access. Reconnect Google from Settings → Connections.',
+      needsReconnect: true,
+    })
     expect(global.fetch).toHaveBeenCalledTimes(2)
   })
 
@@ -106,9 +107,10 @@ describe('googleRequest', () => {
   it('explains a missing scope', async () => {
     global.fetch.mockResolvedValue(googleError(403, 'insufficientPermissions', 'Insufficient Permission'))
 
-    await expect(googleRequest(7, URL, { service: 'Gmail' })).rejects.toThrow(
-      'Gmail access was not granted. Reconnect Google from Settings → Connections and allow Gmail.'
-    )
+    await expect(googleRequest(7, URL, { service: 'Gmail' })).rejects.toMatchObject({
+      message: 'Gmail access was not granted. Reconnect Google from Settings → Connections and allow Gmail.',
+      needsReconnect: true,
+    })
     expect(global.fetch).toHaveBeenCalledTimes(1)
   })
 
@@ -205,6 +207,18 @@ describe('googleRequest', () => {
     global.fetch.mockResolvedValue(response)
 
     await expect(googleRequest(7, URL, { service: 'Gmail' })).rejects.toMatchObject({ isTemporary })
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['a server error', googleError(503, 'backendError', 'Backend Error')],
+    ['a refused request', googleError(400, 'invalidArgument', 'Invalid To header')],
+    ['a 403 for another reason', googleError(403, 'domainPolicy', 'The domain administrators disabled Gmail apps.')],
+    ['an unknown id', googleError(404, 'notFound', 'Requested entity was not found.')],
+  ])('does not ask to reconnect Google for %s', async (_case, response) => {
+    global.fetch.mockResolvedValue(response)
+
+    await expect(googleRequest(7, URL, { service: 'Gmail' })).rejects.toMatchObject({ needsReconnect: false })
     expect(global.fetch).toHaveBeenCalledTimes(1)
   })
 })

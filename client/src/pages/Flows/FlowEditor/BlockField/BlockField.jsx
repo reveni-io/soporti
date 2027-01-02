@@ -20,6 +20,7 @@ import ChipGroup from './ChipGroup/ChipGroup.jsx'
 import OutputsInput from './OutputsInput/OutputsInput.jsx'
 import PickedInput from './PickedInput/PickedInput.jsx'
 import SourcesInput from './SourcesInput/SourcesInput.jsx'
+import { useCheckedText } from '../hooks/useCheckedText/useCheckedText.js'
 import { useReferenceInsert } from '../hooks/useReferenceInsert/useReferenceInsert.js'
 import './BlockField.css'
 
@@ -72,12 +73,29 @@ export default function BlockField({ field, values, data, about = {}, sources, p
   )
 }
 
+function describeKept(invalidHelp, value) {
+  return value ? `${invalidHelp} It keeps “${value}”.` : invalidHelp
+}
+
 function TextInput({ field, value, onChange }) {
+  const { text, isInvalid, handleChange } = useCheckedText({ value, isValid: field.isValid, onChange })
+
   function handleTextChange(event) {
-    onChange(event.target.value)
+    handleChange(event.target.value)
   }
 
-  return <input className="input" aria-label={field.label} value={value ?? ''} onChange={handleTextChange} />
+  return (
+    <>
+      <input
+        className="input"
+        aria-label={field.label}
+        aria-invalid={isInvalid}
+        value={text}
+        onChange={handleTextChange}
+      />
+      {isInvalid && <p className="block-field__help">{describeKept(field.invalidHelp, value)}</p>}
+    </>
+  )
 }
 
 function TimeInput({ field, value, onChange }) {
@@ -162,7 +180,12 @@ function DayInput({ field, value, values, onChange }) {
   }
 
   return (
-    <select className="input" aria-label={field.label} value={value ?? FLOW_FIRST_DAY} onChange={handleDayChange}>
+    <select
+      className="input input--select"
+      aria-label={field.label}
+      value={value ?? FLOW_FIRST_DAY}
+      onChange={handleDayChange}
+    >
       {options.map(option => (
         <option key={option.value} value={option.value}>
           {option.name}

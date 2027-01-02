@@ -12,6 +12,7 @@ import {
   FLOW_RUN_DONE,
   FLOW_RUN_FAILED,
   FLOW_RUN_RUNNING,
+  FLOW_RUN_STOPPED,
   FLOW_RUN_WAITING,
   FLOW_TICKET_MODE,
   FLOW_ZENDESK_TICKETS_BLOCK,
@@ -37,10 +38,12 @@ vi.mock('../db/flow-runs.js', () => {
     getFlowRun: vi.fn(),
     listFlowRuns: vi.fn(),
     listLastFlowRuns: vi.fn(),
-    listWaitingFlowRunIds: vi.fn(),
+    listLiveFlowRunIds: vi.fn(),
     clearFlowRunContinued: vi.fn(),
     markFlowRunContinued: vi.fn(),
+    stopFlowRun: vi.fn(),
     stopLiveFlowTests: vi.fn(),
+    stopWaitingFlowRuns: vi.fn(),
   }
 })
 
@@ -57,9 +60,11 @@ const {
   getFlowRun,
   listFlowRuns,
   listLastFlowRuns,
-  listWaitingFlowRunIds,
+  listLiveFlowRunIds,
   markFlowRunContinued,
+  stopFlowRun,
   stopLiveFlowTests,
+  stopWaitingFlowRuns,
 } = await import('../db/flow-runs.js')
 const { isChannelConfigured } = await import('../llm/model.js')
 const { findOpenFlowAsk } = await import('../db/flow-asks.js')
@@ -580,6 +585,52 @@ describe('flows routes', () => {
       expect(setFlowEnabled).toHaveBeenCalledWith(3, 1, { enabled: false, checkedGraph: null })
     })
 
+    it('stops the runs waiting for an answer when it turns the flow off, and closes what they asked', async () => {
+      const flow = { id: 3, name: 'Urgent tickets to Slack', enabled: false, graph: { blocks: [], lines: [] } }
+
+      getFlow.mockResolvedValue({ ...flow, enabled: true })
+      setFlowEnabled.mockResolvedValue(flow)
+      stopWaitingFlowRuns.mockResolvedValue([21, 22])
+
+      const res = await request(app).patch('/3').send({ enabled: false })
+
+      expect(res.status).toBe(200)
+      expect(res.body).toEqual({ flow })
+      expect(stopWaitingFlowRuns).toHaveBeenCalledTimes(1)
+      expect(stopWaitingFlowRuns).toHaveBeenCalledWith(3, 1)
+      expect(forgetFlowRuns).toHaveBeenCalledTimes(1)
+      expect(forgetFlowRuns).toHaveBeenCalledWith([21, 22])
+    })
+
+    it('stops no run when it turns a flow on, or when the flow to turn off is gone', async () => {
+      const readyGraph = {
+        blocks: [
+          {
+            id: 'a',
+            type: FLOW_ZENDESK_TICKETS_BLOCK,
+            title: 'New tickets',
+            ref: 'ticket',
+            x: 48,
+            y: 300,
+            values: supportInboxValuesFixture,
+          },
+        ],
+        lines: [],
+      }
+      const flow = { id: 3, name: 'Urgent tickets to Slack', enabled: false, graph: readyGraph }
+
+      getFlow.mockResolvedValue(flow)
+      setFlowEnabled.mockResolvedValueOnce({ ...flow, enabled: true }).mockResolvedValueOnce(null)
+
+      const turnedOn = await request(app).patch('/3').send({ enabled: true })
+      const gone = await request(app).patch('/3').send({ enabled: false })
+
+      expect(turnedOn.status).toBe(200)
+      expect(gone.status).toBe(404)
+      expect(stopWaitingFlowRuns).not.toHaveBeenCalled()
+      expect(forgetFlowRuns).not.toHaveBeenCalled()
+    })
+
     it('returns 500 when the DB fails', async () => {
       getFlow.mockRejectedValue(new Error('boom'))
 
@@ -859,6 +910,34 @@ describe('flows routes', () => {
       expect(startFlowRun).not.toHaveBeenCalled()
 
       consoleError.mockRestore()
+    })
+
+    it('tells to reconnect when the connection that reads the ticket needs it, instead of blaming the ticket', async () => {
+      const reconnect =
+        'Zendesk rejected the credentials. Ask the owner of the flow to reconnect Zendesk in Settings → Connections.'
+      const readyGraph = {
+        blocks: [
+          {
+            id: 'a',
+            type: FLOW_ZENDESK_TICKETS_BLOCK,
+            title: 'New tickets',
+            ref: 'ticket',
+            x: 48,
+            y: 300,
+            values: supportInboxValuesFixture,
+          },
+        ],
+        lines: [],
+      }
+
+      getFlow.mockResolvedValue({ id: 3, name: 'Urgent tickets to Slack', enabled: true, graph: readyGraph })
+      readManual.mockRejectedValue(Object.assign(new Error(reconnect), { status: 401, needsReconnect: true }))
+
+      const res = await request(app).post('/3/runs').send({ ticket: '48213' })
+
+      expect(res.status).toBe(422)
+      expect(res.body).toEqual({ error: reconnect })
+      expect(startFlowRun).not.toHaveBeenCalled()
     })
 
     it('fails with a server error, not a bad ticket, when Zendesk is down or cannot be reached', async () => {
@@ -1215,6 +1294,69 @@ describe('flows routes', () => {
     })
   })
 
+  describe('POST /:id/runs/:runId/stop', () => {
+    it('stops a run still running or waiting, closes what it asked and clears its saved state', async () => {
+      const stopped = {
+        id: 11,
+        flowId: 3,
+        status: FLOW_RUN_STOPPED,
+        trigger: { id: '48213' },
+        isTest: false,
+        error: 'You stopped the run.',
+      }
+
+      stopFlowRun.mockResolvedValue(stopped)
+
+      const res = await request(app).post('/3/runs/11/stop')
+
+      expect(res.status).toBe(200)
+      expect(res.body).toEqual({ run: stopped })
+      expect(stopFlowRun).toHaveBeenCalledTimes(1)
+      expect(stopFlowRun).toHaveBeenCalledWith(11, { flowId: 3, userId: 1 })
+      expect(forgetFlowRuns).toHaveBeenCalledTimes(1)
+      expect(forgetFlowRuns).toHaveBeenCalledWith([11])
+    })
+
+    it('says when the run already ended, and returns 404 for a run that is missing or not yours', async () => {
+      const ended = { id: 11, flowId: 3, status: FLOW_RUN_DONE, trigger: { id: '48213' }, isTest: false }
+
+      stopFlowRun.mockResolvedValue(null)
+      getFlowRun.mockResolvedValueOnce(ended).mockResolvedValueOnce(null)
+
+      const alreadyEnded = await request(app).post('/3/runs/11/stop')
+      const missing = await request(app).post('/3/runs/12/stop')
+
+      expect(alreadyEnded.status).toBe(409)
+      expect(alreadyEnded.body).toEqual({ error: 'This run already ended, so there is nothing to stop.' })
+      expect(missing.status).toBe(404)
+      expect(missing.body).toEqual({ error: RUN_NOT_FOUND })
+      expect(getFlowRun).toHaveBeenCalledTimes(2)
+      expect(getFlowRun.mock.calls).toEqual([
+        [11, { flowId: 3, userId: 1, isTest: false }],
+        [12, { flowId: 3, userId: 1, isTest: false }],
+      ])
+      expect(forgetFlowRuns).not.toHaveBeenCalled()
+    })
+
+    it('refuses a bad run id, and returns 500 when the DB fails', async () => {
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+      stopFlowRun.mockRejectedValue(new Error('boom'))
+
+      const invalid = await request(app).post('/3/runs/abc/stop')
+      const failed = await request(app).post('/3/runs/11/stop')
+
+      expect(invalid.status).toBe(400)
+      expect(invalid.body).toEqual({ error: INVALID_RUN_ID })
+      expect(failed.status).toBe(500)
+      expect(failed.body).toEqual({ error: 'Failed to stop the run.' })
+      expect(stopFlowRun).toHaveBeenCalledTimes(1)
+      expect(stopFlowRun).toHaveBeenCalledWith(11, { flowId: 3, userId: 1 })
+
+      consoleError.mockRestore()
+    })
+  })
+
   describe('POST /:id/tests', () => {
     const readSample = vi.fn(sample => ({ id: '', url: '', ...sample }))
 
@@ -1523,15 +1665,15 @@ describe('flows routes', () => {
   })
 
   describe('DELETE /:id', () => {
-    it('deletes the flow and clears the saved state of its runs waiting for an answer', async () => {
-      listWaitingFlowRunIds.mockResolvedValue([11, 12])
+    it('deletes the flow and clears the saved state of its runs still running or waiting for an answer', async () => {
+      listLiveFlowRunIds.mockResolvedValue([11, 12])
       deleteFlow.mockResolvedValue(true)
 
       const res = await request(app).delete('/3')
 
       expect(res.status).toBe(200)
-      expect(listWaitingFlowRunIds).toHaveBeenCalledTimes(1)
-      expect(listWaitingFlowRunIds).toHaveBeenCalledWith(3, 1)
+      expect(listLiveFlowRunIds).toHaveBeenCalledTimes(1)
+      expect(listLiveFlowRunIds).toHaveBeenCalledWith(3, 1)
       expect(deleteFlow).toHaveBeenCalledTimes(1)
       expect(deleteFlow).toHaveBeenCalledWith(3, 1)
       expect(forgetFlowRuns).toHaveBeenCalledTimes(1)
@@ -1539,7 +1681,7 @@ describe('flows routes', () => {
     })
 
     it('returns 404 when the flow does not exist or is not owned', async () => {
-      listWaitingFlowRunIds.mockResolvedValue([])
+      listLiveFlowRunIds.mockResolvedValue([])
       deleteFlow.mockResolvedValue(false)
 
       const res = await request(app).delete('/3')

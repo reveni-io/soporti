@@ -4,6 +4,8 @@ import { toEdge, toNode } from '../../../flow-graph.js'
 import { useCanvasView } from './useCanvasView.js'
 import {
   FLOW_CONDITION_BLOCK,
+  FLOW_MAX_BLOCKS,
+  FLOW_MAX_LINES,
   FLOW_OUT_PORT,
   FLOW_RUN_DONE,
   FLOW_RUN_WAITING,
@@ -56,5 +58,27 @@ describe('useCanvasView', () => {
 
     expect(result.current.hasStart).toBe(false)
     expect(result.current.targets).toEqual([])
+  })
+
+  it('knows when the flow has as many blocks or as many lines as the server takes', () => {
+    const blocks = Array.from({ length: FLOW_MAX_BLOCKS }, (_, at) => {
+      return { id: `b${at}`, type: FLOW_ZENDESK_NOTE_BLOCK, title: 'Note', ref: `note${at}`, values: {} }
+    })
+    const lines = Array.from({ length: FLOW_MAX_LINES }, (_, at) => {
+      return { from: `b${at % FLOW_MAX_BLOCKS}`, port: FLOW_OUT_PORT, to: `b${at}`, max: null }
+    })
+
+    const { result, rerender } = renderHook(
+      ({ nodes, edges }) => useCanvasView({ nodes, edges, marks: null, palette: null }),
+      {
+        initialProps: { nodes: blocks.slice(1).map(toNode), edges: lines.slice(1).map(toEdge) },
+      }
+    )
+
+    expect(result.current).toMatchObject({ isBlockFull: false, isLineFull: false })
+
+    rerender({ nodes: blocks.map(toNode), edges: lines.map(toEdge) })
+
+    expect(result.current).toMatchObject({ isBlockFull: true, isLineFull: true })
   })
 })
