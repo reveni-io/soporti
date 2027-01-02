@@ -1,10 +1,10 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { REVIEWED_PR_SEARCH_MAX_LENGTH } from '../../../../constants.js'
 import ReviewFilters from './ReviewFilters.jsx'
 
 const REPOS = ['acme/api', 'acme/shop']
-const MAX_SEARCH_LENGTH = 200
 
 describe('ReviewFilters', () => {
   it('shows the search and the repository picked', () => {
@@ -15,7 +15,7 @@ describe('ReviewFilters', () => {
     expect(screen.getByRole('searchbox', { name: 'Search pull requests' })).toHaveValue('#1284')
     expect(screen.getByRole('searchbox', { name: 'Search pull requests' })).toHaveAttribute(
       'maxlength',
-      String(MAX_SEARCH_LENGTH)
+      String(REVIEWED_PR_SEARCH_MAX_LENGTH)
     )
     expect(repository).toHaveValue('acme/shop')
     expect(

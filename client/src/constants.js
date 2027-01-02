@@ -259,6 +259,7 @@ export const PERCENT = 100
 export const REVIEWED_PR_TAB_OPEN = 'open'
 export const REVIEWED_PR_TAB_CLOSED = 'closed'
 export const REVIEWED_PR_TAB_ALL = 'all'
+export const REVIEWED_PR_SEARCH_MAX_LENGTH = 200
 
 export const REVIEW_MARK_LIVE = 'live'
 export const REVIEW_MARK_QUEUED = 'queued'

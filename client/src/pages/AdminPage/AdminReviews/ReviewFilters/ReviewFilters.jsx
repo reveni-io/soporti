@@ -1,8 +1,8 @@
 import Icon from '../../../../common/Icon/Icon.jsx'
+import { REVIEWED_PR_SEARCH_MAX_LENGTH } from '../../../../constants.js'
 import './ReviewFilters.css'
 
 const SEARCH_ICON_SIZE = 15
-const MAX_SEARCH_LENGTH = 200
 
 export default function ReviewFilters({ search, repo, repos, onSearch, onSelectRepo }) {
   return (
@@ -14,7 +14,7 @@ export default function ReviewFilters({ search, repo, repos, onSearch, onSelectR
           type="search"
           placeholder="Title or number"
           aria-label="Search pull requests"
-          maxLength={MAX_SEARCH_LENGTH}
+          maxLength={REVIEWED_PR_SEARCH_MAX_LENGTH}
           value={search}
           onChange={event => onSearch(event.target.value)}
         />
