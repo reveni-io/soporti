@@ -3,8 +3,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 const store = new Map()
 
 vi.mock('../db/app-config.js', () => ({
-  getConfigValue: vi.fn(async key => store.get(key) ?? null),
-  setConfigValue: vi.fn(async (key, value) => store.set(key, value)),
+  getConfigValue: vi.fn(async key => structuredClone(store.get(key) ?? null)),
+  setConfigValue: vi.fn(async (key, value) => store.set(key, structuredClone(value))),
 }))
 vi.mock('../github/client.js', () => ({
   getPullRequest: vi.fn(),
@@ -44,7 +44,7 @@ function recoveredNumbers() {
 }
 
 function progress() {
-  return JSON.parse(store.get(PROGRESS_KEY) ?? 'null')
+  return store.get(PROGRESS_KEY) ?? null
 }
 
 async function runToEnd() {

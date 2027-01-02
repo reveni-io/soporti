@@ -42,14 +42,12 @@ function sleep(ms, signal) {
   })
 }
 
-async function loadProgress() {
-  const stored = await getConfigValue(PROGRESS_KEY)
-
-  return stored ? JSON.parse(stored) : null
+function loadProgress() {
+  return getConfigValue(PROGRESS_KEY)
 }
 
 function saveProgress(progress) {
-  return setConfigValue(PROGRESS_KEY, JSON.stringify(progress))
+  return setConfigValue(PROGRESS_KEY, progress)
 }
 
 function startProgress() {
