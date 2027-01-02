@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Icon from '../../../../common/Icon/Icon.jsx'
-import { REVIEW_MARK_LIVE, REVIEW_STEPS } from '../../../../constants.js'
+import { REVIEW_MARK_LIVE, REVIEW_STEP_POSTING, REVIEW_STEPS } from '../../../../constants.js'
 import PullRequestLink from '../PullRequestLink/PullRequestLink.jsx'
 import ReviewMark from '../ReviewMark/ReviewMark.jsx'
 import {
@@ -21,6 +21,7 @@ import './ReviewActivity.css'
 const PHASE_SIZES = [1, 1, 3, 1, 1]
 const WAITING_LIST_ID = 'review-activity-waiting'
 const CHEVRON_SIZE = 16
+const ARROW_SIZE = 16
 const ANSWERING_QUESTION = 'Answering a question'
 
 function waitingClassOf(count, isOpen) {
@@ -30,7 +31,7 @@ function waitingClassOf(count, isOpen) {
   return 'review-activity__waiting review-activity__waiting--foldable review-activity__waiting--folded'
 }
 
-export default function ReviewActivity({ activity, now }) {
+export default function ReviewActivity({ activity, now, notice, isSending, onCancel, onMoveUp }) {
   const [isWaitingOpen, setIsWaitingOpen] = useState(false)
   const { waiting } = activity
 
@@ -41,7 +42,8 @@ export default function ReviewActivity({ activity, now }) {
   return (
     <section className="card review-activity" aria-label="Right now">
       <div className="review-activity__running">
-        <RunningList activity={activity} now={now} />
+        <RunningList activity={activity} now={now} isSending={isSending} onCancel={onCancel} />
+        <ActionNotice notice={notice} />
         {waiting.length > 0 && (
           <button
             type="button"
@@ -57,13 +59,30 @@ export default function ReviewActivity({ activity, now }) {
       </div>
       <div id={WAITING_LIST_ID} className={waitingClassOf(waiting.length, isWaitingOpen)}>
         <h2 className="review-activity__heading">Waiting</h2>
-        <WaitingList waiting={waiting} now={now} />
+        <WaitingList waiting={waiting} now={now} isSending={isSending} onMoveUp={onMoveUp} />
       </div>
     </section>
   )
 }
 
-function RunningList({ activity, now }) {
+function ActionNotice({ notice }) {
+  const noticeRef = useRef(null)
+  const className = notice?.isError
+    ? 'review-activity__notice review-activity__notice--error'
+    : 'review-activity__notice'
+
+  useEffect(() => {
+    if (notice) noticeRef.current?.focus()
+  }, [notice])
+
+  return (
+    <p ref={noticeRef} className={className} role="status" tabIndex={-1}>
+      {notice?.text}
+    </p>
+  )
+}
+
+function RunningList({ activity, now, isSending, onCancel }) {
   const { running, concurrency, lastFinishedAt } = activity
 
   if (running.length === 0) {
@@ -87,25 +106,50 @@ function RunningList({ activity, now }) {
       </h2>
       <ul className="review-activity__runs">
         {running.map(run => (
-          <RunItem key={run.jobId} run={run} concurrency={concurrency} now={now} isAmongReviews={!isAnsweringOnly} />
+          <RunItem
+            key={run.jobId}
+            run={run}
+            concurrency={concurrency}
+            now={now}
+            isAmongReviews={!isAnsweringOnly}
+            isSending={isSending}
+            onCancel={onCancel}
+          />
         ))}
       </ul>
     </>
   )
 }
 
-function RunItem({ run, concurrency, now, isAmongReviews }) {
+function RunItem({ run, concurrency, now, isAmongReviews, isSending, onCancel }) {
+  const canCancel = !isQuestion(run) && Boolean(run.reviewId)
+
   return (
     <li className="review-run">
-      <PullRequestLink className="review-run__title" pullRequest={run} reviewId={run.reviewId}>
-        {run.title}
-      </PullRequestLink>
-      <p className="review-run__meta">
-        <span className="review-activity__mono">{pullRequestName(run)}</span>
-        {isQuestion(run) && isAmongReviews && <span>{ANSWERING_QUESTION}</span>}
-        {run.changedFiles != null && <span>{countFiles(run.changedFiles)}</span>}
-        {run.requestedBy && <span>asked by {run.requestedBy}</span>}
-      </p>
+      <div className="review-run__head">
+        <div className="review-run__about">
+          <PullRequestLink className="review-run__title" pullRequest={run} reviewId={run.reviewId}>
+            {run.title}
+          </PullRequestLink>
+          <p className="review-run__meta">
+            <span className="review-activity__mono">{pullRequestName(run)}</span>
+            {isQuestion(run) && isAmongReviews && <span>{ANSWERING_QUESTION}</span>}
+            {run.changedFiles != null && <span>{countFiles(run.changedFiles)}</span>}
+            {run.requestedBy && <span>asked by {run.requestedBy}</span>}
+          </p>
+        </div>
+        {canCancel && (
+          <button
+            type="button"
+            className="btn btn--secondary btn--sm"
+            aria-label={`Cancel the review of ${pullRequestName(run)}`}
+            disabled={isSending || run.step === REVIEW_STEP_POSTING}
+            onClick={() => onCancel(run)}
+          >
+            Cancel
+          </button>
+        )}
+      </div>
       {run.restarts > 0 && <p className="review-activity__muted">{describeRestart(run.startedAt)}</p>}
       {!isQuestion(run) && <PhaseBar run={run} />}
       <p className="review-run__status">
@@ -137,7 +181,11 @@ function phaseClass(index, current) {
   return 'review-phases__step'
 }
 
-function WaitingList({ waiting, now }) {
+function canMoveUp(job) {
+  return job.position > 1 && !isQuestion(job) && Boolean(job.reviewId)
+}
+
+function WaitingList({ waiting, now, isSending, onMoveUp }) {
   if (waiting.length === 0) return <p className="review-activity__muted">Nobody is waiting.</p>
 
   return (
@@ -153,8 +201,21 @@ function WaitingList({ waiting, now }) {
               <span className="review-activity__mono">{pullRequestName(job)}</span>
               {isQuestion(job) && <span>Question</span>}
               <span>{describeQueueTime(job, now)}</span>
+              {job.movedUpBy && <span>moved up by {job.movedUpBy}</span>}
             </span>
           </span>
+          {canMoveUp(job) && (
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label={`Review ${pullRequestName(job)} next`}
+              title="Review next"
+              disabled={isSending}
+              onClick={() => onMoveUp(job)}
+            >
+              <Icon name="arrow-up" size={ARROW_SIZE} />
+            </button>
+          )}
         </li>
       ))}
     </ol>

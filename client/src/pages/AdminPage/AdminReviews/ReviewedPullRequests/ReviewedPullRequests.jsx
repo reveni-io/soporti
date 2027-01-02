@@ -5,6 +5,7 @@ import {
   REVIEWED_PR_TAB_CLOSED,
   REVIEWED_PR_TAB_OPEN,
   REVIEW_ANSWER_STATES,
+  REVIEW_STATUS_FAILED,
 } from '../../../../constants.js'
 import PaginatedTable from '../../PaginatedTable/PaginatedTable.jsx'
 import AnswerBar from '../AnswerBar/AnswerBar.jsx'
@@ -19,7 +20,13 @@ import {
   describeSeverityCounts,
   hasNoFindings,
 } from '../finding-text.js'
-import { describeOpened, describeRowState, pullRequestName, pullRequestPath } from '../review-text.js'
+import {
+  describeOpened,
+  describeRowState,
+  isPullRequestClosed,
+  pullRequestName,
+  pullRequestPath,
+} from '../review-text.js'
 import './ReviewedPullRequests.css'
 
 const HEADERS = ['Pull request', 'Review', 'Findings', 'Answers']
@@ -43,6 +50,8 @@ export default function ReviewedPullRequests({
   search,
   isUpdating,
   isFiltered,
+  isSending,
+  onRetry,
   onSelectTab,
   onSearch,
   onSelectRepo,
@@ -66,7 +75,7 @@ export default function ReviewedPullRequests({
       key: pr.id,
       cells: [
         <PullRequestCell key="pr" pr={pr} now={now} />,
-        <ReviewCell key="review" pr={pr} activity={activity} now={now} />,
+        <ReviewCell key="review" pr={pr} activity={activity} now={now} isSending={isSending} onRetry={onRetry} />,
         <FindingsCell key="findings" pr={pr} />,
         <AnswersCell key="answers" pr={pr} />,
       ],
@@ -135,8 +144,13 @@ function PullRequestCell({ pr, now }) {
   )
 }
 
-function ReviewCell({ pr, activity, now }) {
+function noteClassOf(state) {
+  return state.isWarning ? 'reviewed-prs__warning reviewed-prs__line' : 'reviewed-prs__muted reviewed-prs__line'
+}
+
+function ReviewCell({ pr, activity, now, isSending, onRetry }) {
   const state = describeRowState(pr, { running: activity.running, waiting: activity.waiting, now })
+  const canRetry = pr.review.status === REVIEW_STATUS_FAILED && !isPullRequestClosed(pr)
 
   return (
     <div className="reviewed-prs__cell">
@@ -146,7 +160,20 @@ function ReviewCell({ pr, activity, now }) {
       </span>
       {state.detail && <span className="reviewed-prs__muted">{state.detail}</span>}
       {state.note && (
-        <span className={state.isWarning ? 'reviewed-prs__warning' : 'reviewed-prs__muted'}>{state.note}</span>
+        <span className={noteClassOf(state)}>
+          {state.note}
+          {canRetry && (
+            <button
+              type="button"
+              className="text-btn"
+              aria-label={`Try ${pullRequestName(pr)} again`}
+              disabled={isSending}
+              onClick={() => onRetry(pr)}
+            >
+              Try again
+            </button>
+          )}
+        </span>
       )}
     </div>
   )

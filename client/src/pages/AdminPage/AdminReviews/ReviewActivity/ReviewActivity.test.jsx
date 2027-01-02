@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, generatePath } from 'react-router-dom'
@@ -25,6 +25,20 @@ const QUESTION = {
   checksDone: null,
   checksTotal: null,
   changedFiles: null,
+}
+
+const QUESTION_WAITING = {
+  jobId: 11,
+  reviewId: null,
+  kind: 'mention',
+  repoFullName: 'acme/web',
+  prNumber: 90,
+  title: 'Why is the banner cached?',
+  requestedBy: 'ana-lopez',
+  restarts: 0,
+  position: 3,
+  requestedAt: '2027-01-01T11:59:30Z',
+  startsAt: '2027-01-01T11:59:30Z',
 }
 
 const WAITING = [
@@ -142,6 +156,20 @@ describe('ReviewActivity', () => {
     expect(rows[1]).toHaveTextContent('2Bump the checkout SDKacme/web#88starts in 1 min')
   })
 
+  it('names who asked for a waiting review', () => {
+    const asked = { ...WAITING[0], requestedBy: 'lee-chen' }
+
+    render(
+      <MemoryRouter>
+        <ReviewActivity activity={activityWith({ running: [runningReviewFixture], waiting: [asked] })} now={NOW} />
+      </MemoryRouter>
+    )
+
+    const row = within(screen.getByRole('list', { name: 'Waiting' })).getByRole('listitem')
+
+    expect(row).toHaveTextContent('acme/shop#1291asked by lee-chen 2 min ago')
+  })
+
   it('says when nothing is running or waiting, and when the last review finished', () => {
     render(
       <MemoryRouter>
@@ -176,5 +204,101 @@ describe('ReviewActivity', () => {
     await userEvent.click(toggle)
 
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('offers to cancel each running review, but not an answer to a question', async () => {
+    const onCancel = vi.fn()
+
+    render(
+      <MemoryRouter>
+        <ReviewActivity
+          activity={activityWith({ running: [runningReviewFixture, QUESTION] })}
+          now={NOW}
+          onCancel={onCancel}
+        />
+      </MemoryRouter>
+    )
+
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel the review of acme/shop#1284' }))
+
+    expect(onCancel).toHaveBeenCalledTimes(1)
+    expect(onCancel).toHaveBeenCalledWith(runningReviewFixture)
+    expect(screen.getAllByRole('button', { name: /^Cancel the review of/ })).toHaveLength(1)
+  })
+
+  it('does not let a review be cancelled once it is posting on GitHub', () => {
+    render(
+      <MemoryRouter>
+        <ReviewActivity
+          activity={activityWith({ running: [{ ...runningReviewFixture, step: 'posting' }] })}
+          now={NOW}
+          onCancel={vi.fn()}
+        />
+      </MemoryRouter>
+    )
+
+    expect(screen.getByRole('button', { name: 'Cancel the review of acme/shop#1284' })).toBeDisabled()
+  })
+
+  it('offers to review a waiting review next, except the first one and questions, and names who moved one up', async () => {
+    const onMoveUp = vi.fn()
+    const movedUp = { ...WAITING[0], movedUpBy: 'Ada Lovelace' }
+
+    render(
+      <MemoryRouter>
+        <ReviewActivity
+          activity={activityWith({ waiting: [movedUp, WAITING[1], QUESTION_WAITING] })}
+          now={NOW}
+          onMoveUp={onMoveUp}
+        />
+      </MemoryRouter>
+    )
+
+    await userEvent.click(screen.getByRole('button', { name: 'Review acme/web#88 next' }))
+
+    expect(onMoveUp).toHaveBeenCalledTimes(1)
+    expect(onMoveUp).toHaveBeenCalledWith(WAITING[1])
+    expect(screen.getAllByRole('button', { name: /^Review .* next$/ })).toHaveLength(1)
+    expect(screen.getByText('moved up by Ada Lovelace')).toBeInTheDocument()
+  })
+
+  it('blocks every action while one is being sent', () => {
+    render(
+      <MemoryRouter>
+        <ReviewActivity
+          activity={activityWith({ running: [runningReviewFixture], waiting: WAITING })}
+          now={NOW}
+          isSending
+          onCancel={vi.fn()}
+          onMoveUp={vi.fn()}
+        />
+      </MemoryRouter>
+    )
+
+    expect(screen.getByRole('button', { name: 'Cancel the review of acme/shop#1284' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Review acme/web#88 next' })).toBeDisabled()
+  })
+
+  it('announces what the last action did and takes the focus to it', () => {
+    const { rerender } = render(
+      <MemoryRouter>
+        <ReviewActivity activity={activityWith({})} now={NOW} notice={null} />
+      </MemoryRouter>
+    )
+
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+
+    rerender(
+      <MemoryRouter>
+        <ReviewActivity
+          activity={activityWith({})}
+          now={NOW}
+          notice={{ text: 'acme/shop#1284 was cancelled. Nothing was posted.', isError: false }}
+        />
+      </MemoryRouter>
+    )
+
+    expect(screen.getByRole('status')).toHaveTextContent('acme/shop#1284 was cancelled. Nothing was posted.')
+    expect(screen.getByRole('status')).toHaveFocus()
   })
 })

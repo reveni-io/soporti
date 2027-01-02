@@ -109,6 +109,32 @@
   box-shadow: var(--focus-ring);
 }
 
+.text-btn {
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: var(--hairline);
+  text-underline-offset: var(--sp1);
+  cursor: pointer;
+}
+
+.text-btn:hover:not(:disabled) {
+  color: var(--text-primary);
+}
+
+.text-btn:disabled {
+  cursor: not-allowed;
+}
+
+.text-btn:focus-visible {
+  outline: none;
+  border-radius: var(--radius-sm);
+  box-shadow: var(--focus-ring);
+}
+
 .icon-btn--inverse {
   color: var(--sidebar-text-muted);
 }

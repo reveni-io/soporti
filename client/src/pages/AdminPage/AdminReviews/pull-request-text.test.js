@@ -114,6 +114,12 @@ describe('describeRound', () => {
     expect(clean.title).toBe('Third review')
   })
 
+  it('says a review was asked from Soporti, and by which admin', () => {
+    const round = describeRound(review({ kind: 'soporti', requestedBy: 'Ada Lovelace' }), { number: 1, now: NOW })
+
+    expect(round.asked).toBe('Asked by Ada Lovelace from Soporti. Waited 2 min, took 5 min.')
+  })
+
   it('tells a review that waits, runs, failed or was cancelled', () => {
     const queued = review({ status: 'queued', startedAt: null, finishedAt: null, kind: 'synchronize' })
     const running = review({ status: 'running', finishedAt: null })

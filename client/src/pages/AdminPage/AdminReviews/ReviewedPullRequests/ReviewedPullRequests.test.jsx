@@ -457,4 +457,74 @@ describe('ReviewedPullRequests', () => {
     expect(screen.getByRole('searchbox', { name: 'Search pull requests' })).toHaveValue('nothing like this')
     expect(screen.queryByRole('heading', { name: 'No reviews yet' })).not.toBeInTheDocument()
   })
+
+  it('offers to try a failed review again, outside the link of its row, only while its pull request is open', async () => {
+    const failed = { status: 'failed', reason: 'model_unavailable', finishedAt: '2027-01-01T11:20:00Z' }
+    const open = pullRequest(1, { review: review(31, failed) })
+    const unknown = pullRequest(2, { state: null, review: review(32, failed) })
+    const merged = pullRequest(3, { state: 'merged', mergedAt: '2027-01-01T11:30:00Z', review: review(33, failed) })
+    const closed = pullRequest(4, { state: 'closed', closedAt: '2027-01-01T11:30:00Z', review: review(34, failed) })
+    const reviewed = pullRequest(5, { review: review(35, { finishedAt: '2027-01-01T11:20:00Z' }) })
+    const onRetry = vi.fn()
+
+    render(
+      <MemoryRouter>
+        <ReviewedPullRequests
+          list={listWith([open, unknown, merged, closed, reviewed])}
+          activity={NO_ACTIVITY}
+          now={NOW}
+          filters={filtersOn('all')}
+          shownTab="all"
+          search=""
+          isFiltered={false}
+          isUpdating={false}
+          isSending={false}
+          onRetry={onRetry}
+          onSelectTab={vi.fn()}
+          onSearch={vi.fn()}
+          onSelectRepo={vi.fn()}
+          onPage={vi.fn()}
+        />
+      </MemoryRouter>
+    )
+
+    const tryAgain = screen.getByRole('button', { name: 'Try acme/shop#1201 again' })
+
+    await userEvent.click(tryAgain)
+
+    expect(onRetry).toHaveBeenCalledTimes(1)
+    expect(onRetry).toHaveBeenCalledWith(open)
+    expect(tryAgain.closest('a')).toBeNull()
+    expect(within(rowOf('Change number 2')).getByRole('button', { name: 'Try acme/shop#1202 again' })).toBeEnabled()
+    expect(within(rowOf('Change number 3')).queryByRole('button')).not.toBeInTheDocument()
+    expect(within(rowOf('Change number 4')).queryByRole('button')).not.toBeInTheDocument()
+    expect(within(rowOf('Change number 5')).queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('blocks trying again while another action is being sent', () => {
+    const failed = review(31, { status: 'failed', reason: 'github_unavailable', finishedAt: '2027-01-01T11:20:00Z' })
+
+    render(
+      <MemoryRouter>
+        <ReviewedPullRequests
+          list={listWith([pullRequest(1, { review: failed })])}
+          activity={NO_ACTIVITY}
+          now={NOW}
+          filters={filtersOn('open')}
+          shownTab="open"
+          search=""
+          isFiltered={false}
+          isUpdating={false}
+          isSending
+          onRetry={vi.fn()}
+          onSelectTab={vi.fn()}
+          onSearch={vi.fn()}
+          onSelectRepo={vi.fn()}
+          onPage={vi.fn()}
+        />
+      </MemoryRouter>
+    )
+
+    expect(screen.getByRole('button', { name: 'Try acme/shop#1201 again' })).toBeDisabled()
+  })
 })

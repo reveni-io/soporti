@@ -11,6 +11,7 @@ const KIND_NAMES = {
   labeled: 'Label',
   synchronize: 'New commits',
   mention_command: 'Comment',
+  soporti: 'Soporti',
 }
 
 function describeWait(review, now) {

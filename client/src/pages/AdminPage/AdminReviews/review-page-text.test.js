@@ -96,6 +96,17 @@ describe('describeOutcome', () => {
       'Cancelled 2 min ago. Nothing was posted on GitHub.'
     )
   })
+
+  it('says who cancelled it from Soporti, or only where when no name was kept', () => {
+    const stopped = { ...REVIEW, finishedAt: FINISHED_AT, status: 'cancelled', reason: 'by_admin' }
+
+    expect(describeOutcome({ ...stopped, cancelledBy: 'Ada Lovelace' }, { now: NOW, waiting: [] })).toBe(
+      'Cancelled 2 min ago. Stopped by Ada Lovelace. Nothing was posted on GitHub.'
+    )
+    expect(describeOutcome({ ...stopped, cancelledBy: null }, { now: NOW, waiting: [] })).toBe(
+      'Cancelled 2 min ago. Stopped from Soporti. Nothing was posted on GitHub.'
+    )
+  })
 })
 
 describe('stepStates', () => {

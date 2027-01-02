@@ -57,7 +57,7 @@ export function useReviewList({ token, onLogout }) {
     return isActive(screen.activity) || hasLiveRow(screen.list) || !isSameFilters(screen.filters, filters)
   }
 
-  const { data, loading, error } = usePolledResource(fetchScreen, {
+  const { data, loading, error, reload } = usePolledResource(fetchScreen, {
     token,
     intervalMs: REVIEW_POLL_INTERVAL_MS,
     shouldPoll: needsPolling,
@@ -104,5 +104,6 @@ export function useReviewList({ token, onLogout }) {
     isUpdating,
     isFiltered,
     hasActivity,
+    reload,
   }
 }

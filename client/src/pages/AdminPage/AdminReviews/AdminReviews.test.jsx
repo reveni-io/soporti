@@ -53,16 +53,29 @@ function respond(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
 }
 
-function routeFetch({ activity = () => respond(activityBody()), list = () => respond(listBody()) } = {}) {
-  return vi.fn(async url => {
+function routeFetch({
+  activity = () => respond(activityBody()),
+  list = () => respond(listBody()),
+  action = () => respond({}),
+} = {}) {
+  return vi.fn(async (url, options) => {
+    if (options?.method === 'POST') return action()
     if (url.includes(ACTIVITY_PATH)) return activity()
 
     return list()
   })
 }
 
+function postCalls() {
+  return global.fetch.mock.calls.filter(([, options]) => options?.method === 'POST')
+}
+
+function activityCalls() {
+  return global.fetch.mock.calls.filter(([url]) => url.includes(ACTIVITY_PATH))
+}
+
 function listCalls() {
-  return global.fetch.mock.calls.filter(([url]) => !url.includes(ACTIVITY_PATH))
+  return global.fetch.mock.calls.filter(([url, options]) => !url.includes(ACTIVITY_PATH) && options?.method !== 'POST')
 }
 
 function advance(ms) {
@@ -415,5 +428,204 @@ describe('AdminReviews', () => {
 
     expect(screen.queryByText('Failed to load the pull requests.')).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Refund the shipping cost on partial returns' })).toBeInTheDocument()
+  })
+})
+
+describe('AdminReviews actions', () => {
+  const FAILED_PR = {
+    ...REVIEWED_PR,
+    review: {
+      id: 39,
+      status: 'failed',
+      reason: 'model_unavailable',
+      approved: null,
+      requestedAt: '2027-01-01T11:00:00Z',
+      finishedAt: '2027-01-01T11:10:00Z',
+    },
+  }
+  const WAITING_REVIEWS = [
+    {
+      jobId: 9,
+      reviewId: 41,
+      kind: 'synchronize',
+      repoFullName: 'acme/shop',
+      prNumber: 1291,
+      title: 'Translate the return portal',
+      requestedBy: null,
+      restarts: 0,
+      position: 1,
+      requestedAt: '2027-01-01T11:58:00Z',
+      startsAt: '2027-01-01T11:58:00Z',
+    },
+    {
+      jobId: 10,
+      reviewId: 42,
+      kind: 'review_requested',
+      repoFullName: 'acme/web',
+      prNumber: 88,
+      title: 'Bump the checkout SDK',
+      requestedBy: 'lee-chen',
+      restarts: 0,
+      position: 2,
+      requestedAt: '2027-01-01T11:59:00Z',
+      startsAt: '2027-01-01T11:59:00Z',
+    },
+  ]
+
+  it('cancels a running review, says nothing was posted, reloads and keeps the focus on that sentence', async () => {
+    global.fetch = routeFetch({
+      activity: () => respond(activityBody({ running: [runningReviewFixture] })),
+      action: () => respond({ cancelled: true }),
+    })
+
+    render(
+      <MemoryRouter>
+        <AdminReviews token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Cancel the review of acme/shop#1284' }))
+
+    await vi.waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent('acme/shop#1284 was cancelled. Nothing was posted.')
+    )
+    await vi.waitFor(() => expect(screen.getByRole('status')).toHaveFocus())
+    expect(postCalls()).toHaveLength(1)
+    expect(postCalls()[0][0].replace(API_PREFIX_RE, '/api')).toBe('/api/admin/reviews/40/cancel')
+    expect(postCalls()[0][1]).toMatchObject({ method: 'POST', headers: { Authorization: 'Bearer tok' } })
+    expect(activityCalls()).toHaveLength(2)
+  })
+
+  it('shows the sentence of the server when the review can no longer be cancelled, and reloads', async () => {
+    const posting = 'This review is already being posted on GitHub, so it can no longer be cancelled.'
+
+    global.fetch = routeFetch({
+      activity: () => respond(activityBody({ running: [runningReviewFixture] })),
+      action: () => respond({ error: posting }, 409),
+    })
+
+    render(
+      <MemoryRouter>
+        <AdminReviews token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Cancel the review of acme/shop#1284' }))
+
+    await vi.waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(posting))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(activityCalls()).toHaveLength(2)
+  })
+
+  it('moves a waiting review to the front of the queue', async () => {
+    global.fetch = routeFetch({
+      activity: () => respond(activityBody({ waiting: WAITING_REVIEWS })),
+      action: () => respond({ moved: true }),
+    })
+
+    render(
+      <MemoryRouter>
+        <AdminReviews token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Review acme/web#88 next' }))
+
+    await vi.waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('acme/web#88 will be reviewed next.'))
+    expect(postCalls()).toHaveLength(1)
+    expect(postCalls()[0][0].replace(API_PREFIX_RE, '/api')).toBe('/api/admin/reviews/42/move-up')
+  })
+
+  it('asks for a failed review again from its row', async () => {
+    global.fetch = routeFetch({
+      list: () => respond(listBody({ pullRequests: [FAILED_PR] })),
+      action: () => respond({ queued: true }, 202),
+    })
+
+    render(
+      <MemoryRouter>
+        <AdminReviews token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Try acme/shop#1284 again' }))
+
+    await vi.waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent('acme/shop#1284 will be reviewed again.')
+    )
+    expect(postCalls()).toHaveLength(1)
+    expect(postCalls()[0][0].replace(API_PREFIX_RE, '/api')).toBe('/api/admin/reviews/acme/shop/1284/reviews')
+    expect(listCalls()).toHaveLength(2)
+  })
+
+  it('blocks the button while its request is in flight, so a second click sends nothing', async () => {
+    let answer
+    const answered = new Promise(resolve => {
+      answer = resolve
+    })
+
+    global.fetch = routeFetch({
+      list: () => respond(listBody({ pullRequests: [FAILED_PR] })),
+      action: () => answered.then(() => respond({ queued: true }, 202)),
+    })
+
+    render(
+      <MemoryRouter>
+        <AdminReviews token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+
+    const tryAgain = await screen.findByRole('button', { name: 'Try acme/shop#1284 again' })
+
+    await userEvent.click(tryAgain)
+    await userEvent.click(tryAgain)
+
+    expect(tryAgain).toBeDisabled()
+
+    answer()
+
+    await vi.waitFor(() => expect(screen.getByRole('status')).not.toBeEmptyDOMElement())
+    expect(postCalls()).toHaveLength(1)
+  })
+
+  it('says the request failed and lets the admin try once more', async () => {
+    global.fetch = routeFetch({
+      activity: () => respond(activityBody({ running: [runningReviewFixture] })),
+      action: () => respond({ error: 'Failed to cancel the review.' }, 500),
+    })
+
+    render(
+      <MemoryRouter>
+        <AdminReviews token="tok" onLogout={vi.fn()} />
+      </MemoryRouter>
+    )
+
+    const cancel = await screen.findByRole('button', { name: 'Cancel the review of acme/shop#1284' })
+
+    await userEvent.click(cancel)
+
+    await vi.waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Failed to cancel the review.'))
+    expect(cancel).toBeEnabled()
+  })
+
+  it('logs out when the session expired while cancelling, without reloading', async () => {
+    const onLogout = vi.fn()
+
+    global.fetch = routeFetch({
+      activity: () => respond(activityBody({ running: [runningReviewFixture] })),
+      action: () => respond({ error: 'Unauthorized' }, 401),
+    })
+
+    render(
+      <MemoryRouter>
+        <AdminReviews token="tok" onLogout={onLogout} />
+      </MemoryRouter>
+    )
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Cancel the review of acme/shop#1284' }))
+
+    await vi.waitFor(() => expect(onLogout).toHaveBeenCalledTimes(1))
+    expect(onLogout).toHaveBeenCalledWith()
+    expect(activityCalls()).toHaveLength(1)
   })
 })

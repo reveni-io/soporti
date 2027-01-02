@@ -2,6 +2,8 @@ import { generatePath } from 'react-router-dom'
 import {
   MS_PER_SECOND,
   PERCENT,
+  REVIEWED_PR_STATE_CLOSED,
+  REVIEWED_PR_STATE_MERGED,
   REVIEWED_PR_STATE_OPEN,
   REVIEW_STATUS_DONE,
   REVIEW_STATUS_FAILED,
@@ -40,6 +42,8 @@ const CANCEL_REASONS = {
   superseded: 'A newer request took its place',
   pr_closed: 'The pull request was closed before its turn',
 }
+const CANCELLED_BY_ADMIN = 'by_admin'
+const CLOSED_STATES = [REVIEWED_PR_STATE_MERGED, REVIEWED_PR_STATE_CLOSED]
 
 function describePassesDone(done, total) {
   return `Looking for problems, ${done} of ${total} passes done`
@@ -68,8 +72,14 @@ export function describeFailure(reason) {
   return FAILURE_REASONS[reason] ?? UNKNOWN_FAILURE
 }
 
-export function describeCancel(reason) {
+export function describeCancel({ reason, cancelledBy }) {
+  if (reason === CANCELLED_BY_ADMIN) return cancelledBy ? `Stopped by ${cancelledBy}` : 'Stopped from Soporti'
+
   return CANCEL_REASONS[reason] ?? null
+}
+
+export function isPullRequestClosed(pr) {
+  return CLOSED_STATES.includes(pr.state)
 }
 
 export function describeRestart(startedAt) {
@@ -163,8 +173,16 @@ function describeWait(job, now) {
   return start ? capitalize(start) : describePlace(job.position)
 }
 
+function describeAsked(job, now) {
+  const ago = describeAgo(job.requestedAt, now)
+
+  if (!job.requestedBy) return `asked ${ago}`
+
+  return `asked by ${job.requestedBy} ${ago}`
+}
+
 export function describeQueueTime(job, now) {
-  return describeStart(job, now) ?? `asked ${describeAgo(job.requestedAt, now)}`
+  return describeStart(job, now) ?? describeAsked(job, now)
 }
 
 export function describePlaces(concurrency) {
@@ -223,13 +241,13 @@ function describeFailed(pr, { now }) {
 }
 
 function describeCancelled(pr, { now }) {
-  const { finishedAt, requestedAt, reason } = pr.review
+  const { finishedAt, requestedAt } = pr.review
 
   return {
     look: REVIEW_MARK_CANCELLED,
     label: 'Cancelled',
     detail: capitalize(describeAgo(finishedAt ?? requestedAt, now)),
-    note: describeCancel(reason),
+    note: describeCancel(pr.review),
   }
 }
 
