@@ -84,7 +84,10 @@ describe('checkWithGuard', () => {
     expect(result.port).toBe(FLOW_WARN_PORT)
     expect(result.values.warnings).toBe('Gives the legal basis?: no\nPromises a date?: no answer')
     expect(checkContent).toHaveBeenCalledTimes(1)
-    expect(checkContent.mock.calls[0][1].request).toBe('Check this text before it goes out.')
+    expect(checkContent.mock.calls[0][1]).toEqual({
+      request: 'Check this text before it goes out.',
+      content: 'We delete it in 30 days.',
+    })
   })
 
   it('fails instead of warning when the guard could not check it, and when the guard is gone', async () => {

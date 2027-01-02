@@ -9,7 +9,7 @@ export function useSourceNames(token, onLogout) {
   const loaded = config?.integrations ?? null
   const integrations = loaded ?? []
   const names = new Map(integrations.map(item => [`${FLOW_INTEGRATION_PREFIX}${item.id}`, item.name]))
-  const selectable = integrations.filter(item => item.selectable).map(item => item.name)
+  const everyName = integrations.map(item => item.name)
 
   function nameOf(source) {
     return names.get(source) ?? source.replace(FLOW_INTEGRATION_PREFIX, '')
@@ -18,7 +18,7 @@ export function useSourceNames(token, onLogout) {
   function describeSources(sources) {
     if (sources.length > 0) return sources.map(nameOf).join(', ')
 
-    return selectable.length > 0 ? selectable.join(', ') : EVERY_SOURCE
+    return everyName.length > 0 ? everyName.join(', ') : EVERY_SOURCE
   }
 
   return { integrations: loaded, error, describeSources }

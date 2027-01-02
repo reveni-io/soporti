@@ -17,7 +17,6 @@ import {
   FLOW_LONG_TEXT_MAX_LENGTH,
   FLOW_MAX_OUTPUTS,
   FLOW_NAME_RE,
-  FLOW_NEW_EMAILS_TITLE,
   FLOW_NO_PORT,
   FLOW_OPERATOR_CONTAINS,
   FLOW_OPERATOR_IS,
@@ -43,7 +42,6 @@ import {
   FLOW_YES_PORT,
   FLOW_ZENDESK_NOTE_BLOCK,
   FLOW_ZENDESK_TICKETS_BLOCK,
-  FLOW_ZENDESK_TICKETS_TITLE,
   GMAIL_WRITE_DRAFT,
   MAX_SOURCES,
   SCHEDULE_DAILY,
@@ -56,6 +54,9 @@ import {
 } from '../constants.js'
 import { isGuardId } from '../jev/documents.js'
 import { isValidTimezone } from '../schedules/next-run.js'
+
+const FLOW_ZENDESK_TICKETS_TITLE = 'Zendesk tickets'
+const FLOW_NEW_EMAILS_TITLE = 'New emails'
 
 const NUMERIC_ID_RE = /^\d{1,20}$/
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i

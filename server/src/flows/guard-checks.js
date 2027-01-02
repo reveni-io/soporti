@@ -1,14 +1,13 @@
-import { FLOW_GUARD_BLOCK, FLOW_PASS_PORT, FLOW_WARN_PORT } from '../constants.js'
+import { FLOW_GUARD_BLOCK, FLOW_PASS_PORT, FLOW_WARN_PORT, GUARD_NO_ANSWER_TEXT } from '../constants.js'
 import { checkContent } from '../guards/check.js'
 import { listUsableGuards } from '../guards/registry.js'
 
 const DEFAULT_REQUEST = 'Check this text before it goes out.'
-const NO_ANSWER_TEXT = 'no answer'
 
 function describeWarnings(review) {
   return review.rows
     .filter(row => row.flagged || row.unsure)
-    .map(row => `${row.question}: ${row.answer ?? NO_ANSWER_TEXT}`)
+    .map(row => `${row.question}: ${row.answer ?? GUARD_NO_ANSWER_TEXT}`)
     .join('\n')
 }
 

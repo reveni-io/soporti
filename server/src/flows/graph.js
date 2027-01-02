@@ -2,6 +2,7 @@ import {
   FLOW_AGENT_BLOCK,
   FLOW_APPROVAL_BLOCK,
   FLOW_BOT_BLOCK,
+  FLOW_CONDITION_BLOCK,
   FLOW_DECIDE_KIND,
   FLOW_GMAIL_REPLY_BLOCK,
   FLOW_GMAIL_SEND,
@@ -11,6 +12,7 @@ import {
   FLOW_MAX_LOOP_TIMES,
   FLOW_NAME_RE,
   FLOW_REFERENCE_SEPARATOR,
+  FLOW_REFERENCE_SIGN,
   FLOW_WHOLE_REFERENCE_RE,
   FLOW_SPENT_PORT,
   FLOW_START_KIND,
@@ -321,6 +323,41 @@ function findUnapprovedSend(graph, start) {
   return `"${block.title}" sends what earlier blocks wrote, so it needs an Ask for a yes that shows what it sends, between them and it, or to leave a draft.`
 }
 
+function listSentBlocks(graph, send) {
+  const used = listUsedReferences(graph, send.values.text)
+  const echoed = graph.blocks.filter(block => block.type === FLOW_APPROVAL_BLOCK && used.has(echoOf(block)))
+
+  return [send, ...echoed]
+}
+
+function listCheckedTexts(graph) {
+  const conditions = graph.blocks
+    .filter(block => block.type === FLOW_CONDITION_BLOCK)
+    .map(block => ({ block, text: block.values.field ?? '' }))
+  const sent = graph.blocks
+    .filter(sendsWrittenText)
+    .flatMap(send => listSentBlocks(graph, send))
+    .map(block => ({ block, text: block.values.text ?? '' }))
+
+  return [...conditions, ...sent]
+}
+
+function findUnknownReference(graph) {
+  const refs = new Set(graph.blocks.map(block => block.ref))
+
+  for (const { block, text } of listCheckedTexts(graph)) {
+    const unknown = listReferences(text).find(({ ref }) => !refs.has(ref))
+
+    if (unknown) return describeUnknownReference(block, unknown)
+  }
+
+  return null
+}
+
+function describeUnknownReference(block, unknown) {
+  return `"${block.title}" uses ${FLOW_REFERENCE_SIGN}${referenceKey(unknown)}, but this flow has no block ${FLOW_REFERENCE_SIGN}${unknown.ref}. Point it at a block the flow has.`
+}
+
 export function findFlowProblem(graph, { isTesting = false } = {}) {
   const start = graph.blocks.find(isStart)
 
@@ -331,7 +368,7 @@ export function findFlowProblem(graph, { isTesting = false } = {}) {
 
   if (problem || isTesting) return problem
 
-  return findUnapprovedSend(graph, start)
+  return findUnknownReference(graph) ?? findUnapprovedSend(graph, start)
 }
 
 function wholeReferenceOf(block) {

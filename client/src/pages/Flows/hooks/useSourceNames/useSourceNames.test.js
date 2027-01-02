@@ -31,7 +31,7 @@ describe('useSourceNames', () => {
     )
   })
 
-  it('names every source a person can pick when none was picked, which means the agent reads them all', async () => {
+  it('names every connected source when none was picked, the ones nobody picks included, because the agent reads them all', async () => {
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
@@ -51,7 +51,7 @@ describe('useSourceNames', () => {
     const { result } = renderHook(() => useSourceNames('tok', onLogout))
 
     expect(result.current.describeSources([])).toBe('Every source')
-    await waitFor(() => expect(result.current.describeSources([])).toBe('Notion, Shopify'))
+    await waitFor(() => expect(result.current.describeSources([])).toBe('Notion, Shopify, Web'))
     expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(global.fetch).toHaveBeenCalledWith(
       expect.stringMatching(INTEGRATIONS_URL_RE),

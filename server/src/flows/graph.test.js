@@ -601,6 +601,72 @@ describe('findFlowProblem', () => {
     expect(findFlowProblem({ blocks, lines })).toBeNull()
   })
 
+  it('refuses to turn on a flow whose email sends or whose condition reads from a block it does not have', () => {
+    const emails = {
+      id: 'm',
+      type: FLOW_GMAIL_EMAILS_BLOCK,
+      title: 'New emails',
+      ref: 'email',
+      values: { query: 'in:inbox' },
+    }
+    const yes = { id: 'y', type: FLOW_APPROVAL_BLOCK, title: 'Send it?', ref: 'yes', values: { text: '@draft.reply' } }
+    const send = {
+      id: 's',
+      type: FLOW_GMAIL_REPLY_BLOCK,
+      title: 'Send it',
+      ref: 'sent',
+      values: { how: FLOW_GMAIL_SEND, text: '@yes.text' },
+    }
+    const check = {
+      id: 'c',
+      type: FLOW_CONDITION_BLOCK,
+      title: 'Urgent?',
+      ref: 'urgent',
+      values: { field: '@triage.urgency', operator: FLOW_OPERATOR_IS, value: 'high' },
+    }
+    const tell = {
+      id: 't',
+      type: FLOW_SLACK_MESSAGE_BLOCK,
+      title: 'Tell the team',
+      ref: 'told',
+      values: { channel: 'support', text: 'New email from @email.from, cc @ana.garcia' },
+    }
+    const sent = [
+      { from: 'm', port: FLOW_OUT_PORT, to: 'y', max: null },
+      { from: 'y', port: FLOW_YES_PORT, to: 's', max: null },
+    ]
+    const checked = [
+      { from: 'm', port: FLOW_OUT_PORT, to: 'c', max: null },
+      { from: 'c', port: FLOW_YES_PORT, to: 't', max: null },
+    ]
+
+    const sendsItself = { ...send, values: { how: FLOW_GMAIL_SEND, text: 'Hi,\n\n@draft.reply' } }
+
+    expect(findFlowProblem({ blocks: [emails, yes, send], lines: sent })).toBe(
+      '"Send it?" uses @draft.reply, but this flow has no block @draft. Point it at a block the flow has.'
+    )
+    const sure = { id: 'z', type: FLOW_APPROVAL_BLOCK, title: 'Sure?', ref: 'sure', values: { text: '@yes.text' } }
+    const sendsSure = { ...send, values: { how: FLOW_GMAIL_SEND, text: '@sure.text' } }
+    const throughSure = [
+      ...sent.slice(0, 1),
+      { from: 'y', port: FLOW_YES_PORT, to: 'z', max: null },
+      { from: 'z', port: FLOW_YES_PORT, to: 's', max: null },
+    ]
+
+    expect(findFlowProblem({ blocks: [emails, yes, sure, sendsSure], lines: throughSure })).toBe(
+      '"Send it?" uses @draft.reply, but this flow has no block @draft. Point it at a block the flow has.'
+    )
+    expect(findFlowProblem({ blocks: [emails, yes, sendsItself], lines: sent })).toBe(
+      '"Send it" uses @draft.reply, but this flow has no block @draft. Point it at a block the flow has.'
+    )
+    expect(findFlowProblem({ blocks: [emails, check, tell], lines: checked })).toBe(
+      '"Urgent?" uses @triage.urgency, but this flow has no block @triage. Point it at a block the flow has.'
+    )
+    expect(
+      findFlowProblem({ blocks: [emails, tell], lines: [{ from: 'm', port: FLOW_OUT_PORT, to: 't', max: null }] })
+    ).toBeNull()
+  })
+
   it('asks for a yes that shows the warnings of a guard before an email sends them', () => {
     const emails = {
       id: 'm',

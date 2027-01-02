@@ -81,9 +81,6 @@ export const FLOW_DECIDE_KIND = 'decide'
 export const FLOW_PAUSE_KIND = 'pause'
 export const FLOW_DO_KIND = 'do'
 
-export const FLOW_ZENDESK_TICKETS_TITLE = 'Zendesk tickets'
-export const FLOW_NEW_EMAILS_TITLE = 'New emails'
-
 export const FLOW_EACH_MESSAGE_MODE = 'message'
 export const FLOW_TICKET_MODE = 'ticket'
 export const FLOW_THREAD_MODE = 'thread'
@@ -109,8 +106,9 @@ export const FLOW_SHORTCUT_FEATURE = 'feature'
 export const FLOW_SHORTCUT_COMMENT = 'comment'
 
 export const FLOW_NAME_RE = new RegExp(`^${FLOW_NAME_PATTERN}$`)
+export const FLOW_REFERENCE_SIGN = '@'
 export const FLOW_REFERENCE_SEPARATOR = '.'
-export const FLOW_REFERENCE_PATTERN = `@(${FLOW_NAME_PATTERN})\\${FLOW_REFERENCE_SEPARATOR}(${FLOW_NAME_PATTERN})`
+export const FLOW_REFERENCE_PATTERN = `${FLOW_REFERENCE_SIGN}(${FLOW_NAME_PATTERN})\\${FLOW_REFERENCE_SEPARATOR}(${FLOW_NAME_PATTERN})`
 export const FLOW_WHOLE_REFERENCE_RE = new RegExp(`^${FLOW_REFERENCE_PATTERN}$`)
 
 export const FLOW_OPERATOR_IS = 'is'
@@ -184,6 +182,7 @@ export const GUARD_CHECK_PART = 'guard-check'
 export const GUARD_RESULT_CASE = 'case'
 export const GUARD_RESULT_CHECK = 'check'
 export const GUARD_IDS_SEPARATOR = ','
+export const GUARD_NO_ANSWER_TEXT = 'no answer'
 export const REPO_NAME_RE = /^[\w.-]+\/[\w.-]+$/
 export const DEFAULT_COMMIT_RESULTS = 50
 export const MAX_COMMIT_RESULTS = 100

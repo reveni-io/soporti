@@ -419,7 +419,7 @@ describe('FlowRuns', () => {
     const detail = screen.getByRole('complementary', { name: BLOCK_DETAILS })
 
     expect(within(detail).getByText('Looked at')).toBeInTheDocument()
-    expect(await within(detail).findByText('Notion, Shopify')).toBeInTheDocument()
+    expect(await within(detail).findByText('Notion, Shopify, Web')).toBeInTheDocument()
   })
 
   it('shows the flow with where the run waits, and opens what a block gave from it', async () => {

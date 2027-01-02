@@ -1,4 +1,4 @@
-import { PERCENT } from '../constants.js'
+import { GUARD_NO_ANSWER_TEXT, PERCENT } from '../constants.js'
 import { renderDetails, tableCell } from './markdown.js'
 
 const QUESTIONS_HEADER = ['| Question | Jev’s answer | Confidence | Check |', '| --- | --- | --- | --- |']
@@ -23,7 +23,7 @@ function describeCheck(row, minConfidence) {
 function questionRow(row, minConfidence) {
   const cells = [
     row.question,
-    row.answer ?? 'no answer',
+    row.answer ?? GUARD_NO_ANSWER_TEXT,
     formatConfidence(row.confidence),
     describeCheck(row, minConfidence),
   ]

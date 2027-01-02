@@ -1,6 +1,12 @@
 import { z } from 'zod'
 import { defineTool } from './define-tool.js'
-import { GUARD_IDS_SEPARATOR, GUARD_RESULT_CASE, GUARD_RESULT_CHECK, PERCENT } from '../constants.js'
+import {
+  GUARD_IDS_SEPARATOR,
+  GUARD_NO_ANSWER_TEXT,
+  GUARD_RESULT_CASE,
+  GUARD_RESULT_CHECK,
+  PERCENT,
+} from '../constants.js'
 import { checkContent, checkTicketReply } from '../guards/check.js'
 import { findGuardByName } from '../guards/registry.js'
 import { getOwnedLegalCase } from '../db/legal-cases.js'
@@ -32,7 +38,7 @@ function describeGuards(guards) {
 
 function describeRow(row) {
   const notes = [row.flagged && 'warning', row.unsure && 'not sure'].filter(Boolean)
-  const answer = row.answer ?? 'no answer'
+  const answer = row.answer ?? GUARD_NO_ANSWER_TEXT
 
   return `- ${row.question}: ${answer} (confidence ${Math.round(row.confidence * PERCENT)} out of ${PERCENT})${notes.length > 0 ? ` [${notes.join(', ')}]` : ''}`
 }

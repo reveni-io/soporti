@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { FLOW_EACH_MESSAGE_MODE, FLOW_TICKET_MODE } from '../constants.js'
 import { supportInboxViewFixture } from '../__fixtures__/zendesk-view.js'
 
+const OPEN_STATUSES = ['new', 'open', 'pending', 'hold']
+
 vi.mock('../zendesk/client.js', () => ({ findComment: vi.fn(), getNewestComments: vi.fn(), getTicket: vi.fn() }))
 vi.mock('../schedules/zendesk-input.js', async importOriginal => {
   const actual = await importOriginal()
@@ -12,8 +14,6 @@ vi.mock('../schedules/zendesk-input.js', async importOriginal => {
 const { findComment, getNewestComments, getTicket } = await import('../zendesk/client.js')
 const { findCustomerMessages } = await import('../schedules/zendesk-input.js')
 const { findTicketItems, readTicketTrigger } = await import('./zendesk-trigger.js')
-
-const OPEN_STATUSES = ['new', 'open', 'pending', 'hold']
 
 beforeEach(() => {
   vi.clearAllMocks()
