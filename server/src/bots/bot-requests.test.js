@@ -105,7 +105,7 @@ describe('askBot', () => {
   })
 
   it('runs the bot without write tools, memory writes or routine changes when the request comes from a flow', async () => {
-    await askBot({ ...REQUEST, readOnly: true, canWriteMemory: true }, makeStore())
+    await askBot({ ...REQUEST, isReadOnly: true, canWriteMemory: true }, makeStore())
 
     expect(runUnattended).toHaveBeenCalledTimes(1)
     expect(runUnattended.mock.calls[0][0]).toMatchObject({
@@ -118,7 +118,7 @@ describe('askBot', () => {
   it('leaves the chat of the bot as it was when asked to keep no record', async () => {
     const store = makeStore()
 
-    const result = await askBot({ ...REQUEST, readOnly: true, isRecorded: false }, store)
+    const result = await askBot({ ...REQUEST, isReadOnly: true, isRecorded: false }, store)
 
     expect(runUnattended).toHaveBeenCalledTimes(1)
     expect(runUnattended.mock.calls[0][0]).toMatchObject({

@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import OutputsInput from './OutputsInput.jsx'
+import { keptNameHelpFixture } from './__fixtures__/output-name.js'
 
 const IT_KEEPS_RE = /It keeps/
 
@@ -56,7 +57,7 @@ describe('OutputsInput', () => {
     expect(onChange).not.toHaveBeenCalled()
     expect(second).toHaveValue('a')
     expect(second).toHaveAttribute('aria-invalid', 'true')
-    expect(screen.getByText('Start with a letter and use a name no other field has. It keeps “b”.')).toBeInTheDocument()
+    expect(screen.getByText(keptNameHelpFixture)).toBeInTheDocument()
   })
 
   it('takes the typed name once the field that had it is removed', async () => {

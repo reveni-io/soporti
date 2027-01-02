@@ -46,6 +46,7 @@ const {
 } = await import('./poller.js')
 
 const CHECKED_AT = new Date('2026-12-21T09:00:00Z')
+const SLOW_RESUME_MS = 5
 const CANNOT_CHECK =
   'Soporti failed to check it 3 times in a row, so no run started meanwhile. It keeps trying and catches up once a check works. The last error was: '
 const FLOW = {
@@ -1139,7 +1140,7 @@ describe('startFlowPoller', () => {
     const interrupted = [11, 12, 13].map(id => ({ id, flowId: 3, graph }))
 
     resumeInterruptedFlowRuns.mockImplementation(async canResume => {
-      await new Promise(resolve => setTimeout(resolve, 5))
+      await new Promise(resolve => setTimeout(resolve, SLOW_RESUME_MS))
 
       return interrupted.filter(run => canResume(run)).map(run => ({ run, finished: holding }))
     })

@@ -122,7 +122,7 @@ function recordInBackground(conversationStore, request, outcome) {
 }
 
 async function runRequestAgent(request) {
-  const { bot, userId, timezone, requester, message, conversation, changes, readOnly, canWriteMemory } = request
+  const { bot, userId, timezone, requester, message, conversation, changes, isReadOnly, canWriteMemory } = request
   const customInstructions = await loadCustomInstructions(userId)
 
   return runUnattended(
@@ -135,9 +135,9 @@ async function runRequestAgent(request) {
       customInstructions,
       input: buildBotRequestTurn({ requester, message }),
       question: message,
-      handlingRequest: readOnly ? null : { onRoutineChanged: change => changes.push(change) },
-      readOnlyOutputType: readOnly ? READ_ONLY_OUTPUT : null,
-      canWriteMemory: readOnly ? false : canWriteMemory,
+      handlingRequest: isReadOnly ? null : { onRoutineChanged: change => changes.push(change) },
+      readOnlyOutputType: isReadOnly ? READ_ONLY_OUTPUT : null,
+      canWriteMemory: isReadOnly ? false : canWriteMemory,
     },
     { conversationId: conversation.conversationId }
   )
@@ -148,7 +148,7 @@ function recordUnlessSilent(conversationStore, request, outcome) {
 }
 
 export async function askBot(
-  { userId, timezone, from, canWriteMemory, botId, message, readOnly = false, isRecorded = true },
+  { userId, timezone, from, canWriteMemory, botId, message, isReadOnly = false, isRecorded = true },
   conversationStore
 ) {
   const bot = await getBot(botId, userId)
@@ -165,7 +165,7 @@ export async function askBot(
     requester: describeRequester(from),
     startedAt: new Date(),
     changes: [],
-    readOnly,
+    isReadOnly,
     isRecorded,
   }
 

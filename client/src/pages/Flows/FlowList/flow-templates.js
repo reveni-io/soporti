@@ -29,6 +29,7 @@ import {
 import { initialValues } from '../block-fields.js'
 
 const TELL_THE_TEAM = 'Tell the team'
+const LEAVE_THE_REPLY = 'Leave the reply'
 
 const HIGH_URGENCY = 'high'
 
@@ -155,7 +156,7 @@ function writeThenAttack() {
       }),
       place(FLOW_ZENDESK_NOTE_BLOCK, {
         id: 'b5',
-        title: 'Leave the reply',
+        title: LEAVE_THE_REPLY,
         ref: 'note',
         column: 4,
         row: -1,
@@ -272,7 +273,7 @@ function keepTheBest() {
       }),
       place(FLOW_ZENDESK_NOTE_BLOCK, {
         id: 'b6',
-        title: 'Leave the reply',
+        title: LEAVE_THE_REPLY,
         ref: 'note',
         column: 4,
         values: { text: '@best.reply' },

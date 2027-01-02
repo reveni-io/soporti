@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { keptNameHelpFixture } from '../__fixtures__/output-name.js'
 import OutputName from './OutputName.jsx'
 
 const FIELD_NAME_LABEL = 'Field name'
@@ -28,7 +29,7 @@ describe('OutputName', () => {
 
     expect(onRename).not.toHaveBeenCalled()
     expect(screen.getByRole('textbox', { name: FIELD_NAME_LABEL })).toHaveAttribute('aria-invalid', 'true')
-    expect(screen.getByText('Start with a letter and use a name no other field has. It keeps “b”.')).toBeInTheDocument()
+    expect(screen.getByText(keptNameHelpFixture)).toBeInTheDocument()
   })
 
   it('removes the field', async () => {

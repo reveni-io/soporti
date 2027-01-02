@@ -41,6 +41,8 @@ const NO_TIME = '--:--'
 const NO_START = 'Nothing yet'
 
 const GMAIL_ICON = 'gmail'
+const CLOCK_ICON = 'clock'
+const BOT_ICON = 'bot'
 
 const FLOW_ID_PARAM = ':flowId'
 const ASK_ID_PARAM = ':askId'
@@ -99,7 +101,7 @@ export const BLOCK_TYPES = {
     kind: FLOW_START_KIND,
     name: 'Schedule',
     hint: 'At a time, in your time zone',
-    icon: 'clock',
+    icon: CLOCK_ICON,
     ports: [FLOW_OUT_PORT],
     ref: 'run',
   },
@@ -107,7 +109,7 @@ export const BLOCK_TYPES = {
     kind: FLOW_THINK_KIND,
     name: 'Agent',
     hint: 'Reads your sources and answers with the fields you ask for',
-    icon: 'bot',
+    icon: BOT_ICON,
     ports: [FLOW_OUT_PORT],
     ref: 'agent',
   },
@@ -115,7 +117,7 @@ export const BLOCK_TYPES = {
     kind: FLOW_THINK_KIND,
     name: 'Ask a bot',
     hint: 'Hands the work to one of your bots, with its memory',
-    icon: 'bot',
+    icon: BOT_ICON,
     ports: [FLOW_OUT_PORT],
     ref: 'bot',
   },
@@ -155,7 +157,7 @@ export const BLOCK_TYPES = {
     kind: FLOW_PAUSE_KIND,
     name: 'Wait',
     hint: 'Goes on after some time',
-    icon: 'clock',
+    icon: CLOCK_ICON,
     ports: [FLOW_OUT_PORT],
     ref: 'wait',
   },

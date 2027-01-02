@@ -6,9 +6,11 @@ import {
   FLOW_APPROVAL_BLOCK,
   FLOW_BOT_BLOCK,
   FLOW_CONDITION_BLOCK,
+  FLOW_GMAIL_DRAFT,
   FLOW_GMAIL_EMAILS_BLOCK,
   FLOW_GMAIL_LABEL_BLOCK,
   FLOW_GMAIL_REPLY_BLOCK,
+  FLOW_GMAIL_SEND,
   FLOW_GUARD_BLOCK,
   FLOW_INTEGRATION_PREFIX,
   FLOW_NO_PORT,
@@ -201,8 +203,8 @@ describe('fieldsOf', () => {
     const [how] = fieldsOf(FLOW_GMAIL_REPLY_BLOCK)
 
     expect(how.options).toEqual([
-      { value: 'draft', name: 'Save a draft' },
-      { value: 'send', name: 'Send it' },
+      { value: FLOW_GMAIL_DRAFT, name: 'Save a draft' },
+      { value: FLOW_GMAIL_SEND, name: 'Send it' },
     ])
   })
 })
