@@ -161,8 +161,12 @@ function describeTarget(pass, changedFiles) {
   return { text: files, folders: namedFolders(pass.paths) }
 }
 
+export function lensName(lens) {
+  return LENS_NAMES[lens] ?? lens
+}
+
 function describePassName(pass) {
-  const name = LENS_NAMES[pass.lens] ?? pass.lens
+  const name = lensName(pass.lens)
 
   return pass.parts ? `${name}, part ${pass.part} of ${pass.parts}` : name
 }
@@ -229,16 +233,81 @@ export function passesOf(review) {
   return review.status === REVIEW_STATUS_QUEUED ? [] : review.passes
 }
 
-export function describePassRows(review, now) {
-  const context = { review, now, changedFiles: review.changedFiles }
+function groupPassRows(review, { single, standards }) {
   const passes = passesOf(review)
-  const standards = passes.filter(pass => pass.lens === STANDARDS_LENS)
+  const standardsPasses = passes.filter(pass => pass.lens === STANDARDS_LENS)
   const rows = passes
     .map((pass, position) => ({ pass, position }))
     .filter(({ pass }) => pass.lens !== STANDARDS_LENS)
-    .map(({ pass, position }) => describeSinglePass(pass, position, context))
+    .map(({ pass, position }) => single(pass, position))
 
-  return standards.length ? [...rows, describeStandards(standards, context)] : rows
+  return standardsPasses.length ? [...rows, standards(standardsPasses)] : rows
+}
+
+export function describePassRows(review, now) {
+  const context = { review, now, changedFiles: review.changedFiles }
+
+  return groupPassRows(review, {
+    single: (pass, position) => describeSinglePass(pass, position, context),
+    standards: passes => describeStandards(passes, context),
+  })
+}
+
+function describeTook(pass, context) {
+  if (pass.status === PASS_COMPLETED) return formatPreciseDuration(pass.durationMs)
+
+  return describeSingleStatus(pass, context).text
+}
+
+function sumPosted(passes) {
+  if (passes.some(pass => pass.posted == null)) return null
+
+  return passes.reduce((sum, pass) => sum + pass.posted, 0)
+}
+
+function describeFinishedPass(pass, position, context) {
+  const isOverview = pass.lens === OVERVIEW_LENS
+
+  return {
+    key: `${pass.lens}-${position}`,
+    name: describePassName(pass),
+    target: describeTarget(pass, context.changedFiles),
+    took: describeTook(pass, context),
+    proposed: isOverview ? null : sumFound([pass]),
+    posted: isOverview ? null : sumPosted([pass]),
+  }
+}
+
+function describeStandardsTook(passes) {
+  const settled = passes.filter(isSettled)
+  const failed = passes.filter(pass => pass.status === PASS_FAILED).length
+
+  if (settled.length === 0) return 'Not started'
+
+  const averageMs = settled.reduce((sum, pass) => sum + pass.durationMs, 0) / settled.length
+  const took = `${formatPreciseDuration(averageMs)} per file`
+
+  return failed ? `${took}, ${failed} failed` : took
+}
+
+function describeFinishedStandards(passes) {
+  return {
+    key: STANDARDS_LENS,
+    name: LENS_NAMES[STANDARDS_LENS],
+    target: { text: `${countFiles(passes.length)}, each on its own`, folders: [] },
+    took: describeStandardsTook(passes),
+    proposed: sumFound(passes),
+    posted: sumPosted(passes),
+  }
+}
+
+export function describeFinishedPassRows(review) {
+  const context = { review, now: review.finishedAt, changedFiles: review.changedFiles }
+
+  return groupPassRows(review, {
+    single: (pass, position) => describeFinishedPass(pass, position, context),
+    standards: describeFinishedStandards,
+  })
 }
 
 export function describeNoPasses(review) {

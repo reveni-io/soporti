@@ -3,9 +3,11 @@ import { useParams } from 'react-router-dom'
 import { REVIEW_STEP_POSTING } from '../../../../constants.js'
 import MissingNotice from '../MissingNotice/MissingNotice.jsx'
 import PullRequestHeader from '../PullRequestHeader/PullRequestHeader.jsx'
+import ReviewDiscarded from '../ReviewDiscarded/ReviewDiscarded.jsx'
 import ReviewFacts from '../ReviewFacts/ReviewFacts.jsx'
 import ReviewOthers from '../ReviewOthers/ReviewOthers.jsx'
 import ReviewPasses from '../ReviewPasses/ReviewPasses.jsx'
+import ReviewResult from '../ReviewResult/ReviewResult.jsx'
 import ReviewSteps from '../ReviewSteps/ReviewSteps.jsx'
 import { useReviewActions } from '../hooks/useReviewActions/useReviewActions.js'
 import { useReviewPage } from '../hooks/useReviewPage/useReviewPage.js'
@@ -68,9 +70,11 @@ export default function ReviewPage({ token, onLogout, onLabel }) {
         </p>
       )}
       {(outcome || actions.notice) && <Outcome text={outcome} notice={actions.notice} review={review} />}
+      {review.result && <ReviewResult review={review} />}
       <div className="review-page__columns">
         <div className="review-page__main">
           <ReviewSteps review={review} />
+          {review.result?.isKept && <ReviewDiscarded result={review.result} />}
           <ReviewPasses review={review} now={now} />
         </div>
         <div className="review-page__side">

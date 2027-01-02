@@ -3,6 +3,7 @@ import {
   describeFound,
   describeNoPasses,
   describeOutcome,
+  describeFinishedPassRows,
   describeOutcomeLine,
   describePassRows,
   describePassesDone,
@@ -380,6 +381,95 @@ describe('describeFound', () => {
     expect(describeFound({ ...REVIEW, status: 'queued', restarts: 1, startedAt: null, step: 'checking', passes })).toBe(
       NOTHING_FOUND_YET
     )
+  })
+})
+
+describe('describeFinishedPassRows', () => {
+  const DONE = { ...REVIEW, status: 'done', finishedAt: FINISHED_AT }
+
+  it('tells how long each pass took, what it proposed and what made it to GitHub', () => {
+    const review = {
+      ...DONE,
+      passes: [
+        pass({ lens: 'overview', status: 'completed', durationMs: 52_000, proposed: 0, posted: 0 }),
+        pass({
+          lens: 'correctness',
+          part: 1,
+          parts: 2,
+          paths: ['src/cart/a.js', 'src/cart/b.js'],
+          status: 'completed',
+          durationMs: 278_000,
+          proposed: 4,
+          posted: 2,
+        }),
+        pass({ lens: 'security', status: 'failed', durationMs: 65_000, posted: 0 }),
+      ],
+    }
+
+    expect(describeFinishedPassRows(review)).toEqual([
+      {
+        key: 'overview-0',
+        name: 'Overview',
+        target: { text: 'Summary, risk and effort', folders: [] },
+        took: '52 s',
+        proposed: null,
+        posted: null,
+      },
+      {
+        key: 'correctness-1',
+        name: 'Correctness, part 1 of 2',
+        target: { text: '2 files', folders: ['src/cart'] },
+        took: '4 min 38 s',
+        proposed: 4,
+        posted: 2,
+      },
+      {
+        key: 'security-2',
+        name: 'Security',
+        target: { text: 'All 42 files', folders: [] },
+        took: 'Failed after 1 min 5 s',
+        proposed: null,
+        posted: 0,
+      },
+    ])
+  })
+
+  it('counts the standards files together and gives the time of one file on average', () => {
+    const standards = fields => pass({ lens: 'standards', status: 'completed', posted: 1, ...fields })
+    const review = {
+      ...DONE,
+      passes: [
+        standards({ paths: ['a.js'], durationMs: 20_000, proposed: 3 }),
+        standards({ paths: ['b.js'], durationMs: 24_000, proposed: 1 }),
+        standards({ paths: ['c.js'], status: 'failed', durationMs: 22_000, posted: 0 }),
+      ],
+    }
+
+    expect(describeFinishedPassRows(review)).toEqual([
+      {
+        key: 'standards',
+        name: 'Standards',
+        target: { text: '3 files, each on its own', folders: [] },
+        took: '22 s per file, 1 failed',
+        proposed: 4,
+        posted: 2,
+      },
+    ])
+  })
+
+  it('leaves out what was posted when the review did not keep it, and says the standards passes never started', () => {
+    const review = {
+      ...DONE,
+      passes: [
+        pass({ status: 'completed', durationMs: 1000, proposed: 1, posted: null }),
+        pass({ lens: 'standards', paths: ['a.js'] }),
+      ],
+    }
+
+    expect(describeFinishedPassRows(review).map(row => [row.took, row.posted])).toEqual([
+      ['1 s', null],
+      ['Not started', null],
+    ])
   })
 })
 

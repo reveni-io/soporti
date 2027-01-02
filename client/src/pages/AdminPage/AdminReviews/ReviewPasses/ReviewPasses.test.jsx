@@ -110,6 +110,50 @@ describe('ReviewPasses', () => {
     ])
   })
 
+  it('tells, once the review is done, how long each pass took, what it proposed and what it posted', () => {
+    const passes = REVIEW.passes.map((pass, index) => {
+      return {
+        ...pass,
+        status: 'completed',
+        durationMs: pass.durationMs ?? 30_000,
+        proposed: pass.proposed ?? 1,
+        posted: index % 2,
+      }
+    })
+
+    render(<ReviewPasses review={{ ...REVIEW, status: 'done', finishedAt: NOW.toISOString(), passes }} now={NOW} />)
+
+    const table = screen.getByRole('table', { name: 'Passes' })
+
+    expect(
+      within(table)
+        .getAllByRole('columnheader')
+        .map(header => header.textContent)
+    ).toEqual(['Pass', 'Looked at', 'Took', 'Proposed', 'Posted'])
+    expect(cellsOf(screen.getByRole('row', { name: /Overview/ }))).toEqual(['Summary, risk and effort', '48 s', '', ''])
+    expect(cellsOf(screen.getByRole('row', { name: /part 2 of 2/ }))).toEqual([
+      'src/jobs, 1 file',
+      '30 s',
+      '1 proposed',
+      '0 posted',
+    ])
+    expect(cellsOf(screen.getByRole('row', { name: /Standards/ }))).toEqual([
+      '2 files, each on its own',
+      '15 s per file',
+      '5 proposed',
+      '1 posted',
+    ])
+  })
+
+  it('leaves the posted column out of a finished review that did not keep what it posted', () => {
+    const passes = REVIEW.passes.map(pass => ({ ...pass, status: 'completed', durationMs: 1000, posted: null }))
+
+    render(<ReviewPasses review={{ ...REVIEW, status: 'done', finishedAt: NOW.toISOString(), passes }} now={NOW} />)
+
+    expect(screen.queryByRole('columnheader', { name: 'Posted' })).not.toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'Proposed' })).toBeInTheDocument()
+  })
+
   it('says when the passes start while there are none yet', () => {
     render(<ReviewPasses review={{ ...REVIEW, step: 'reading', passes: [] }} now={NOW} />)
 
