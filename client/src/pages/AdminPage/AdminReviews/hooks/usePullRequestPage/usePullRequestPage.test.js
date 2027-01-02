@@ -51,9 +51,31 @@ describe('usePullRequestPage', () => {
     expect(result.current.data.page.pullRequest.prNumber).toBe(1284)
     expect(result.current.data.clockOffsetMs).toBe(60_000)
     expect(result.current.isLive).toBe(false)
+    expect(result.current.recoveredTextFindings).toBe(0)
     expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(pageUrls()[0]).toContain(PAGE_PATH)
     expect(global.fetch.mock.calls[0][1].headers.Authorization).toBe('Bearer tok')
+  })
+
+  it('counts the findings in the text of the reviews recovered from github', async () => {
+    const recovered = {
+      ...page('done'),
+      reviews: [
+        { id: 41, status: 'done', recovered: true, textFindings: 2 },
+        { id: 40, status: 'done', recovered: true, textFindings: 3 },
+        { id: 39, status: 'done', recovered: false, textFindings: null },
+      ],
+    }
+
+    global.fetch = vi.fn().mockResolvedValue(respond(recovered))
+
+    const { result } = renderHook(() => usePullRequestPage({ token: 'tok', ...ADDRESS, onLogout: vi.fn() }))
+
+    expect(result.current.recoveredTextFindings).toBe(0)
+
+    await advance(0)
+
+    expect(result.current.recoveredTextFindings).toBe(5)
   })
 
   it('keeps polling while one of its reviews waits or runs, and stops once it ended', async () => {
