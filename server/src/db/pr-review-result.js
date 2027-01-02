@@ -121,8 +121,8 @@ function countPostedByPass(passes, findings) {
   return passes.map((_pass, position) => posted.filter(finding => finding.passPosition === position).length)
 }
 
-function describeCodeSource({ isPrHead, recovered }) {
-  if (recovered) return null
+function describeCodeSource({ isPrHead, recovered, notReviewed }) {
+  if (recovered || notReviewed === null) return null
   if (isPrHead === null) return CODE_FROM_DIFF
 
   return isPrHead ? CODE_FROM_PULL_REQUEST : CODE_FROM_DEFAULT_BRANCH

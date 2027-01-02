@@ -1,4 +1,6 @@
 import {
+  REVIEW_LENS_STANDARDS,
+  REVIEW_PASS_FAILED,
   REVIEW_STATUS_CANCELLED,
   REVIEW_STATUS_DONE,
   REVIEW_STATUS_FAILED,
@@ -20,13 +22,11 @@ import {
 } from './review-text.js'
 import { describeAgo, formatPreciseDuration, formatPreciseElapsed } from './review-time.js'
 
-const STANDARDS_LENS = 'standards'
 const OVERVIEW_LENS = 'overview'
 const SPEC_LENS = 'spec'
 const PASS_WAITING = 'waiting'
 const PASS_RUNNING = 'running'
 const PASS_COMPLETED = 'completed'
-const PASS_FAILED = 'failed'
 const MAX_NAMED_FOLDERS = 2
 const NUMBER_FORMAT = new Intl.NumberFormat('en-US')
 const NO_STEP_INDEX = -1
@@ -41,13 +41,13 @@ const LENS_NAMES = {
   correctness: 'Correctness',
   security: 'Security',
   [SPEC_LENS]: 'Spec',
-  [STANDARDS_LENS]: 'Standards',
+  [REVIEW_LENS_STANDARDS]: 'Standards',
 }
 
 const FIXED_TARGETS = {
   [OVERVIEW_LENS]: 'Summary, risk and effort',
   [SPEC_LENS]: 'The story or epic it links to',
-  [STANDARDS_LENS]: 'Each file on its own',
+  [REVIEW_LENS_STANDARDS]: 'Each file on its own',
 }
 
 export function describeSize({ changedFiles, additions, deletions }) {
@@ -177,7 +177,7 @@ export function describePassName(pass) {
 
 function describeSingleStatus(pass, { review, now }) {
   if (pass.status === PASS_COMPLETED) return { text: `Done in ${formatPreciseDuration(pass.durationMs)}` }
-  if (pass.status === PASS_FAILED) return { text: `Failed after ${formatPreciseDuration(pass.durationMs)}` }
+  if (pass.status === REVIEW_PASS_FAILED) return { text: `Failed after ${formatPreciseDuration(pass.durationMs)}` }
   if (pass.status === PASS_WAITING) return { text: isUnfinished(review) ? 'Waiting' : 'Not started', isMuted: true }
   if (isUnfinished(review)) return { text: `Running, ${formatPreciseElapsed(pass.startedAt, now)}`, isLive: true }
 
@@ -185,7 +185,7 @@ function describeSingleStatus(pass, { review, now }) {
 }
 
 function isSettled(pass) {
-  return pass.status === PASS_COMPLETED || pass.status === PASS_FAILED
+  return pass.status === PASS_COMPLETED || pass.status === REVIEW_PASS_FAILED
 }
 
 function describeGroupDone(total, failed) {
@@ -196,7 +196,7 @@ function describeGroupDone(total, failed) {
 
 function describeGroupStatus(passes, { review }) {
   const settled = passes.filter(isSettled).length
-  const failed = passes.filter(pass => pass.status === PASS_FAILED).length
+  const failed = passes.filter(pass => pass.status === REVIEW_PASS_FAILED).length
   const files = `${settled} of ${countFiles(passes.length)}`
   const isRunning = passes.some(pass => pass.status === PASS_RUNNING)
 
@@ -225,9 +225,9 @@ function describeSinglePass(pass, position, context) {
 
 function describeStandards(passes, context) {
   return {
-    key: STANDARDS_LENS,
-    name: LENS_NAMES[STANDARDS_LENS],
-    target: describeTarget({ lens: STANDARDS_LENS }),
+    key: REVIEW_LENS_STANDARDS,
+    name: LENS_NAMES[REVIEW_LENS_STANDARDS],
+    target: describeTarget({ lens: REVIEW_LENS_STANDARDS }),
     status: describeGroupStatus(passes, context),
     found: sumFound(passes),
   }
@@ -239,10 +239,10 @@ export function passesOf(review) {
 
 function groupPassRows(review, { single, standards }) {
   const passes = passesOf(review)
-  const standardsPasses = passes.filter(pass => pass.lens === STANDARDS_LENS)
+  const standardsPasses = passes.filter(pass => pass.lens === REVIEW_LENS_STANDARDS)
   const rows = passes
     .map((pass, position) => ({ pass, position }))
-    .filter(({ pass }) => pass.lens !== STANDARDS_LENS)
+    .filter(({ pass }) => pass.lens !== REVIEW_LENS_STANDARDS)
     .map(({ pass, position }) => single(pass, position))
 
   return standardsPasses.length ? [...rows, standards(standardsPasses)] : rows
@@ -284,7 +284,7 @@ function describeFinishedPass(pass, position, context) {
 
 function describeStandardsTook(passes) {
   const settled = passes.filter(isSettled)
-  const failed = passes.filter(pass => pass.status === PASS_FAILED).length
+  const failed = passes.filter(pass => pass.status === REVIEW_PASS_FAILED).length
 
   if (settled.length === 0) return 'Not started'
 
@@ -296,8 +296,8 @@ function describeStandardsTook(passes) {
 
 function describeFinishedStandards(passes) {
   return {
-    key: STANDARDS_LENS,
-    name: LENS_NAMES[STANDARDS_LENS],
+    key: REVIEW_LENS_STANDARDS,
+    name: LENS_NAMES[REVIEW_LENS_STANDARDS],
     target: { text: `${countFiles(passes.length)}, each on its own`, folders: [] },
     took: describeStandardsTook(passes),
     proposed: sumFound(passes),

@@ -210,12 +210,12 @@ describe('findReviewOutcome', () => {
     expect(gaps).toEqual({ codeSource, notReviewed: ['src/routes/orders.js'] })
   })
 
-  it('does not know the files left out of a review done before they were saved', async () => {
+  it('does not know the files left out nor the code read by a review done before they were saved', async () => {
     findings = [row(1), row(2)]
 
-    const { gaps } = await findReviewOutcome(review({ notReviewed: null }))
+    const { gaps } = await findReviewOutcome(review({ isPrHead: null, notReviewed: null }))
 
-    expect(gaps.notReviewed).toBeNull()
+    expect(gaps).toEqual({ codeSource: null, notReviewed: null })
   })
 
   it('does not count what each pass posted when the findings were saved before their pass was', async () => {

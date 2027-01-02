@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest'
 import { canReviewAgain, describeGaps } from './review-gaps-text.js'
 
 const GAPS = { codeSource: 'pull_request', notReviewed: [] }
+const IDLE = { running: [], waiting: [] }
+const SAME = { repoFullName: 'acme/shop', prNumber: 1284 }
 
 function pass(fields) {
   return { lens: 'correctness', part: null, parts: null, paths: null, status: 'completed', wrappedUp: false, ...fields }
@@ -95,9 +97,6 @@ describe('describeGaps', () => {
 })
 
 describe('canReviewAgain', () => {
-  const IDLE = { running: [], waiting: [] }
-  const SAME = { repoFullName: 'acme/shop', prNumber: 1284 }
-
   it('offers a new review of an open pull request that nothing reviews now', () => {
     expect(canReviewAgain(review({}), { running: [{ repoFullName: 'acme/ui', prNumber: 1284 }], waiting: [] })).toBe(
       true

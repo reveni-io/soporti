@@ -1,14 +1,19 @@
-import { REVIEW_STATUS_DONE } from '../../../constants.js'
+import {
+  REVIEW_CODE_FROM_DEFAULT_BRANCH,
+  REVIEW_CODE_FROM_DIFF,
+  REVIEW_LENS_STANDARDS,
+  REVIEW_PASS_FAILED,
+  REVIEW_STATUS_DONE,
+} from '../../../constants.js'
 import { describePassName, hasFixedTarget, namedFolders } from './review-page-text.js'
 import { countFiles, isPullRequestClosed } from './review-text.js'
 
-const STANDARDS_LENS = 'standards'
-const PASS_FAILED = 'failed'
 const MAX_LISTED_FILES = 5
 const COUNT_WORDS = ['One thing', 'Two things', 'Three things', 'Four things', 'Five things']
 const CODE_SOURCE_TEXTS = {
-  default_branch: 'The pull request could not be downloaded. Soporti worked with the diff and the default branch.',
-  diff: 'Soporti had no copy of the repository and worked with the diff alone.',
+  [REVIEW_CODE_FROM_DEFAULT_BRANCH]:
+    'The pull request could not be downloaded. Soporti worked with the diff and the default branch.',
+  [REVIEW_CODE_FROM_DIFF]: 'Soporti had no copy of the repository and worked with the diff alone.',
 }
 
 function text(value) {
@@ -32,7 +37,7 @@ function isWrappedUp(pass) {
 }
 
 function isFailed(pass) {
-  return pass.status === PASS_FAILED
+  return pass.status === REVIEW_PASS_FAILED
 }
 
 function describeScope(paths, outcome) {
@@ -101,8 +106,8 @@ export function describeGaps(review) {
 
   const isGap = pass => isFailed(pass) || isWrappedUp(pass)
   const passes = review.passes.map((pass, position) => ({ pass, position })).filter(({ pass }) => isGap(pass))
-  const standards = passes.filter(({ pass }) => pass.lens === STANDARDS_LENS).map(({ pass }) => pass)
-  const others = passes.filter(({ pass }) => pass.lens !== STANDARDS_LENS)
+  const standards = passes.filter(({ pass }) => pass.lens === REVIEW_LENS_STANDARDS).map(({ pass }) => pass)
+  const others = passes.filter(({ pass }) => pass.lens !== REVIEW_LENS_STANDARDS)
   const items = [
     ...others.map(({ pass, position }) => describePassGap(pass, position)),
     ...describeStandardsGaps(standards),
