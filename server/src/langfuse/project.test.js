@@ -14,6 +14,11 @@ const CONFIG = {
 const SESSION = 'acme/shop#1284'
 const SESSION_URL = 'https://cloud.langfuse.com/project/proj-acme/sessions/acme%2Fshop%231284'
 const NOW = new Date('2027-01-02T10:00:00Z')
+const PROJECTS_URL = 'https://cloud.langfuse.com/api/public/projects'
+
+function askedUrls() {
+  return global.fetch.mock.calls.map(([url]) => url)
+}
 
 function answer(body, status = 200) {
   return { ok: status < 400, status, json: async () => body }
@@ -40,7 +45,7 @@ describe('getLangfuseSessionUrl', () => {
     expect(url).toBe(SESSION_URL)
     expect(global.fetch).toHaveBeenCalledTimes(1)
     expect(global.fetch).toHaveBeenCalledWith(
-      'https://cloud.langfuse.com/api/public/projects',
+      PROJECTS_URL,
       expect.objectContaining({
         headers: { Authorization: `Basic ${Buffer.from('pk-lf-acme:sk-lf-acme').toString('base64')}` },
         signal: expect.any(AbortSignal),
@@ -64,7 +69,7 @@ describe('getLangfuseSessionUrl', () => {
     expect(await getLangfuseSessionUrl('acme/shop#1285')).toBe(
       'https://cloud.langfuse.com/project/proj-acme/sessions/acme%2Fshop%231285'
     )
-    expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(askedUrls()).toEqual([PROJECTS_URL])
   })
 
   it.each([
@@ -77,8 +82,7 @@ describe('getLangfuseSessionUrl', () => {
 
     await getLangfuseSessionUrl(SESSION)
 
-    expect(global.fetch).toHaveBeenCalledTimes(2)
-    expect(global.fetch.mock.calls[1][0]).toBe(asked)
+    expect(askedUrls()).toEqual([PROJECTS_URL, asked])
   })
 
   it.each([
@@ -93,20 +97,20 @@ describe('getLangfuseSessionUrl', () => {
     vi.setSystemTime(new Date(NOW.getTime() + 59_000))
 
     expect(await getLangfuseSessionUrl(SESSION)).toBeNull()
-    expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(askedUrls()).toEqual([PROJECTS_URL])
 
     global.fetch.mockResolvedValue(answer({ data: [{ id: 'proj-acme' }] }))
     vi.setSystemTime(new Date(NOW.getTime() + 60_000))
 
     expect(await getLangfuseSessionUrl(SESSION)).toBe(SESSION_URL)
-    expect(global.fetch).toHaveBeenCalledTimes(2)
+    expect(askedUrls()).toEqual([PROJECTS_URL, PROJECTS_URL])
   })
 
   it('asks Langfuse once while a lookup is still on its way', async () => {
     const urls = await Promise.all([getLangfuseSessionUrl(SESSION), getLangfuseSessionUrl(SESSION)])
 
     expect(urls).toEqual([SESSION_URL, SESSION_URL])
-    expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(askedUrls()).toEqual([PROJECTS_URL])
   })
 
   it('logs why the lookup failed without the keys', async () => {
