@@ -1,10 +1,13 @@
 import { Router } from 'express'
 import config from '../config.js'
 import { findReview, listReviewActivity, listReviewedPullRequests } from '../db/pr-review-list.js'
+import { findReviewedPullRequest } from '../db/pr-review-pull-request.js'
 import { getWebhookSecret } from '../github/settings.js'
-import { REVIEWED_PR_TAB_ALL, REVIEWED_PR_TAB_CLOSED, REVIEWED_PR_TAB_OPEN } from '../constants.js'
+import { REVIEWED_PR_TAB_ALL, REVIEWED_PR_TAB_CLOSED, REVIEWED_PR_TAB_OPEN, REVIEW_SEVERITIES } from '../constants.js'
 
 const ID_RE = /^\d{1,9}$/
+const OWNER_RE = /^[A-Za-z0-9-]{1,39}$/
+const REPO_RE = /^[A-Za-z0-9._-]{1,100}$/
 const PAGE_RE = /^[1-9]\d{0,5}$/
 const MAX_FILTER_LENGTH = 200
 const PAGE_SIZE = 20
@@ -27,14 +30,28 @@ function parseTab(value = REVIEWED_PR_TAB_OPEN) {
   return { value }
 }
 
+function parseSeverity(value = '') {
+  if (value !== '' && !REVIEW_SEVERITIES.includes(value)) {
+    return { error: `severity must be one of ${REVIEW_SEVERITIES.join(', ')}.` }
+  }
+
+  return { value }
+}
+
 function parsePage(value = '1') {
   if (typeof value !== 'string' || !PAGE_RE.test(value)) return { error: 'page must be a positive whole number.' }
 
   return { value: Number(value) }
 }
 
-function parseListQuery({ tab, page, q, repo }) {
-  const parsed = { tab: parseTab(tab), page: parsePage(page), query: parseText(q, 'q'), repo: parseText(repo, 'repo') }
+function parseListQuery({ tab, page, q, repo, severity }) {
+  const parsed = {
+    tab: parseTab(tab),
+    page: parsePage(page),
+    query: parseText(q, 'q'),
+    repo: parseText(repo, 'repo'),
+    severity: parseSeverity(severity),
+  }
   const failed = Object.values(parsed).find(result => result.error)
 
   if (failed) return { error: failed.error }
@@ -74,6 +91,30 @@ router.get('/', async (req, res) => {
   } catch (err) {
     console.error('Failed to list the reviewed pull requests:', err)
     res.status(500).json({ error: 'Failed to load the pull requests.' })
+  }
+})
+
+function parsePullRequestAddress({ owner, repo, number }) {
+  if (!OWNER_RE.test(owner) || !REPO_RE.test(repo)) return { error: 'Invalid repository.' }
+  if (!ID_RE.test(number)) return { error: 'Invalid pull request number.' }
+
+  return { value: { repoFullName: `${owner}/${repo}`, prNumber: Number(number) } }
+}
+
+router.get('/:owner/:repo/:number', async (req, res) => {
+  const { error, value: address } = parsePullRequestAddress(req.params)
+
+  if (error) return res.status(400).json({ error })
+
+  try {
+    const pullRequest = await findReviewedPullRequest(address)
+
+    if (!pullRequest) return res.status(404).json({ error: 'Pull request not found.' })
+
+    res.json({ now: serverNow(), ...pullRequest })
+  } catch (err) {
+    console.error('Failed to load the reviewed pull request:', err)
+    res.status(500).json({ error: 'Failed to load the pull request.' })
   }
 })
 

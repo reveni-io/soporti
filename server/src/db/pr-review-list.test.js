@@ -29,6 +29,11 @@ function makeChain(op, fields) {
     },
     limit: record('limit'),
     offset: record('offset'),
+    groupBy: (...groups) => {
+      call.steps.groupBy = groups
+
+      return chain
+    },
     then: (resolve, reject) => Promise.resolve(respond(call)).then(resolve, reject),
   }
 
@@ -241,14 +246,26 @@ describe('listReviewedPullRequests', () => {
       approved: null,
       requestedAt: ASKED,
       finishedAt: null,
+      textFindings: null,
       ...fields,
     }
   }
 
-  function respondWith({ pullRequests = [PULL_REQUEST], reviews = [], counts = COUNTS, repos = ['acme/shop'] }) {
+  function findingCount(fields) {
+    return { pullRequestId: 5, inText: 0, fixed: 0, declined: 0, closed_unanswered: 0, unanswered: 0, ...fields }
+  }
+
+  function respondWith({
+    pullRequests = [PULL_REQUEST],
+    reviews = [],
+    counts = COUNTS,
+    repos = ['acme/shop'],
+    findingCounts = [],
+  }) {
     respond = call => {
       if (call.op === 'selectDistinct') return repos.map(repoFullName => ({ repoFullName }))
       if ('open' in call.fields) return [counts]
+      if ('inText' in call.fields) return findingCounts
       if ('pullRequestId' in call.fields) return reviews
 
       return pullRequests
@@ -387,6 +404,70 @@ describe('listReviewedPullRequests', () => {
     expect(latestFirst.sql).toContain(
       'coalesce("reviewed_pull_requests"."merged_at", "reviewed_pull_requests"."closed_at")'
     )
+  })
+
+  it('sums the findings with a thread of each pull request by severity and by answer, and counts the rest apart', async () => {
+    const other = { ...PULL_REQUEST, id: 6, prNumber: 1290 }
+    respondWith({
+      pullRequests: [PULL_REQUEST, other],
+      reviews: [review(1, 'done'), review(2, 'done', { textFindings: 2 }), review(3, 'done', { pullRequestId: 6 })],
+      findingCounts: [
+        findingCount({ severity: 'major', unanswered: 1 }),
+        findingCount({ severity: 'minor', fixed: 2, declined: 1, inText: 1 }),
+        findingCount({ severity: 'nit', inText: 2 }),
+        findingCount({ pullRequestId: 6, severity: 'critical', closed_unanswered: 1 }),
+      ],
+    })
+
+    const { pullRequests } = await listReviewedPullRequests({ tab: 'open', query: '', repo: '', page: 1, pageSize: 20 })
+
+    expect(pullRequests[0].findings).toEqual({
+      bySeverity: { critical: 0, major: 1, minor: 3, nit: 0 },
+      byAnswer: { fixed: 2, declined: 1, closed_unanswered: 0, unanswered: 1 },
+      inText: 5,
+    })
+    expect(pullRequests[1].findings).toEqual({
+      bySeverity: { critical: 1, major: 0, minor: 0, nit: 0 },
+      byAnswer: { fixed: 0, declined: 0, closed_unanswered: 1, unanswered: 0 },
+      inText: 0,
+    })
+  })
+
+  it('counts the findings of the whole page in one grouped query that never reads their text', async () => {
+    const other = { ...PULL_REQUEST, id: 6, prNumber: 1290 }
+    respondWith({ pullRequests: [PULL_REQUEST, other] })
+
+    await listReviewedPullRequests({ tab: 'open', query: '', repo: '', page: 1, pageSize: 20 })
+
+    const counting = selectsOf('inText')
+    const [query] = counting
+    const where = render(query.steps.where)
+    const fields = renderedFields(query)
+
+    expect(counting).toHaveLength(1)
+    expect(where.params).toEqual([5, 6, 'thread', 'outside_diff', 'nitpick', 'inline_in_body'])
+    expect(query.steps.groupBy.map(part => render(part.getSQL()).sql)).toEqual([
+      '"pr_reviews"."pull_request_id"',
+      '"pr_review_findings"."final_severity"',
+    ])
+    expect(render(query.fields.fixed).sql).toContain('"pr_review_findings"."fixed_checked_at" is not null')
+    expect(render(query.fields.fixed).sql).toContain('"pr_review_findings"."placement" = ')
+    expect(fields).not.toMatch(/"title"|"body"|"suggestion"|"evidence"/)
+  })
+
+  it('keeps only the pull requests with a finding of the chosen severity in a thread, in the counts and in the page', async () => {
+    respondWith({})
+
+    await listReviewedPullRequests({ tab: 'open', query: '', repo: '', severity: 'critical', page: 1, pageSize: 20 })
+
+    const [counts] = selectsOf('open')
+    const [page] = selectsOf('hasCommitsSinceReview')
+    const countsWhere = render(counts.steps.where)
+    const pageWhere = render(page.steps.where)
+
+    expect(countsWhere.sql).toContain('"reviewed_pull_requests"."id" in (select "pr_reviews"."pull_request_id"')
+    expect(countsWhere.params).toEqual(['thread', 'critical'])
+    expect(pageWhere.params).toEqual(['open', 'thread', 'critical'])
   })
 
   it('skips the reviews query when the page is empty', async () => {
