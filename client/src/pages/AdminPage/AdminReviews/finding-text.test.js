@@ -6,10 +6,15 @@ import {
   countAnswers,
   countByAnswer,
   describeAnswered,
+  describeCheckItem,
+  describeChecksTitle,
   describeFindingNews,
   describeLocation,
   describeSeverityCounts,
+  describeSilentThread,
   hasNoFindings,
+  orderConversation,
+  suggestedLines,
 } from './finding-text.js'
 import { formatClock } from './review-time.js'
 
@@ -135,5 +140,94 @@ describe('describeFindingNews', () => {
     const news = describeFindingNews(finding({ state: 'declined', replies: [reply('Out of scope.', 'declined')] }), NOW)
 
     expect(news).toEqual({ quote: 'Out of scope.', note: null })
+  })
+})
+
+describe('suggestedLines', () => {
+  it('splits the suggested code into lines, without an empty one for its last line break', () => {
+    expect(suggestedLines('const a = 1\n  return a\n')).toEqual(['const a = 1', '  return a'])
+    expect(suggestedLines('return a')).toEqual(['return a'])
+  })
+})
+
+describe('describeChecksTitle', () => {
+  it('counts the checks in words', () => {
+    expect(describeChecksTitle([{}])).toBe('Checked once before posting')
+    expect(describeChecksTitle([{}, {}, {}])).toBe('Checked three times before posting')
+    expect(describeChecksTitle(Array.from({ length: 7 }, () => ({})))).toBe('Checked 7 times before posting')
+  })
+})
+
+describe('describeCheckItem', () => {
+  it('names what the check tried and how it went', () => {
+    expect(
+      describeCheckItem({
+        focus: 'refutation',
+        verdict: 'refuted',
+        checked: true,
+        evidence: 'The guard returns early.',
+      })
+    ).toEqual({ focus: 'Tries to prove it wrong.', evidence: 'The guard returns early.', outcome: 'Found it wrong.' })
+  })
+
+  it('says what it could not settle, and leaves out what it does not know', () => {
+    expect(describeCheckItem({ focus: 'other', verdict: 'other', checked: false, evidence: 'Maybe.' })).toEqual({
+      focus: null,
+      evidence: 'Maybe.',
+      outcome: 'Part of it could not be settled from the code.',
+    })
+    expect(describeCheckItem({ focus: 'call-path', verdict: 'duplicate', checked: null, evidence: 'Same.' })).toEqual({
+      focus: 'Follows the calls.',
+      evidence: 'Same.',
+      outcome: 'Found it repeats another finding.',
+    })
+  })
+})
+
+describe('orderConversation', () => {
+  it('puts the fix Soporti checked among the replies by when each happened', () => {
+    const finding = {
+      replies: [
+        { id: 1, author: 'marcus-w', body: 'Fixed in the last commit.', createdAt: '2027-01-02T09:00:00Z' },
+        { id: 2, author: 'dana-reed', body: 'Thanks for the catch.', createdAt: '2027-01-02T09:30:00Z' },
+      ],
+      fixedCheckedSha: '8c1f2ab94e0d',
+      fixedCheckedAt: '2027-01-02T09:17:00Z',
+    }
+
+    expect(orderConversation(finding)).toEqual([
+      { key: 'reply-1', author: 'marcus-w', at: '2027-01-02T09:00:00Z', body: 'Fixed in the last commit.' },
+      { key: 'fix-check', author: null, at: '2027-01-02T09:17:00Z', sha: '8c1f2ab94e0d' },
+      { key: 'reply-2', author: 'dana-reed', at: '2027-01-02T09:30:00Z', body: 'Thanks for the catch.' },
+    ])
+  })
+
+  it('keeps only the replies when Soporti checked no fix, and the check last when its time is unknown', () => {
+    const reply = { id: 1, author: 'marcus-w', body: 'Done.', createdAt: '2027-01-02T09:00:00Z' }
+
+    expect(orderConversation({ replies: [reply], fixedCheckedSha: null, fixedCheckedAt: null })).toEqual([
+      { key: 'reply-1', author: 'marcus-w', at: reply.createdAt, body: 'Done.' },
+    ])
+    expect(
+      orderConversation({ replies: [reply], fixedCheckedSha: '8c1f2ab94e0d', fixedCheckedAt: null }).map(
+        talk => talk.key
+      )
+    ).toEqual(['reply-1', 'fix-check'])
+  })
+})
+
+describe('describeSilentThread', () => {
+  it('tells a silent thread that is still open from one closed on github', () => {
+    expect(describeSilentThread({ state: 'unanswered', replies: [] })).toBe(
+      'No answers yet. The thread is still open on GitHub.'
+    )
+    expect(describeSilentThread({ state: 'closed_unanswered', replies: [] })).toBe(
+      'No answers. The thread was closed on GitHub.'
+    )
+  })
+
+  it('says nothing once someone answered, or when the thread was settled without replies', () => {
+    expect(describeSilentThread({ state: 'unanswered', replies: [{ id: 1 }] })).toBeNull()
+    expect(describeSilentThread({ state: 'fixed', replies: [] })).toBeNull()
   })
 })

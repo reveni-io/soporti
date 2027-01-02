@@ -11,6 +11,7 @@ import {
   pullRequestUrl,
   shortSha,
   stepFillPercent,
+  threadUrl,
 } from './review-text.js'
 
 const NOW = new Date('2027-01-01T12:00:00Z')
@@ -203,5 +204,13 @@ describe('pullRequestUrl', () => {
 describe('shortSha', () => {
   it('keeps the first seven characters of a commit', () => {
     expect(shortSha('8c1f2ab94e0d7c3b21a6')).toBe('8c1f2ab')
+  })
+})
+
+describe('threadUrl', () => {
+  it('points to the thread of a comment inside the pull request on github', () => {
+    expect(threadUrl({ repoFullName: 'acme/shop', prNumber: 1284 }, 9001)).toBe(
+      'https://github.com/acme/shop/pull/1284#discussion_r9001'
+    )
   })
 })
