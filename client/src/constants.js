@@ -421,6 +421,11 @@ export const REVIEW_MARK_REVIEWED = 'reviewed'
 export const REVIEW_MARK_FAILED = 'failed'
 export const REVIEW_MARK_CANCELLED = 'cancelled'
 
+export const REVIEW_LENS_STANDARDS = 'standards'
+export const REVIEW_PASS_FAILED = 'failed'
+export const REVIEW_CODE_FROM_DEFAULT_BRANCH = 'default_branch'
+export const REVIEW_CODE_FROM_DIFF = 'diff'
+
 export const REVIEW_STEP_FINDING = 'finding'
 export const REVIEW_STEP_CHECKING = 'checking'
 export const REVIEW_STEP_POSTING = 'posting'

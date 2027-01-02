@@ -144,6 +144,7 @@ const REVIEW_COLUMNS = {
   changedFiles: reviewedPullRequests.changedFiles,
   additions: reviewedPullRequests.additions,
   deletions: reviewedPullRequests.deletions,
+  state: reviewedPullRequests.state,
   prHeadSha: reviewedPullRequests.headSha,
 }
 
