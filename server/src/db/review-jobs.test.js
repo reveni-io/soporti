@@ -316,7 +316,7 @@ describe('saveReviewJob', () => {
     expect(callsOf('insert', prReviews)).toHaveLength(0)
   })
 
-  describe('when the job must be the only one of its pull request', () => {
+  describe('saveReviewJob with isExclusive', () => {
     const SOPORTI = {
       kind: 'soporti',
       repoFullName: 'acme/app',
