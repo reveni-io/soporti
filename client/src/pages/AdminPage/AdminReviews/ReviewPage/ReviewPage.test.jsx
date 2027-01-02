@@ -9,6 +9,7 @@ const SERVER_NOW = '2027-01-01T12:00:00.000Z'
 const POLL_INTERVAL_MS = 5000
 const ACTIVITY_PATH = '/api/admin/reviews/activity'
 const REVIEW_PATH = '/api/admin/reviews/40'
+const TOKEN = 'tok'
 
 const REVIEW = {
   id: 40,
@@ -93,7 +94,10 @@ describe('ReviewPage', () => {
     render(
       <MemoryRouter initialEntries={[reviewPath('40')]}>
         <Routes>
-          <Route path={ROUTES.ADMIN_REVIEW} element={<ReviewPage token="tok" onLogout={vi.fn()} onLabel={onLabel} />} />
+          <Route
+            path={ROUTES.ADMIN_REVIEW}
+            element={<ReviewPage token={TOKEN} onLogout={vi.fn()} onLabel={onLabel} />}
+          />
         </Routes>
       </MemoryRouter>
     )
@@ -111,7 +115,9 @@ describe('ReviewPage', () => {
     expect(onLabel).toHaveBeenNthCalledWith(1, null)
     expect(global.fetch).toHaveBeenCalledTimes(2)
     expect(reviewCalls()[0][0]).toContain(REVIEW_PATH)
-    expect(global.fetch.mock.calls.every(([, options]) => options.headers.Authorization === 'Bearer tok')).toBe(true)
+    expect(global.fetch.mock.calls.every(([, options]) => options.headers.Authorization === `Bearer ${TOKEN}`)).toBe(
+      true
+    )
   })
 
   it('counts how long a pass runs from the clock of the server, not the one of the browser', async () => {
@@ -120,7 +126,10 @@ describe('ReviewPage', () => {
     render(
       <MemoryRouter initialEntries={[reviewPath('40')]}>
         <Routes>
-          <Route path={ROUTES.ADMIN_REVIEW} element={<ReviewPage token="tok" onLogout={vi.fn()} onLabel={vi.fn()} />} />
+          <Route
+            path={ROUTES.ADMIN_REVIEW}
+            element={<ReviewPage token={TOKEN} onLogout={vi.fn()} onLabel={vi.fn()} />}
+          />
         </Routes>
       </MemoryRouter>
     )
@@ -146,7 +155,10 @@ describe('ReviewPage', () => {
     render(
       <MemoryRouter initialEntries={[reviewPath('40')]}>
         <Routes>
-          <Route path={ROUTES.ADMIN_REVIEW} element={<ReviewPage token="tok" onLogout={vi.fn()} onLabel={vi.fn()} />} />
+          <Route
+            path={ROUTES.ADMIN_REVIEW}
+            element={<ReviewPage token={TOKEN} onLogout={vi.fn()} onLabel={vi.fn()} />}
+          />
         </Routes>
       </MemoryRouter>
     )
@@ -174,7 +186,10 @@ describe('ReviewPage', () => {
     render(
       <MemoryRouter initialEntries={[reviewPath('40')]}>
         <Routes>
-          <Route path={ROUTES.ADMIN_REVIEW} element={<ReviewPage token="tok" onLogout={vi.fn()} onLabel={vi.fn()} />} />
+          <Route
+            path={ROUTES.ADMIN_REVIEW}
+            element={<ReviewPage token={TOKEN} onLogout={vi.fn()} onLabel={vi.fn()} />}
+          />
         </Routes>
       </MemoryRouter>
     )
@@ -202,7 +217,10 @@ describe('ReviewPage', () => {
     render(
       <MemoryRouter initialEntries={[reviewPath('40')]}>
         <Routes>
-          <Route path={ROUTES.ADMIN_REVIEW} element={<ReviewPage token="tok" onLogout={vi.fn()} onLabel={vi.fn()} />} />
+          <Route
+            path={ROUTES.ADMIN_REVIEW}
+            element={<ReviewPage token={TOKEN} onLogout={vi.fn()} onLabel={vi.fn()} />}
+          />
         </Routes>
       </MemoryRouter>
     )
@@ -231,7 +249,10 @@ describe('ReviewPage', () => {
     render(
       <MemoryRouter initialEntries={[reviewPath('999')]}>
         <Routes>
-          <Route path={ROUTES.ADMIN_REVIEW} element={<ReviewPage token="tok" onLogout={vi.fn()} onLabel={onLabel} />} />
+          <Route
+            path={ROUTES.ADMIN_REVIEW}
+            element={<ReviewPage token={TOKEN} onLogout={vi.fn()} onLabel={onLabel} />}
+          />
         </Routes>
       </MemoryRouter>
     )
@@ -259,7 +280,7 @@ describe('ReviewPage', () => {
         <Routes>
           <Route
             path={ROUTES.ADMIN_REVIEW}
-            element={<ReviewPage token="tok" onLogout={onLogout} onLabel={vi.fn()} />}
+            element={<ReviewPage token={TOKEN} onLogout={onLogout} onLabel={vi.fn()} />}
           />
         </Routes>
       </MemoryRouter>
@@ -274,7 +295,10 @@ describe('ReviewPage', () => {
     render(
       <MemoryRouter initialEntries={[reviewPath('40')]}>
         <Routes>
-          <Route path={ROUTES.ADMIN_REVIEW} element={<ReviewPage token="tok" onLogout={vi.fn()} onLabel={vi.fn()} />} />
+          <Route
+            path={ROUTES.ADMIN_REVIEW}
+            element={<ReviewPage token={TOKEN} onLogout={vi.fn()} onLabel={vi.fn()} />}
+          />
         </Routes>
       </MemoryRouter>
     )

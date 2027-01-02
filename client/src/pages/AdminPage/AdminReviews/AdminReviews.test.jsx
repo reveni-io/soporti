@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
+import { ROUTES } from '../../../router/constants.js'
 import AdminReviews from './AdminReviews.jsx'
 import { idleReviewActivityFixture, runningReviewFixture } from './__fixtures__/review-activity.js'
 
@@ -356,7 +357,7 @@ describe('AdminReviews', () => {
     )
 
     expect(await screen.findByRole('heading', { name: 'Reviews are off' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Set up GitHub' })).toHaveAttribute('href', '/admin/github')
+    expect(screen.getByRole('link', { name: 'Set up GitHub' })).toHaveAttribute('href', ROUTES.ADMIN_GITHUB)
     expect(screen.getByRole('link', { name: 'Refund the shipping cost on partial returns' })).toBeInTheDocument()
     expect(screen.queryByText('Nothing to review.')).not.toBeInTheDocument()
   })

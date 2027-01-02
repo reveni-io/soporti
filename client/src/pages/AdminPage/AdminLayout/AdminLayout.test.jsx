@@ -7,6 +7,8 @@ import { ROUTES } from '../../../router/constants.js'
 
 const { NAMED_REVIEW_ID, REVIEW_NAME } = vi.hoisted(() => ({ NAMED_REVIEW_ID: '40', REVIEW_NAME: 'acme/shop#1284' }))
 const UNNAMED_REVIEW_ID = '41'
+const REVIEWS_SECTION_LABEL = 'PR reviews'
+const UNNAMED_REVIEW_LABEL = 'Review'
 
 vi.mock('../AdminStats/AdminStats.jsx', () => ({
   default: ({ setupStatus }) => <div data-testid="admin-stats">{setupStatus ? 'status loaded' : 'no status'}</div>,
@@ -239,10 +241,10 @@ describe('AdminLayout', () => {
     )
 
     expect(await screen.findByTestId('review-page')).toHaveTextContent('tok')
-    expect(screen.queryByRole('heading', { level: 1, name: 'PR reviews' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 1, name: REVIEWS_SECTION_LABEL })).not.toBeInTheDocument()
     expect(screen.getByText(REVIEW_NAME)).toHaveAttribute('aria-current', 'page')
     expect(
-      within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole('link', { name: 'PR reviews' })
+      within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole('link', { name: REVIEWS_SECTION_LABEL })
     ).toHaveAttribute('href', ROUTES.ADMIN_REVIEWS)
   })
 
@@ -260,11 +262,11 @@ describe('AdminLayout', () => {
     expect(await screen.findByTestId('review-page')).toBeInTheDocument()
     expect(breadcrumb.getAllByRole('listitem').map(crumb => crumb.textContent)).toEqual([
       'Admin',
-      'PR reviews',
-      'Review',
+      REVIEWS_SECTION_LABEL,
+      UNNAMED_REVIEW_LABEL,
     ])
-    expect(breadcrumb.getByText('Review')).toHaveAttribute('aria-current', 'page')
-    expect(breadcrumb.getByRole('link', { name: 'PR reviews' })).toHaveAttribute('href', ROUTES.ADMIN_REVIEWS)
+    expect(breadcrumb.getByText(UNNAMED_REVIEW_LABEL)).toHaveAttribute('aria-current', 'page')
+    expect(breadcrumb.getByRole('link', { name: REVIEWS_SECTION_LABEL })).toHaveAttribute('href', ROUTES.ADMIN_REVIEWS)
   })
 
   it('still renders every section when the setup status cannot be read', async () => {
