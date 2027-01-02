@@ -3,7 +3,7 @@ import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import AdminReviews from './AdminReviews.jsx'
-import { runningReviewFixture } from './__fixtures__/review-activity.js'
+import { idleReviewActivityFixture, runningReviewFixture } from './__fixtures__/review-activity.js'
 
 const SERVER_NOW = '2027-01-01T12:00:00.000Z'
 const POLL_INTERVAL_MS = 5000
@@ -30,15 +30,7 @@ const REVIEWED_PR = {
 }
 
 function activityBody(fields = {}) {
-  return {
-    now: SERVER_NOW,
-    concurrency: 1,
-    webhookConfigured: true,
-    running: [],
-    waiting: [],
-    lastFinishedAt: null,
-    ...fields,
-  }
+  return { now: SERVER_NOW, ...idleReviewActivityFixture, ...fields }
 }
 
 function listBody(fields = {}) {

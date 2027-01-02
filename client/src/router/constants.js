@@ -18,6 +18,8 @@ export const ROUTES = {
   ADMIN_LLM: '/admin/llm',
   ADMIN_GUARDS: '/admin/guards',
   ADMIN_GITHUB: '/admin/github',
+  ADMIN_REVIEWS: '/admin/reviews',
+  ADMIN_REVIEW: '/admin/reviews/:reviewId',
   SHARE: '/share/:shareId',
   OAUTH_CONSENT: '/oauth/consent',
   LMSTFY: '/lmstfy',

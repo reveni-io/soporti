@@ -8,13 +8,14 @@ import {
   describePlaces,
   describeProgress,
   describeQueueTime,
+  describeRestart,
   isQuestion,
   pullRequestName,
   pullRequestUrl,
   stepFillPercent,
   stepIndex,
 } from '../review-text.js'
-import { describeAgo, formatClock, formatElapsed } from '../review-time.js'
+import { describeAgo, formatElapsed } from '../review-time.js'
 import './ReviewActivity.css'
 
 const PHASE_SIZES = [1, 1, 3, 1, 1]
@@ -105,11 +106,7 @@ function RunItem({ run, concurrency, now, isAmongReviews }) {
         {run.changedFiles != null && <span>{countFiles(run.changedFiles)}</span>}
         {run.requestedBy && <span>asked by {run.requestedBy}</span>}
       </p>
-      {run.restarts > 0 && (
-        <p className="review-activity__muted">
-          Started again at {formatClock(run.startedAt)}, after an update of Soporti. Nothing was lost.
-        </p>
-      )}
+      {run.restarts > 0 && <p className="review-activity__muted">{describeRestart(run.startedAt)}</p>}
       {!isQuestion(run) && <PhaseBar run={run} />}
       <p className="review-run__status">
         <span>{isQuestion(run) ? describePlaces(concurrency) : describeProgress(run)}</span>

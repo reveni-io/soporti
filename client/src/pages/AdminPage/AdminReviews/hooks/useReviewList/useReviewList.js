@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import { usePolledResource } from '../../../../../hooks/usePolledResource/usePolledResource.js'
-import { REVIEWED_PR_TAB_OPEN } from '../../../../../constants.js'
-import { getReviewActivity, listReviewedPullRequests } from '../../../../../services/services.js'
+import { REVIEWED_PR_TAB_OPEN, REVIEW_POLL_INTERVAL_MS } from '../../../../../constants.js'
+import { listReviewedPullRequests } from '../../../../../services/services.js'
+import { fetchWithActivity } from '../../fetch-with-activity.js'
 import { isUnfinished } from '../../review-text.js'
 import { useRetryAfterFailedLoad } from '../useRetryAfterFailedLoad/useRetryAfterFailedLoad.js'
 
-const POLL_INTERVAL_MS = 5000
 const SEARCH_DEBOUNCE_MS = 300
 const FIRST_PAGE = 1
 const INITIAL_FILTERS = { tab: REVIEWED_PR_TAB_OPEN, page: FIRST_PAGE, query: '', repo: '' }
@@ -47,12 +47,9 @@ export function useReviewList({ token, onLogout }) {
 
   const fetchScreen = useCallback(
     async authToken => {
-      const [activity, list] = await Promise.all([
-        getReviewActivity(authToken),
-        listReviewedPullRequests(authToken, filters),
-      ])
+      const screen = await fetchWithActivity(authToken, () => listReviewedPullRequests(authToken, filters))
 
-      return { activity, list, filters, clockOffsetMs: Date.parse(activity.now) - Date.now() }
+      return { activity: screen.activity, list: screen.main, filters, clockOffsetMs: screen.clockOffsetMs }
     },
     [filters]
   )
@@ -63,12 +60,12 @@ export function useReviewList({ token, onLogout }) {
 
   const { data, loading, error, reload } = usePolledResource(fetchScreen, {
     token,
-    intervalMs: POLL_INTERVAL_MS,
+    intervalMs: REVIEW_POLL_INTERVAL_MS,
     shouldPoll: needsPolling,
     onLogout,
   })
 
-  useRetryAfterFailedLoad({ hasData: Boolean(data), error, reload, intervalMs: POLL_INTERVAL_MS })
+  useRetryAfterFailedLoad({ hasData: Boolean(data), error, reload, intervalMs: REVIEW_POLL_INTERVAL_MS })
 
   const isUpdating = Boolean(data) && !isSameFilters(data.filters, filters)
   const lastPage = data ? lastPageOf(data.list) : FIRST_PAGE

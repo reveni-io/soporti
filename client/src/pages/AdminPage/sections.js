@@ -13,6 +13,7 @@ import AdminLangfuse from './AdminLangfuse/AdminLangfuse.jsx'
 import AdminLlm from './AdminLlm/AdminLlm.jsx'
 import AdminNotion from './AdminNotion/AdminNotion.jsx'
 import AdminReviews from './AdminReviews/AdminReviews.jsx'
+import ReviewPage from './AdminReviews/ReviewPage/ReviewPage.jsx'
 import AdminSendcloud from './AdminSendcloud/AdminSendcloud.jsx'
 import AdminSentry from './AdminSentry/AdminSentry.jsx'
 import AdminShopify from './AdminShopify/AdminShopify.jsx'
@@ -26,6 +27,7 @@ import AdminVoice from './AdminVoice/AdminVoice.jsx'
 import AdminWebSearch from './AdminWebSearch/AdminWebSearch.jsx'
 import AdminWrapped from './AdminWrapped/AdminWrapped.jsx'
 import { INTEGRATION_CATALOG } from './integration-catalog.js'
+import { ROUTES } from '../../router/constants.js'
 
 const INTEGRATION_COMPONENTS = {
   github: AdminGithub,
@@ -59,6 +61,7 @@ export const REVIEWS_SECTION = {
   icon: 'pull-request',
   description: 'Every pull request Soporti reviews, what it is reviewing right now and what waits its turn.',
   Component: AdminReviews,
+  subpage: { route: ROUTES.ADMIN_REVIEW, Component: ReviewPage, label: 'Review' },
 }
 
 export const INTEGRATIONS_SECTION = {
