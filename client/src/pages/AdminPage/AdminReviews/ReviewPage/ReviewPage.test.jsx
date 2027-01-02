@@ -48,6 +48,12 @@ const REVIEW = {
   changedFiles: 42,
   additions: 1860,
   deletions: 420,
+  inputTokens: 0,
+  outputTokens: 0,
+  cachedInputTokens: 0,
+  standards: [],
+  stories: [],
+  langfuseUrl: null,
 }
 
 const ACTIVITY = { now: SERVER_NOW, ...idleReviewActivityFixture }
@@ -277,6 +283,8 @@ describe('ReviewPage', () => {
     expect(facts).not.toHaveTextContent('How')
     expect(facts).not.toHaveTextContent('Asked by')
     expect(screen.getByText('No passes were recorded for this review.')).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'Steps' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: /^Where the/ })).not.toBeInTheDocument()
     expect(
       screen.getByText(
         'This review was recovered from GitHub, which only shows what it posted, so Soporti does not know what it discarded.'
@@ -359,6 +367,55 @@ describe('ReviewPage', () => {
       'The key is set in CartItem, two lines below.'
     )
     expect(screen.getByRole('table', { name: 'Passes' })).toHaveTextContent('58 s')
+  })
+
+  it('tells where the time of a finished review went in place of its steps, and what it read and wrote', async () => {
+    const steps = [
+      { name: 'code', startedAt: '2027-01-01T11:54:00Z', durationMs: 14_000 },
+      { name: 'finding', startedAt: '2027-01-01T11:54:14Z', durationMs: 310_000 },
+    ]
+    const done = { ...DONE, steps, inputTokens: 2_100_000, cachedInputTokens: 1_848_000, outputTokens: 38_000 }
+
+    global.fetch = routeFetch(() => respond({ now: SERVER_NOW, review: done }))
+
+    render(
+      <MemoryRouter initialEntries={[reviewPath('40')]}>
+        <Routes>
+          <Route
+            path={ROUTES.ADMIN_REVIEW}
+            element={<ReviewPage token={TOKEN} onLogout={vi.fn()} onLabel={vi.fn()} />}
+          />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    expect(await screen.findByRole('region', { name: 'Where the 6 min went' })).toHaveTextContent(
+      'Getting the code14 sLooking for problems5 min 10 s'
+    )
+    expect(screen.getByRole('region', { name: 'This review' })).toHaveTextContent('Tokens read2.1 M, 88% cached')
+    expect(screen.queryByRole('list', { name: 'Steps' })).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['links to', 'https://cloud.langfuse.com/project/p1/sessions/acme%2Fshop%231284'],
+    ['has no link to', null],
+  ])('%s the Langfuse session of the review when Soporti could or could not build it', async (_label, langfuseUrl) => {
+    global.fetch = routeFetch(() => respond({ now: SERVER_NOW, review: { ...DONE, langfuseUrl } }))
+
+    render(
+      <MemoryRouter initialEntries={[reviewPath('40')]}>
+        <Routes>
+          <Route
+            path={ROUTES.ADMIN_REVIEW}
+            element={<ReviewPage token={TOKEN} onLogout={vi.fn()} onLabel={vi.fn()} />}
+          />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    expect(await screen.findByRole('link', { name: 'Open on GitHub' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'From proposed to posted' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Open in Langfuse' })?.getAttribute('href') ?? null).toBe(langfuseUrl)
   })
 
   it('shows where a failed review stopped and why, without the totals of a finished one', async () => {

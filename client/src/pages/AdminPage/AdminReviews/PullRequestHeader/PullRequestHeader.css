@@ -42,7 +42,7 @@
   gap: var(--sp2);
 }
 
-.pull-request-header__action {
+.pull-request-header__actions > a {
   text-decoration: none;
 }
 
@@ -56,7 +56,7 @@
     justify-content: center;
   }
 
-  .pull-request-header__action {
+  .pull-request-header__actions > a {
     display: inline-flex;
     align-items: center;
     min-height: var(--touch-target);

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { describeFacts, describeOthers, listBusy } from './review-facts-text.js'
+import { describeFacts, describeOthers, describeTimes, listBusy } from './review-facts-text.js'
 
 const NOW = new Date('2027-01-01T12:00:00Z')
 
@@ -19,9 +19,14 @@ describe('describeFacts', () => {
       restarts: 0,
       commit: null,
       model: null,
+      standards: [],
+      stories: [],
+      inputTokens: 0,
+      outputTokens: 0,
+      cachedInputTokens: 0,
     }
 
-    expect(labelsOf(describeFacts(review, NOW)).slice(2)).toEqual(['Waited: 3 min', 'Took: 9 min'])
+    expect(labelsOf(describeFacts(review, NOW)).slice(2, 4)).toEqual(['Waited: 3 min', 'Took: 9 min'])
     expect(describeFacts(review, NOW)[0]).toEqual({ label: 'How', value: 'New commits' })
   })
 
@@ -100,6 +105,114 @@ describe('describeFacts', () => {
     const labels = describeFacts(review, NOW).map(fact => fact.label)
 
     expect(labels).toEqual(['Asked by', 'How', 'Asked at', 'Running for'])
+  })
+})
+
+describe('describeFacts of a finished review', () => {
+  const DONE = {
+    status: 'done',
+    kind: 'review_requested',
+    requestedBy: 'jun-park',
+    requestedAt: '2027-01-01T11:40:00Z',
+    startedAt: '2027-01-01T11:43:00Z',
+    finishedAt: '2027-01-01T11:51:00Z',
+    restarts: 0,
+    commit: '41d09ce5b1',
+    model: 'claude-haiku-5-5',
+    standards: ['AGENTS.md', 'docs/css.md'],
+    stories: [],
+    inputTokens: 2_100_000,
+    outputTokens: 38_000,
+    cachedInputTokens: 1_848_000,
+  }
+
+  it('adds the spec, the standards it read and the tokens it read and wrote, before the model', () => {
+    expect(labelsOf(describeFacts(DONE, NOW)).slice(5)).toEqual([
+      'Commit: 41d09ce',
+      'Spec: No story linked',
+      'Standards: AGENTS.md docs/css.md',
+      'Tokens read: 2.1 M, 88% cached',
+      'Tokens written: 38 k',
+      'Model: claude-haiku-5-5',
+    ])
+  })
+
+  it('names the linked stories, says when no standards were found and counts a few tokens as they are', () => {
+    const review = {
+      ...DONE,
+      standards: [],
+      stories: [4120, 4121],
+      inputTokens: 900,
+      cachedInputTokens: 0,
+      outputTokens: 0,
+    }
+
+    expect(labelsOf(describeFacts(review, NOW)).slice(6, 10)).toEqual([
+      'Spec: sc-4120, sc-4121',
+      'Standards: None found',
+      'Tokens read: 900, 0% cached',
+      'Tokens written: 0',
+    ])
+    expect(labelsOf(describeFacts({ ...review, inputTokens: 0 }, NOW))).toContain('Tokens read: 0')
+  })
+
+  it('counts in millions a number of tokens that would round to a thousand thousands', () => {
+    const labels = outputTokens => labelsOf(describeFacts({ ...DONE, outputTokens }, NOW))
+
+    expect(labels(999_499)).toContain('Tokens written: 999 k')
+    expect(labels(999_600)).toContain('Tokens written: 1 M')
+  })
+
+  it('leaves the details out of a review recovered from GitHub and of one that has not finished', () => {
+    const labels = review => describeFacts(review, NOW).map(fact => fact.label)
+
+    expect(labels({ ...DONE, startedAt: null })).not.toContain('Tokens read')
+    expect(labels({ ...DONE, status: 'running', finishedAt: null })).not.toContain('Spec')
+    expect(labels({ ...DONE, status: 'failed' })).not.toContain('Standards')
+  })
+})
+
+describe('describeTimes', () => {
+  const DONE = {
+    status: 'done',
+    startedAt: '2027-01-01T11:43:00Z',
+    finishedAt: '2027-01-01T11:51:20Z',
+    steps: [
+      { name: 'code', startedAt: '2027-01-01T11:43:00Z', durationMs: 14_000 },
+      { name: 'reading', startedAt: '2027-01-01T11:43:14Z', durationMs: 25_000 },
+      { name: 'finding', startedAt: '2027-01-01T11:43:39Z', durationMs: 310_000 },
+      { name: 'checking', startedAt: '2027-01-01T11:48:49Z', durationMs: 123_000 },
+      { name: 'posting', startedAt: '2027-01-01T11:50:52Z', durationMs: 8000 },
+    ],
+  }
+
+  it('tells where the time of a finished review went, step by step', () => {
+    expect(describeTimes(DONE)).toEqual({
+      title: 'Where the 8 min went',
+      facts: [
+        { label: 'Getting the code', value: '14 s' },
+        { label: 'Reading the pull request', value: '25 s' },
+        { label: 'Looking for problems', value: '5 min 10 s' },
+        { label: 'Checking the findings', value: '2 min 3 s' },
+        { label: 'Posting', value: '8 s' },
+      ],
+    })
+  })
+
+  it('adds up a step that ran twice after an update of Soporti and leaves out one still open', () => {
+    const steps = [
+      { name: 'code', startedAt: '2027-01-01T11:43:00Z', durationMs: 10_000 },
+      { name: 'code', startedAt: '2027-01-01T11:45:00Z', durationMs: 5000 },
+      { name: 'reading', startedAt: '2027-01-01T11:45:05Z', durationMs: null },
+    ]
+
+    expect(describeTimes({ ...DONE, steps }).facts).toEqual([{ label: 'Getting the code', value: '15 s' }])
+  })
+
+  it('has nothing to tell for a review that did not finish, one recovered from GitHub or one with no steps', () => {
+    expect(describeTimes({ ...DONE, status: 'failed' })).toBeNull()
+    expect(describeTimes({ ...DONE, startedAt: null })).toBeNull()
+    expect(describeTimes({ ...DONE, steps: [] })).toBeNull()
   })
 })
 

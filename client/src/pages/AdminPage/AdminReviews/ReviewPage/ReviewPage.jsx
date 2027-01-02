@@ -12,6 +12,7 @@ import ReviewSteps from '../ReviewSteps/ReviewSteps.jsx'
 import { useReviewActions } from '../hooks/useReviewActions/useReviewActions.js'
 import { useReviewPage } from '../hooks/useReviewPage/useReviewPage.js'
 import { useSubpageLabel } from '../hooks/useSubpageLabel/useSubpageLabel.js'
+import { describeFacts, describeTimes } from '../review-facts-text.js'
 import { describeOutcome, describeOutcomeLine } from '../review-page-text.js'
 import { isUnfinished, pullRequestName } from '../review-text.js'
 import './ReviewPage.css'
@@ -45,6 +46,7 @@ export default function ReviewPage({ token, onLogout, onLabel }) {
 
   const { review, activity } = data
   const outcome = describeOutcome(review, { now, waiting: activity.waiting })
+  const times = describeTimes(review)
 
   function handleCancel() {
     actions.cancel({ ...review, reviewId: review.id }, CANCELLED_TEXT)
@@ -63,6 +65,11 @@ export default function ReviewPage({ token, onLogout, onLabel }) {
             Cancel review
           </button>
         )}
+        {review.langfuseUrl && (
+          <a className="btn btn--secondary" href={review.langfuseUrl} target="_blank" rel="noreferrer">
+            Open in Langfuse
+          </a>
+        )}
       </PullRequestHeader>
       {error && (
         <p className="alert alert--error" role="alert">
@@ -73,12 +80,13 @@ export default function ReviewPage({ token, onLogout, onLabel }) {
       {review.result && <ReviewResult review={review} />}
       <div className="review-page__columns">
         <div className="review-page__main">
-          <ReviewSteps review={review} />
+          {!times && <ReviewSteps review={review} />}
           {review.result?.isKept && <ReviewDiscarded result={review.result} />}
           <ReviewPasses review={review} now={now} />
         </div>
         <div className="review-page__side">
-          <ReviewFacts review={review} now={now} />
+          {times && <ReviewFacts title={times.title} facts={times.facts} />}
+          <ReviewFacts title="This review" facts={describeFacts(review, now)} />
           {isLive && <ReviewOthers review={review} activity={activity} now={now} />}
         </div>
       </div>
