@@ -9,4 +9,10 @@ describe('AnswerMark', () => {
     expect(container.firstChild).toHaveClass('answer-mark', 'answer-mark--declined')
     expect(container.firstChild).toHaveAttribute('aria-hidden', 'true')
   })
+
+  it('writes the state of a thread closed without an answer in kebab case', () => {
+    const { container } = render(<AnswerMark state="closed_unanswered" />)
+
+    expect(container.firstChild).toHaveClass('answer-mark', 'answer-mark--closed-unanswered')
+  })
 })

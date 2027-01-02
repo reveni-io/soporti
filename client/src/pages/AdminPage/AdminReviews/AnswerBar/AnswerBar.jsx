@@ -1,4 +1,4 @@
-import { answerParts } from '../finding-text.js'
+import { answerModifier, answerParts } from '../finding-text.js'
 import './AnswerBar.css'
 
 export default function AnswerBar({ byAnswer }) {
@@ -10,7 +10,7 @@ export default function AnswerBar({ byAnswer }) {
       {parts.map(part => (
         <span
           key={part.state}
-          className={`answer-bar__part answer-bar__part--${part.state}`}
+          className={`answer-bar__part answer-bar__part--${answerModifier(part.state)}`}
           style={{ flexGrow: part.count }}
         />
       ))}

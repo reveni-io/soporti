@@ -1,12 +1,26 @@
 import { describe, it, expect } from 'vitest'
 import { noFindingsFixture } from './__fixtures__/review-list.js'
-import { answerParts, countAnswers, describeAnswered, describeSeverityCounts, hasNoFindings } from './finding-text.js'
+import {
+  answerModifier,
+  answerParts,
+  countAnswers,
+  describeAnswered,
+  describeSeverityCounts,
+  hasNoFindings,
+} from './finding-text.js'
 
 const BY_ANSWER = { fixed: 2, declined: 1, closed_unanswered: 1, unanswered: 1 }
 
 function pullRequestWith(findings, fields = {}) {
   return { reviewsDone: 1, findings: { ...noFindingsFixture, ...findings }, ...fields }
 }
+
+describe('answerModifier', () => {
+  it('turns an answer state into a kebab-case class modifier', () => {
+    expect(answerModifier('closed_unanswered')).toBe('closed-unanswered')
+    expect(answerModifier('fixed')).toBe('fixed')
+  })
+})
 
 describe('describeSeverityCounts', () => {
   it('names each severity with findings, the most severe first, and skips the ones without', () => {

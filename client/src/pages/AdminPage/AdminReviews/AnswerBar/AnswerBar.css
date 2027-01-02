@@ -19,7 +19,7 @@
   background-color: var(--chart-2);
 }
 
-.answer-bar__part--closed_unanswered {
+.answer-bar__part--closed-unanswered {
   background-color: var(--chart-other);
 }
 

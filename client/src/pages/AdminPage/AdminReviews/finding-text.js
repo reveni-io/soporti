@@ -7,6 +7,8 @@ import {
   REVIEW_SEVERITIES,
 } from '../../../constants.js'
 
+const UNDERSCORE_RE = /_/g
+
 export const ANSWER_LABELS = {
   [REVIEW_ANSWER_FIXED]: 'Fixed',
   [REVIEW_ANSWER_DECLINED]: 'Declined',
@@ -19,6 +21,10 @@ const ANSWER_COUNT_NAMES = {
   [REVIEW_ANSWER_DECLINED]: 'declined',
   [REVIEW_ANSWER_CLOSED_UNANSWERED]: 'closed without an answer',
   [REVIEW_ANSWER_UNANSWERED]: 'without an answer',
+}
+
+export function answerModifier(state) {
+  return state.replace(UNDERSCORE_RE, '-')
 }
 
 export function describeSeverityCounts(bySeverity) {

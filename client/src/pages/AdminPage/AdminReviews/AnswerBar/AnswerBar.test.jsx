@@ -12,7 +12,7 @@ describe('AnswerBar', () => {
     expect(bar).toHaveAttribute('title', '2 fixed, 1 closed without an answer, 3 without an answer')
     expect(parts.map(part => part.className)).toEqual([
       'answer-bar__part answer-bar__part--fixed',
-      'answer-bar__part answer-bar__part--closed_unanswered',
+      'answer-bar__part answer-bar__part--closed-unanswered',
       'answer-bar__part answer-bar__part--unanswered',
     ])
     expect(parts.map(part => part.style.flexGrow)).toEqual(['2', '1', '3'])

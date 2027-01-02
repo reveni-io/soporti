@@ -14,7 +14,7 @@
   background-color: var(--chart-2);
 }
 
-.answer-mark--closed_unanswered {
+.answer-mark--closed-unanswered {
   background-color: var(--chart-other);
 }
 
