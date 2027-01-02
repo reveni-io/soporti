@@ -583,10 +583,53 @@ describe('findReview', () => {
         startedAt: '2026-12-31T10:04:00.000Z',
         durationMs: null,
         proposed: null,
+        wrappedUp: null,
+        posted: null,
       },
     ])
+    expect(review).toMatchObject({ result: null, gaps: null })
     expect(JSON.stringify(review)).not.toContain(AUTHOR)
     expect(review).not.toHaveProperty('prHeadSha')
+  })
+
+  it('adds to a done review what it proposed, discarded and posted, what each pass posted and its gaps, and what it used', async () => {
+    const done = {
+      ...ROW,
+      status: 'done',
+      headSha: 'a1b2c3d',
+      source: { isPrHead: false, notReviewed: ['src/routes/orders.js'], recovered: false },
+      inputTokens: 2_100_000,
+      outputTokens: 38_000,
+      cachedInputTokens: 1_848_000,
+      standards: ['AGENTS.md', 'docs/css.md'],
+      stories: [4120],
+      passes: [
+        { lens: 'overview', status: 'completed', proposed: null, wrappedUp: false },
+        { lens: 'correctness', status: 'completed', proposed: 2, wrappedUp: true },
+      ],
+    }
+    const findings = [
+      { id: 1, title: 'Posted.', passPosition: 1, placement: 'thread', dropReason: null, checks: [] },
+      { id: 2, title: 'Dropped.', passPosition: 1, placement: 'dropped', dropReason: 'rejected', checks: [] },
+    ]
+    respond = call => ('prHeadSha' in call.fields ? [done] : findings)
+
+    const review = await findReview(40)
+
+    expect(review).toMatchObject({
+      inputTokens: 2_100_000,
+      outputTokens: 38_000,
+      cachedInputTokens: 1_848_000,
+      standards: ['AGENTS.md', 'docs/css.md'],
+      stories: [4120],
+      result: { isKept: true, proposed: 2, inDiff: 1 },
+      gaps: { codeSource: 'default_branch', notReviewed: ['src/routes/orders.js'] },
+    })
+    expect(review.passes.map(({ lens, wrappedUp, posted }) => [lens, wrappedUp, posted])).toEqual([
+      ['overview', false, 0],
+      ['correctness', true, 1],
+    ])
+    expect(review).not.toHaveProperty('source')
   })
 
   it('uses the reviewed commit once finished, and no commit for one that failed before knowing it', async () => {

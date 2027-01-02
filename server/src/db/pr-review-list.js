@@ -2,6 +2,7 @@ import { and, asc, desc, eq, ilike, inArray, ne, or, sql } from 'drizzle-orm'
 import { getDb } from './index.js'
 import { prReviewFindings, prReviews, reviewJobs, reviewedPullRequests } from './schema.js'
 import { FINDING_ANSWER_STATE } from './pr-review-threads.js'
+import { findReviewOutcome } from './pr-review-result.js'
 import { redactSecrets } from '../review/output-guard.js'
 import { toContainsPattern } from '../sessions/conversation-search.js'
 import {
@@ -130,6 +131,11 @@ const REVIEW_COLUMNS = {
   checksTotal: prReviews.checksTotal,
   headSha: prReviews.headSha,
   model: prReviews.model,
+  inputTokens: prReviews.inputTokens,
+  outputTokens: prReviews.outputTokens,
+  cachedInputTokens: prReviews.cachedInputTokens,
+  standards: prReviews.standards,
+  stories: prReviews.stories,
   approved: prReviews.approved,
   reviewUrl: prReviews.reviewUrl,
   repoFullName: reviewedPullRequests.repoFullName,
@@ -139,6 +145,12 @@ const REVIEW_COLUMNS = {
   additions: reviewedPullRequests.additions,
   deletions: reviewedPullRequests.deletions,
   prHeadSha: reviewedPullRequests.headSha,
+}
+
+const OUTCOME_SOURCE_COLUMNS = {
+  isPrHead: prReviews.isPrHead,
+  notReviewed: prReviews.notReviewed,
+  recovered: prReviews.recovered,
 }
 
 function countWhere(condition) {
@@ -400,17 +412,17 @@ export async function listReviewedPullRequests({ tab, query, repo, severity, pag
   }
 }
 
-function describePass(pass) {
-  const { lens, part, parts, paths, status, startedAt, durationMs, proposed } = pass
+function describePass(pass, posted) {
+  const { lens, part, parts, paths, status, startedAt, durationMs, proposed, wrappedUp = null } = pass
 
-  return { lens, part, parts, paths, status, startedAt, durationMs, proposed }
+  return { lens, part, parts, paths, status, startedAt, durationMs, proposed, wrappedUp, posted }
 }
 
 function describeStep({ name, startedAt, durationMs }) {
   return { name, startedAt, durationMs }
 }
 
-function describeReview(row) {
+function describeReview(row, { result, gaps, postedByPass }) {
   const isUnfinished = UNFINISHED_STATUSES.includes(row.status)
   const { prHeadSha, headSha, steps, passes, ...fields } = row
 
@@ -419,17 +431,23 @@ function describeReview(row) {
     requestedBy: whoAsked(row),
     commit: headSha ?? (isUnfinished ? prHeadSha : null),
     steps: steps.map(describeStep),
-    passes: passes.map(describePass),
+    passes: passes.map((pass, position) => describePass(pass, postedByPass?.[position] ?? null)),
+    result,
+    gaps,
   }
 }
 
 export async function findReview(id) {
   const [row] = await getDb()
-    .select(REVIEW_COLUMNS)
+    .select({ ...REVIEW_COLUMNS, source: OUTCOME_SOURCE_COLUMNS })
     .from(prReviews)
     .innerJoin(reviewedPullRequests, eq(reviewedPullRequests.id, prReviews.pullRequestId))
     .where(eq(prReviews.id, id))
     .limit(1)
 
-  return row ? describeReview(row) : null
+  if (!row) return null
+
+  const { source, ...review } = row
+
+  return describeReview(review, await findReviewOutcome({ ...review, ...source }))
 }
