@@ -10,6 +10,7 @@ import {
   REVIEW_STEPS,
 } from '../../../constants.js'
 import {
+  countFiles,
   describeCancel,
   describeFailure,
   describePlace,
@@ -135,10 +136,6 @@ function namedFolders(paths) {
   const tops = [...new Set(paths.map(path => path.split('/')[0]))]
 
   return tops.length <= MAX_NAMED_FOLDERS ? tops : []
-}
-
-function countFiles(count) {
-  return count === 1 ? '1 file' : `${count} files`
 }
 
 function describeAllFiles(changedFiles) {
