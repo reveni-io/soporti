@@ -641,10 +641,6 @@ describe('findFlowProblem', () => {
     ]
 
     const sendsItself = { ...send, values: { how: FLOW_GMAIL_SEND, text: 'Hi,\n\n@draft.reply' } }
-
-    expect(findFlowProblem({ blocks: [emails, yes, send], lines: sent })).toBe(
-      '"Send it?" uses @draft.reply, but this flow has no block @draft. Point it at a block the flow has.'
-    )
     const sure = { id: 'z', type: FLOW_APPROVAL_BLOCK, title: 'Sure?', ref: 'sure', values: { text: '@yes.text' } }
     const sendsSure = { ...send, values: { how: FLOW_GMAIL_SEND, text: '@sure.text' } }
     const throughSure = [
@@ -653,6 +649,9 @@ describe('findFlowProblem', () => {
       { from: 'z', port: FLOW_YES_PORT, to: 's', max: null },
     ]
 
+    expect(findFlowProblem({ blocks: [emails, yes, send], lines: sent })).toBe(
+      '"Send it?" uses @draft.reply, but this flow has no block @draft. Point it at a block the flow has.'
+    )
     expect(findFlowProblem({ blocks: [emails, yes, sure, sendsSure], lines: throughSure })).toBe(
       '"Send it?" uses @draft.reply, but this flow has no block @draft. Point it at a block the flow has.'
     )

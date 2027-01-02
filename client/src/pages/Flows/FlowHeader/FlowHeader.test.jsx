@@ -2,7 +2,6 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { FLOW_VIEW_RUNS } from '../../../constants.js'
-import { FLOW_ID_PARAM, ROUTES } from '../../../router/constants.js'
 import FlowHeader from './FlowHeader.jsx'
 
 function respond(body) {
@@ -22,8 +21,8 @@ describe('FlowHeader', () => {
     )
 
     expect(screen.getByRole('heading', { name: 'Triage' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Back to flows' })).toHaveAttribute('href', ROUTES.FLOWS)
-    expect(screen.getByRole('link', { name: 'Editor' })).toHaveAttribute('href', ROUTES.FLOW.replace(FLOW_ID_PARAM, 3))
+    expect(screen.getByRole('link', { name: 'Back to flows' })).toHaveAttribute('href', '/flows')
+    expect(screen.getByRole('link', { name: 'Editor' })).toHaveAttribute('href', '/flows/3')
     expect(screen.getByRole('link', { name: 'Editor' })).not.toHaveAttribute('aria-current')
     expect(screen.getByRole('link', { name: 'Runs' })).toHaveAttribute('aria-current', 'page')
   })

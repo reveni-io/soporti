@@ -1,5 +1,4 @@
 import { describe, it, expect } from 'vitest'
-import { FLOW_ASK_ID_PARAM, FLOW_ID_PARAM, ROUTES } from '../../router/constants.js'
 import { blockTypesOfKind, describeStart, flowAskPath, flowPath, flowRunPath, paletteKinds } from './block-catalog.js'
 import {
   FLOW_AGENT_BLOCK,
@@ -9,7 +8,6 @@ import {
   FLOW_GMAIL_EMAILS_BLOCK,
   FLOW_GUARD_BLOCK,
   FLOW_PAUSE_KIND,
-  FLOW_RUN_PARAM,
   FLOW_SCHEDULE_BLOCK,
   FLOW_START_KIND,
   FLOW_THINK_KIND,
@@ -76,19 +74,19 @@ describe('describeStart', () => {
 
 describe('flowPath', () => {
   it('builds the link to a flow', () => {
-    expect(flowPath(3)).toBe(ROUTES.FLOW.replace(FLOW_ID_PARAM, '3'))
+    expect(flowPath(3)).toBe('/flows/3')
   })
 })
 
 describe('flowAskPath', () => {
   it('builds the link to an ask', () => {
-    expect(flowAskPath(5)).toBe(ROUTES.FLOW_ASK.replace(FLOW_ASK_ID_PARAM, '5'))
+    expect(flowAskPath(5)).toBe('/flows/asks/5')
   })
 })
 
 describe('flowRunPath', () => {
   it('builds the link to a run of a flow', () => {
-    expect(flowRunPath(3, 11)).toBe(`${ROUTES.FLOW_RUNS.replace(FLOW_ID_PARAM, '3')}?${FLOW_RUN_PARAM}=11`)
+    expect(flowRunPath(3, 11)).toBe('/flows/3/runs?run=11')
   })
 })
 
