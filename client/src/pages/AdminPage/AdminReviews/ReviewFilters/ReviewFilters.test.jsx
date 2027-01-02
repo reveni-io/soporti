@@ -8,7 +8,17 @@ const REPOS = ['acme/api', 'acme/shop']
 
 describe('ReviewFilters', () => {
   it('shows the search and the repository picked', () => {
-    render(<ReviewFilters search="#1284" repo="acme/shop" repos={REPOS} onSearch={vi.fn()} onSelectRepo={vi.fn()} />)
+    render(
+      <ReviewFilters
+        search="#1284"
+        repo="acme/shop"
+        repos={REPOS}
+        severity="major"
+        onSearch={vi.fn()}
+        onSelectRepo={vi.fn()}
+        onSelectSeverity={vi.fn()}
+      />
+    )
 
     const repository = screen.getByRole('combobox', { name: 'Repository' })
 
@@ -23,12 +33,23 @@ describe('ReviewFilters', () => {
         .getAllByRole('option')
         .map(option => option.textContent)
     ).toEqual(['All repositories', 'acme/api', 'acme/shop'])
+    expect(screen.getByRole('combobox', { name: 'Severity' })).toHaveValue('major')
   })
 
   it('reports what is typed in the search', async () => {
     const onSearch = vi.fn()
 
-    render(<ReviewFilters search="" repo="" repos={REPOS} onSearch={onSearch} onSelectRepo={vi.fn()} />)
+    render(
+      <ReviewFilters
+        search=""
+        repo=""
+        repos={REPOS}
+        severity=""
+        onSearch={onSearch}
+        onSelectRepo={vi.fn()}
+        onSelectSeverity={vi.fn()}
+      />
+    )
 
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search pull requests' }), '#')
 
@@ -39,12 +60,52 @@ describe('ReviewFilters', () => {
   it('reports the repository picked, and no repository for all of them', async () => {
     const onSelectRepo = vi.fn()
 
-    render(<ReviewFilters search="" repo="acme/shop" repos={REPOS} onSearch={vi.fn()} onSelectRepo={onSelectRepo} />)
+    render(
+      <ReviewFilters
+        search=""
+        repo="acme/shop"
+        repos={REPOS}
+        severity=""
+        onSearch={vi.fn()}
+        onSelectRepo={onSelectRepo}
+        onSelectSeverity={vi.fn()}
+      />
+    )
 
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Repository' }), 'acme/api')
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Repository' }), 'All repositories')
 
     expect(onSelectRepo).toHaveBeenCalledTimes(2)
     expect(onSelectRepo.mock.calls).toEqual([['acme/api'], ['']])
+  })
+
+  it('offers to keep only the pull requests with a critical or a major finding, and reports the one picked', async () => {
+    const onSelectSeverity = vi.fn()
+
+    render(
+      <ReviewFilters
+        search=""
+        repo=""
+        repos={REPOS}
+        severity=""
+        onSearch={vi.fn()}
+        onSelectRepo={vi.fn()}
+        onSelectSeverity={onSelectSeverity}
+      />
+    )
+
+    const severity = screen.getByRole('combobox', { name: 'Severity' })
+
+    expect(
+      within(severity)
+        .getAllByRole('option')
+        .map(option => option.textContent)
+    ).toEqual(['Any severity', 'With critical', 'With major'])
+
+    await userEvent.selectOptions(severity, 'With critical')
+    await userEvent.selectOptions(severity, 'Any severity')
+
+    expect(onSelectSeverity).toHaveBeenCalledTimes(2)
+    expect(onSelectSeverity.mock.calls).toEqual([['critical'], ['']])
   })
 })

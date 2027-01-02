@@ -28,7 +28,15 @@
 }
 
 .reviewed-prs__table .admin__table th:first-child {
-  width: 65%;
+  width: 45%;
+}
+
+.reviewed-prs__table .admin__table th:nth-child(2) {
+  width: 18%;
+}
+
+.reviewed-prs__table .admin__table th:nth-child(3) {
+  width: 17%;
 }
 
 .reviewed-prs__table .admin__table tbody tr:last-child td {
@@ -92,6 +100,38 @@
   font-family: var(--font-mono);
 }
 
+.reviewed-prs__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp1);
+}
+
+.reviewed-prs__badges .badge {
+  white-space: nowrap;
+}
+
+.reviewed-prs__answered {
+  font-size: var(--fs-md);
+}
+
+.reviewed-prs__key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp1) var(--sp4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reviewed-prs__key-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp2);
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
 .reviewed-prs__none {
   padding: var(--sp6);
 }
@@ -131,6 +171,11 @@
 
   .reviewed-prs__none {
     padding: var(--sp4);
+  }
+
+  .reviewed-prs__table .admin__table td:empty,
+  .reviewed-prs__table .admin__table td:has(> .reviewed-prs__no-findings) {
+    display: none;
   }
 }
 

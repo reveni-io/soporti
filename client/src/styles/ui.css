@@ -410,6 +410,12 @@
   border-color: var(--warning-border);
 }
 
+.badge--critical {
+  color: var(--white);
+  background-color: var(--orange-900);
+  border-color: var(--orange-900);
+}
+
 .chip {
   display: inline-flex;
   align-items: center;

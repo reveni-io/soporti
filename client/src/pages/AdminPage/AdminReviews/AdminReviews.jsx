@@ -16,6 +16,7 @@ export default function AdminReviews({ token, onLogout }) {
     setSearch,
     selectTab,
     selectRepo,
+    selectSeverity,
     setPage,
     isUpdating,
     isFiltered,
@@ -49,6 +50,7 @@ export default function AdminReviews({ token, onLogout }) {
         onSelectTab={selectTab}
         onSearch={setSearch}
         onSelectRepo={selectRepo}
+        onSelectSeverity={selectSeverity}
         onPage={setPage}
       />
     </div>

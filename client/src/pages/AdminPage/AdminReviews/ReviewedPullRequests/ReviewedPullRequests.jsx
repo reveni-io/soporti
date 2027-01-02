@@ -1,12 +1,27 @@
 import SegmentedControl from '../../../../common/SegmentedControl/SegmentedControl.jsx'
-import { REVIEWED_PR_TAB_ALL, REVIEWED_PR_TAB_CLOSED, REVIEWED_PR_TAB_OPEN } from '../../../../constants.js'
+import {
+  REVIEWED_PR_TAB_ALL,
+  REVIEWED_PR_TAB_CLOSED,
+  REVIEWED_PR_TAB_OPEN,
+  REVIEW_ANSWER_STATES,
+} from '../../../../constants.js'
 import PaginatedTable from '../../PaginatedTable/PaginatedTable.jsx'
+import AnswerBar from '../AnswerBar/AnswerBar.jsx'
+import AnswerMark from '../AnswerMark/AnswerMark.jsx'
 import ReviewFilters from '../ReviewFilters/ReviewFilters.jsx'
 import ReviewMark from '../ReviewMark/ReviewMark.jsx'
+import SeverityBadge from '../SeverityBadge/SeverityBadge.jsx'
+import {
+  ANSWER_LABELS,
+  countAnswers,
+  describeAnswered,
+  describeSeverityCounts,
+  hasNoFindings,
+} from '../finding-text.js'
 import { describeOpened, describeRowState, pullRequestName, pullRequestUrl } from '../review-text.js'
 import './ReviewedPullRequests.css'
 
-const HEADERS = ['Pull request', 'Review']
+const HEADERS = ['Pull request', 'Review', 'Findings', 'Answers']
 const TABS = [
   { value: REVIEWED_PR_TAB_OPEN, label: 'Open', empty: 'No open pull request has been reviewed.' },
   {
@@ -30,6 +45,7 @@ export default function ReviewedPullRequests({
   onSelectTab,
   onSearch,
   onSelectRepo,
+  onSelectSeverity,
   onPage,
 }) {
   if (!isFiltered && list.counts.all === 0) {
@@ -50,6 +66,8 @@ export default function ReviewedPullRequests({
       cells: [
         <PullRequestCell key="pr" pr={pr} now={now} />,
         <ReviewCell key="review" pr={pr} activity={activity} now={now} />,
+        <FindingsCell key="findings" pr={pr} />,
+        <AnswersCell key="answers" pr={pr} />,
       ],
     }
   })
@@ -64,8 +82,10 @@ export default function ReviewedPullRequests({
           search={search}
           repo={filters.repo}
           repos={list.repos}
+          severity={filters.severity}
           onSearch={onSearch}
           onSelectRepo={onSelectRepo}
+          onSelectSeverity={onSelectSeverity}
         />
       </div>
       <div className={tableClass} aria-busy={isUpdating}>
@@ -80,7 +100,21 @@ export default function ReviewedPullRequests({
           isBusy={isUpdating}
         />
       </div>
+      {list.total > 0 && <AnswerKey />}
     </section>
+  )
+}
+
+function AnswerKey() {
+  return (
+    <ul className="reviewed-prs__key" aria-label="What the colors of the answers mean">
+      {REVIEW_ANSWER_STATES.map(state => (
+        <li key={state} className="reviewed-prs__key-item">
+          <AnswerMark state={state} />
+          {ANSWER_LABELS[state]}
+        </li>
+      ))}
+    </ul>
   )
 }
 
@@ -113,6 +147,36 @@ function ReviewCell({ pr, activity, now }) {
       {state.note && (
         <span className={state.isWarning ? 'reviewed-prs__warning' : 'reviewed-prs__muted'}>{state.note}</span>
       )}
+    </div>
+  )
+}
+
+function FindingsCell({ pr }) {
+  const badges = describeSeverityCounts(pr.findings.bySeverity)
+
+  if (hasNoFindings(pr)) return <span className="reviewed-prs__muted reviewed-prs__no-findings">None</span>
+  if (badges.length === 0) return null
+
+  return (
+    <span className="reviewed-prs__badges">
+      {badges.map(badge => (
+        <SeverityBadge key={badge.severity} severity={badge.severity}>
+          {badge.text}
+        </SeverityBadge>
+      ))}
+    </span>
+  )
+}
+
+function AnswersCell({ pr }) {
+  const { byAnswer } = pr.findings
+
+  if (countAnswers(byAnswer) === 0) return null
+
+  return (
+    <div className="reviewed-prs__cell">
+      <span className="reviewed-prs__answered">{describeAnswered(byAnswer)}</span>
+      <AnswerBar byAnswer={byAnswer} />
     </div>
   )
 }

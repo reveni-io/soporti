@@ -8,7 +8,7 @@ import { useRetryAfterFailedLoad } from '../useRetryAfterFailedLoad/useRetryAfte
 
 const SEARCH_DEBOUNCE_MS = 300
 const FIRST_PAGE = 1
-const INITIAL_FILTERS = { tab: REVIEWED_PR_TAB_OPEN, page: FIRST_PAGE, query: '', repo: '' }
+const INITIAL_FILTERS = { tab: REVIEWED_PR_TAB_OPEN, page: FIRST_PAGE, query: '', repo: '', severity: '' }
 const FILTER_NAMES = Object.keys(INITIAL_FILTERS)
 
 function isActive(activity) {
@@ -82,12 +82,16 @@ export function useReviewList({ token, onLogout }) {
     setFilters(current => refine(current, { repo }))
   }
 
+  function selectSeverity(severity) {
+    setFilters(current => refine(current, { severity }))
+  }
+
   function setPage(page) {
     setFilters(current => ({ ...current, page }))
   }
 
   const hasActivity = Boolean(data) && isActive(data.activity)
-  const isFiltered = Boolean(data?.filters.query || data?.filters.repo)
+  const isFiltered = Boolean(data?.filters.query || data?.filters.repo || data?.filters.severity)
 
   return {
     data,
@@ -98,6 +102,7 @@ export function useReviewList({ token, onLogout }) {
     setSearch,
     selectTab,
     selectRepo,
+    selectSeverity,
     setPage,
     isUpdating,
     isFiltered,

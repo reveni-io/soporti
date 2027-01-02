@@ -30,12 +30,17 @@
   flex: 0 1 11rem;
 }
 
+.review-filters__severity {
+  flex: 0 1 9rem;
+}
+
 @media (max-width: 768px) {
   .review-filters__search {
     max-width: none;
   }
 
-  .review-filters__repo {
+  .review-filters__repo,
+  .review-filters__severity {
     flex: 1 1 100%;
   }
 }
