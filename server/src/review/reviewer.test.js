@@ -2141,6 +2141,15 @@ describe('runReview record', () => {
     expect(finalWrite()).toMatchObject({ status: 'done', notReviewed })
   })
 
+  it('records the files no pass reviewed even when checking the findings fails', async () => {
+    setupHappyPath({ reviewedPaths: [] })
+    mockVerifyFindings.mockRejectedValue(new Error('model unavailable'))
+
+    await runReview(trigger(), { logger: silentLogger, review: REVIEW_RUN })
+
+    expect(finalWrite()).toMatchObject({ status: 'failed', notReviewed: ['src/checkout.js'] })
+  })
+
   it('records the passes, checks, model and tokens the team and the verifiers report', async () => {
     setupHappyPath({ findings: [finding()] })
     mockRunReviewTeam.mockImplementation(async ({ progress }) => {
