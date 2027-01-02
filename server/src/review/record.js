@@ -18,6 +18,7 @@ import {
   REVIEW_STATUS_FAILED,
   REVIEW_STEP_CHECKING,
   REVIEW_STEP_FINDING,
+  REVIEW_STEP_POSTING,
   REVIEW_TURN_LIMIT_ERROR,
 } from '../constants.js'
 
@@ -96,6 +97,18 @@ export function createReviewRecord(review, { repoFullName = null, logger = conso
     state.stepStartedMs = Date.now()
     state.steps = [...state.steps, { name, startedAt: toIso(state.stepStartedMs), durationMs: null }]
     changed()
+  }
+
+  async function startPosting() {
+    step(REVIEW_STEP_POSTING)
+
+    if (!review) return true
+
+    await writer.close()
+
+    const isRunning = await trySaving('the posting step', () => updateRunningReview(review, snapshot()))
+
+    return isRunning !== false
   }
 
   function updatePass(position, fields) {
@@ -182,7 +195,9 @@ export function createReviewRecord(review, { repoFullName = null, logger = conso
   }
 
   async function fail(err) {
-    await finish({ status: REVIEW_STATUS_FAILED, reason: classifyFailure(err, state.step) })
+    const isRunning = await finish({ status: REVIEW_STATUS_FAILED, reason: classifyFailure(err, state.step) })
+
+    return isRunning !== false
   }
 
   async function cancel(reason) {
@@ -195,6 +210,7 @@ export function createReviewRecord(review, { repoFullName = null, logger = conso
 
   return {
     step,
+    startPosting,
     pullRequest,
     threads,
     planPasses,

@@ -6,6 +6,7 @@ import {
   COMPARE_ANCESTOR_STATUSES,
   COMPARE_BEHIND_STATUS,
   PR_STATE_MERGED,
+  REVIEW_CANCELLED_BY_ADMIN,
   REVIEW_CANCELLED_PR_CLOSED,
   REVIEW_CANCELLED_SUPERSEDED,
   REVIEW_FAILURE_OTHER,
@@ -55,7 +56,7 @@ async function reuseWaitingReview(tx, id, request) {
 
   const [reused] = await tx
     .update(prReviews)
-    .set(request)
+    .set({ ...request, movedUpBy: null })
     .where(and(eq(prReviews.id, id), eq(prReviews.status, REVIEW_STATUS_QUEUED)))
     .returning({ id: prReviews.id })
 
@@ -275,8 +276,40 @@ export async function completeRunningReview(run, fields) {
 }
 
 export async function updateRunningReview(run, fields) {
-  await getDb()
+  const updated = await getDb()
     .update(prReviews)
     .set({ ...fields, updatedAt: new Date() })
     .where(isCurrentRun(run))
+    .returning({ id: prReviews.id })
+
+  return updated.length > 0
+}
+
+export async function lockReview(tx, id) {
+  const [review] = await tx
+    .select({ status: prReviews.status, step: prReviews.step })
+    .from(prReviews)
+    .where(eq(prReviews.id, id))
+    .for('update')
+
+  return review ?? null
+}
+
+export async function cancelReviewByAdmin(tx, id, cancelledBy) {
+  const now = new Date()
+
+  await tx
+    .update(prReviews)
+    .set({
+      status: REVIEW_STATUS_CANCELLED,
+      reason: REVIEW_CANCELLED_BY_ADMIN,
+      cancelledBy,
+      finishedAt: now,
+      updatedAt: now,
+    })
+    .where(eq(prReviews.id, id))
+}
+
+export async function markReviewMovedUp(tx, id, movedUpBy) {
+  await tx.update(prReviews).set({ movedUpBy, updatedAt: new Date() }).where(eq(prReviews.id, id))
 }

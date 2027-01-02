@@ -7,17 +7,25 @@ const listReviewedPullRequests = vi.fn()
 const findReview = vi.fn()
 const findReviewedPullRequest = vi.fn()
 const getWebhookSecret = vi.fn()
+const cancelReviewJob = vi.fn()
+const moveReviewJobUp = vi.fn()
 
 vi.mock('../db/pr-review-list.js', () => ({ listReviewActivity, listReviewedPullRequests, findReview }))
 vi.mock('../db/pr-review-pull-request.js', () => ({ findReviewedPullRequest }))
+vi.mock('../db/review-jobs.js', () => ({ cancelReviewJob, moveReviewJobUp }))
 vi.mock('../github/settings.js', () => ({ getWebhookSecret }))
 vi.mock('../config.js', () => ({ default: { review: { concurrency: 1 } } }))
 
 const { default: adminReviewsRouter } = await import('./admin-reviews.js')
 
+const ADMIN = { id: 1, email: 'ada@example.com', name: 'Ada Lovelace', role: 'admin' }
+
+let session = { user: ADMIN }
+
 const app = express()
 app.use((req, _res, next) => {
-  req.user = { id: 1, email: 'ada@example.com', role: 'admin' }
+  req.user = session.user
+  if (session.impersonator) req.impersonator = session.impersonator
   next()
 })
 app.use('/api/admin/reviews', adminReviewsRouter)
@@ -27,6 +35,7 @@ const LIST = { pullRequests: [], counts: { open: 0, closed: 0, all: 0 }, total: 
 
 beforeEach(() => {
   vi.clearAllMocks()
+  session = { user: ADMIN }
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(NOW)
   vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -234,5 +243,115 @@ describe('GET /api/admin/reviews/:owner/:repo/:number', () => {
 
     expect(res.status).toBe(500)
     expect(res.body).toEqual({ error: 'Failed to load the pull request.' })
+  })
+})
+
+describe('POST /api/admin/reviews/:id/cancel', () => {
+  it('cancels the review in the name of the admin', async () => {
+    cancelReviewJob.mockResolvedValue({ cancelled: true })
+
+    const res = await request(app).post('/api/admin/reviews/40/cancel')
+
+    expect(res.status).toBe(200)
+    expect(res.body).toEqual({ cancelled: true })
+    expect(cancelReviewJob).toHaveBeenCalledTimes(1)
+    expect(cancelReviewJob).toHaveBeenCalledWith(40, 'Ada Lovelace')
+  })
+
+  it('names the admin by the email when the account has no name', async () => {
+    session = { user: { ...ADMIN, name: null } }
+    cancelReviewJob.mockResolvedValue({ cancelled: true })
+
+    await request(app).post('/api/admin/reviews/40/cancel')
+
+    expect(cancelReviewJob).toHaveBeenCalledWith(40, 'ada@example.com')
+  })
+
+  it.each([
+    ['not_found', 404, 'Review not found.'],
+    ['finished', 409, 'This review has already finished.'],
+    ['posting', 409, 'This review is already being posted on GitHub, so it can no longer be cancelled.'],
+  ])('answers a refusal for %s with %i and a clear sentence', async (refused, status, error) => {
+    cancelReviewJob.mockResolvedValue({ cancelled: false, refused })
+
+    const res = await request(app).post('/api/admin/reviews/40/cancel')
+
+    expect(res.status).toBe(status)
+    expect(res.body).toEqual({ error })
+  })
+
+  it('refuses while the admin is viewing Soporti as another user, touching nothing', async () => {
+    session = { user: { id: 2, email: 'lee@example.com', role: 'user' }, impersonator: ADMIN }
+
+    const res = await request(app).post('/api/admin/reviews/40/cancel')
+
+    expect(res.status).toBe(403)
+    expect(res.body.error).toMatch(/another user/)
+    expect(cancelReviewJob).not.toHaveBeenCalled()
+  })
+
+  it('answers 400 for an id that is not a number', async () => {
+    const res = await request(app).post('/api/admin/reviews/abc/cancel')
+
+    expect(res.status).toBe(400)
+    expect(res.body).toEqual({ error: 'Invalid review ID.' })
+    expect(cancelReviewJob).not.toHaveBeenCalled()
+  })
+
+  it('answers 500 with a generic message when the queue cannot be changed', async () => {
+    cancelReviewJob.mockRejectedValue(new Error('deadlock detected'))
+
+    const res = await request(app).post('/api/admin/reviews/40/cancel')
+
+    expect(res.status).toBe(500)
+    expect(res.body).toEqual({ error: 'Failed to cancel the review.' })
+  })
+})
+
+describe('POST /api/admin/reviews/:id/move-up', () => {
+  it('moves the review to the front of the queue in the name of the admin', async () => {
+    moveReviewJobUp.mockResolvedValue({ moved: true })
+
+    const res = await request(app).post('/api/admin/reviews/41/move-up')
+
+    expect(res.status).toBe(200)
+    expect(res.body).toEqual({ moved: true })
+    expect(moveReviewJobUp).toHaveBeenCalledTimes(1)
+    expect(moveReviewJobUp).toHaveBeenCalledWith(41, 'Ada Lovelace')
+  })
+
+  it.each([
+    ['not_found', 404, 'Review not found.'],
+    ['started', 409, 'This review has already started.'],
+    ['finished', 409, 'This review has already finished.'],
+  ])('answers a refusal for %s with %i and a clear sentence', async (refused, status, error) => {
+    moveReviewJobUp.mockResolvedValue({ moved: false, refused })
+
+    const res = await request(app).post('/api/admin/reviews/41/move-up')
+
+    expect(res.status).toBe(status)
+    expect(res.body).toEqual({ error })
+  })
+
+  it('refuses while the admin is viewing Soporti as another user, touching nothing', async () => {
+    session = { user: { id: 2, email: 'lee@example.com', role: 'user' }, impersonator: ADMIN }
+
+    const res = await request(app).post('/api/admin/reviews/41/move-up')
+
+    expect(res.status).toBe(403)
+    expect(moveReviewJobUp).not.toHaveBeenCalled()
+  })
+
+  it('answers 400 for an id that is not a number and 500 when the queue cannot be changed', async () => {
+    moveReviewJobUp.mockRejectedValue(new Error('timeout'))
+
+    const invalid = await request(app).post('/api/admin/reviews/x/move-up')
+    const failed = await request(app).post('/api/admin/reviews/41/move-up')
+
+    expect(invalid.status).toBe(400)
+    expect(invalid.body).toEqual({ error: 'Invalid review ID.' })
+    expect(failed.status).toBe(500)
+    expect(failed.body).toEqual({ error: 'Failed to move the review up.' })
+    expect(moveReviewJobUp).toHaveBeenCalledTimes(1)
   })
 })

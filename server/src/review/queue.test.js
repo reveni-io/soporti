@@ -409,6 +409,34 @@ describe('ReviewQueue', () => {
     expect(startedKeys(processor)).toEqual(['repo#1@old', 'repo#1@new'])
   })
 
+  it('stops a review cancelled from any task within a poll, and starts the next one only once its run has ended', async () => {
+    const stopped = deferred()
+    const processor = vi.fn((job, { signal }) => {
+      if (job.dedupeKey !== 'repo#1@a') return new Promise(() => {})
+
+      return untilAborted(signal).then(() => stopped.promise)
+    })
+    const queue = new ReviewQueue({ processor, logger: silentLogger })
+
+    queue.start()
+    await queue.enqueue({ dedupeKey: 'repo#1@a', supersedeKey: 'repo#1' })
+    await queue.enqueue({ dedupeKey: 'repo#2@b', supersedeKey: 'repo#2' })
+    await tick()
+    table.rows = table.rows.filter(row => row.job.dedupeKey !== 'repo#1@a')
+
+    await vi.advanceTimersByTimeAsync(POLL_MS)
+    await tick()
+
+    expect(processor.mock.calls[0][1].signal.aborted).toBe(true)
+    expect(startedKeys(processor)).toEqual(['repo#1@a'])
+
+    stopped.resolve()
+    await tick()
+    await tick()
+
+    expect(startedKeys(processor)).toEqual(['repo#1@a', 'repo#2@b'])
+  })
+
   it('runs a pushed job once its debounce is over, only for the newest push', async () => {
     const processor = vi.fn(async () => {})
     const queue = new ReviewQueue({ processor, logger: silentLogger })

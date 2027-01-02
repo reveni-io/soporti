@@ -32,7 +32,6 @@ import {
   REVIEW_STEP_CHECKING,
   REVIEW_STEP_CODE,
   REVIEW_STEP_FINDING,
-  REVIEW_STEP_POSTING,
   REVIEW_STEP_READING,
   REVIEW_TURN_LIMIT_ERROR,
 } from '../constants.js'
@@ -149,7 +148,13 @@ export async function runReview(trigger, { logger = console, reviewerLogin = nul
       context: { trigger: current, history, headSha: reviewedSha, standards, spec, reviewerLogin },
     }
 
-    record.step(REVIEW_STEP_POSTING)
+    const isStillRunning = await record.startPosting()
+
+    if (!isStillRunning) {
+      logStopped(dedupeKey, logger)
+      record.abandon()
+      return
+    }
 
     const reviewers = event === REVIEW_EVENT_APPROVE ? null : reviewerSuggestion.read()
     const walkthrough = renderWalkthrough({ ...review, ciStatus, reviewerLogin, reviewers })
@@ -172,7 +177,7 @@ export async function runReview(trigger, { logger = console, reviewerLogin = nul
     logger.log(`[review] Done ${dedupeKey}: ${event}, ${findings.length} finding(s)`)
   } catch (err) {
     if (signal?.aborted) {
-      logger.log(`[review] Superseded ${dedupeKey}: a newer review request replaced it; posting nothing`)
+      logStopped(dedupeKey, logger)
       record.abandon()
       return
     }
@@ -181,12 +186,17 @@ export async function runReview(trigger, { logger = console, reviewerLogin = nul
     const logCause = turnLimit ? ` hit the turn limit (${turnLimit} turns)` : ''
     logger.error(`[review] Failed ${dedupeKey}:${logCause}`, err)
 
-    await postReviewFailure({ ...trigger, headSha: reviewedSha }, { logger, turnLimit })
-    await record.fail(err)
+    const isStillRunning = await record.fail(err)
+
+    if (isStillRunning) await postReviewFailure({ ...trigger, headSha: reviewedSha }, { logger, turnLimit })
   } finally {
     await removeEyes(repoFullName, prNumber, eyesId, logger)
     await workspace?.release()
   }
+}
+
+function logStopped(dedupeKey, logger) {
+  logger.log(`[review] Stopped ${dedupeKey}: it was cancelled or a newer request replaced it; posting nothing`)
 }
 
 async function describePostedFindings({ repoFullName, prNumber }, delivered, logger) {

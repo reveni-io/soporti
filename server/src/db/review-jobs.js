@@ -3,16 +3,30 @@ import { getDb } from './index.js'
 import { reviewJobs } from './schema.js'
 import {
   cancelClosedPullRequestReviews,
+  cancelReviewByAdmin,
   closeUnfinishedReview,
+  lockReview,
+  markReviewMovedUp,
   recordReviewRequest,
   requeueInterruptedReviews,
   startReview,
 } from './pr-reviews.js'
+import {
+  REVIEW_REFUSED_FINISHED,
+  REVIEW_REFUSED_NOT_FOUND,
+  REVIEW_REFUSED_POSTING,
+  REVIEW_REFUSED_STARTED,
+  REVIEW_STATUS_QUEUED,
+  REVIEW_STATUS_RUNNING,
+  REVIEW_STEP_POSTING,
+} from '../constants.js'
 
 const QUEUED = 'queued'
 const RUNNING = 'running'
 const IN_FLIGHT = 'in-flight'
 const REVIEW_JOB_LOCK_NAMESPACE = 72_043
+const MOVE_UP_LOCK_KEY = 'move-up'
+const AHEAD_MS = 1
 
 const MATCHED_COLUMNS = {
   id: reviewJobs.id,
@@ -167,5 +181,81 @@ export async function finishReviewJob(id, review) {
     await tx.delete(reviewJobs).where(eq(reviewJobs.id, id))
 
     if (review) await closeUnfinishedReview(tx, review)
+  })
+}
+
+async function lockReviewAndJob(tx, reviewId) {
+  const [job] = await tx
+    .select({ id: reviewJobs.id, status: reviewJobs.status })
+    .from(reviewJobs)
+    .where(eq(reviewJobs.reviewId, reviewId))
+    .for('update')
+  const review = await lockReview(tx, reviewId)
+
+  return { job: job ?? null, review }
+}
+
+function refuseCancel(review) {
+  if (!review) return REVIEW_REFUSED_NOT_FOUND
+  if (review.status === REVIEW_STATUS_QUEUED) return null
+  if (review.status !== REVIEW_STATUS_RUNNING) return REVIEW_REFUSED_FINISHED
+  if (review.step === REVIEW_STEP_POSTING) return REVIEW_REFUSED_POSTING
+
+  return null
+}
+
+export async function cancelReviewJob(reviewId, cancelledBy) {
+  return getDb().transaction(async tx => {
+    const { job, review } = await lockReviewAndJob(tx, reviewId)
+    const refused = refuseCancel(review)
+
+    if (refused) return { cancelled: false, refused }
+
+    await cancelReviewByAdmin(tx, reviewId, cancelledBy)
+
+    if (job) await tx.delete(reviewJobs).where(eq(reviewJobs.id, job.id))
+
+    return { cancelled: true }
+  })
+}
+
+function refuseMoveUp({ job, review }) {
+  if (!review) return REVIEW_REFUSED_NOT_FOUND
+  if (review.status === REVIEW_STATUS_RUNNING || job?.status === RUNNING) return REVIEW_REFUSED_STARTED
+  if (review.status !== REVIEW_STATUS_QUEUED || !job) return REVIEW_REFUSED_FINISHED
+
+  return null
+}
+
+async function findQueueStart(tx, now) {
+  const [first] = await tx
+    .select({ notBefore: sql`min(${reviewJobs.notBefore})`.mapWith(reviewJobs.notBefore) })
+    .from(reviewJobs)
+    .where(eq(reviewJobs.status, QUEUED))
+  const earliest = first?.notBefore ?? now
+
+  return earliest < now ? earliest : now
+}
+
+export async function moveReviewJobUp(reviewId, movedUpBy) {
+  const now = new Date()
+
+  return getDb().transaction(async tx => {
+    await lockJobsOf(tx, MOVE_UP_LOCK_KEY)
+
+    const locked = await lockReviewAndJob(tx, reviewId)
+    const refused = refuseMoveUp(locked)
+
+    if (refused) return { moved: false, refused }
+
+    const queueStart = await findQueueStart(tx, now)
+
+    await tx
+      .update(reviewJobs)
+      .set({ notBefore: new Date(queueStart.getTime() - AHEAD_MS) })
+      .where(eq(reviewJobs.id, locked.job.id))
+    await markReviewMovedUp(tx, reviewId, movedUpBy)
+
+    return { moved: true }
   })
 }
