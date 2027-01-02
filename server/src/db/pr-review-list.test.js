@@ -57,6 +57,15 @@ const AUTHOR = 'pr-author-login'
 const OPENED = new Date('2026-12-30T09:00:00Z')
 const ASKED = new Date('2026-12-31T10:00:00Z')
 const STARTED = new Date('2026-12-31T10:03:00Z')
+const NOW = new Date('2027-01-10T12:00:00Z')
+const ATTENTION = {
+  noticeAt: new Date('2027-01-10T11:00:00Z'),
+  findings: 1,
+  bySeverity: { critical: 0, major: 1, minor: 0, nit: 0 },
+  waitingSince: new Date('2027-01-09T10:00:00Z'),
+  findingId: 31,
+  hasFailed: false,
+}
 
 function render(fragment) {
   return DIALECT.sqlToQuery(fragment)
@@ -252,6 +261,7 @@ describe('listReviewedPullRequests', () => {
     commitsSinceReview: null,
     hasCommitsSinceReview: true,
   }
+  const ANSWERED = { ...PULL_REQUEST, id: 6, prNumber: 1285 }
   const COUNTS = { open: 12, closed: 214, all: 226 }
 
   function review(id, status, fields = {}) {
@@ -510,17 +520,6 @@ describe('listReviewedPullRequests', () => {
   })
 
   describe('needs attention', () => {
-    const NOW = new Date('2027-01-10T12:00:00Z')
-    const ATTENTION = {
-      noticeAt: new Date('2027-01-10T11:00:00Z'),
-      findings: 1,
-      bySeverity: { critical: 0, major: 1, minor: 0, nit: 0 },
-      waitingSince: new Date('2027-01-09T10:00:00Z'),
-      findingId: 31,
-      hasFailed: false,
-    }
-    const ANSWERED = { ...PULL_REQUEST, id: 6, prNumber: 1285 }
-
     it('lists only the pull requests that need attention right now, each with its notice and the others with none', async () => {
       findNeedsAttention.mockResolvedValue(new Map([[5, ATTENTION]]))
       respondWith({ pullRequests: [PULL_REQUEST, ANSWERED] })

@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import config from '../config.js'
-import { findNeedsAttention } from '../db/pr-review-attention.js'
+import { countNeedsAttention } from '../db/pr-review-attention.js'
 import { findReview, listReviewActivity, listReviewedPullRequests } from '../db/pr-review-list.js'
 import { findPullRequest, findReviewedPullRequest } from '../db/pr-review-pull-request.js'
 import { cancelReviewJob, moveReviewJobUp, saveReviewJob } from '../db/review-jobs.js'
@@ -109,9 +109,7 @@ router.get('/activity', async (_req, res) => {
 
 router.get('/attention', async (_req, res) => {
   try {
-    const attention = await findNeedsAttention(new Date())
-
-    res.json({ count: attention.size })
+    res.json({ count: await countNeedsAttention(new Date()) })
   } catch (err) {
     console.error('Failed to count the pull requests that need attention:', err)
     res.status(500).json({ error: 'Failed to count the pull requests that need attention.' })

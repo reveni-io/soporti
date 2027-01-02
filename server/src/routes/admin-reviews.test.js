@@ -13,9 +13,10 @@ const moveReviewJobUp = vi.fn()
 const saveReviewJob = vi.fn()
 const getLangfuseConfig = vi.fn()
 const findNeedsAttention = vi.fn()
+const countNeedsAttention = vi.fn()
 
 vi.mock('../db/pr-review-list.js', () => ({ listReviewActivity, listReviewedPullRequests, findReview }))
-vi.mock('../db/pr-review-attention.js', () => ({ findNeedsAttention }))
+vi.mock('../db/pr-review-attention.js', () => ({ countNeedsAttention, findNeedsAttention }))
 vi.mock('../db/pr-review-pull-request.js', () => ({ findPullRequest, findReviewedPullRequest }))
 vi.mock('../db/review-jobs.js', () => ({ cancelReviewJob, moveReviewJobUp, saveReviewJob }))
 vi.mock('../github/settings.js', () => ({ getWebhookSecret }))
@@ -169,24 +170,20 @@ describe('GET /api/admin/reviews', () => {
 })
 
 describe('GET /api/admin/reviews/attention', () => {
-  it('counts the pull requests that need attention right now', async () => {
-    findNeedsAttention.mockResolvedValue(
-      new Map([
-        [5, {}],
-        [8, {}],
-      ])
-    )
+  it('counts the pull requests that need attention right now, without listing them', async () => {
+    countNeedsAttention.mockResolvedValue(2)
 
     const res = await request(app).get('/api/admin/reviews/attention')
 
     expect(res.status).toBe(200)
     expect(res.body).toEqual({ count: 2 })
-    expect(findNeedsAttention).toHaveBeenCalledTimes(1)
-    expect(findNeedsAttention).toHaveBeenCalledWith(NOW)
+    expect(countNeedsAttention).toHaveBeenCalledTimes(1)
+    expect(countNeedsAttention).toHaveBeenCalledWith(NOW)
+    expect(findNeedsAttention).not.toHaveBeenCalled()
   })
 
   it('answers 500 with a generic message when they cannot be counted', async () => {
-    findNeedsAttention.mockRejectedValue(new Error('relation does not exist'))
+    countNeedsAttention.mockRejectedValue(new Error('relation does not exist'))
 
     const res = await request(app).get('/api/admin/reviews/attention')
 

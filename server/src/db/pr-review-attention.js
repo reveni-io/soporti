@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNotNull, isNull, not, or, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNotNull, isNull, lte, not, or, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { getDb } from './index.js'
 import { prReviewFindingReplies, prReviewFindings, prReviews, reviewedPullRequests } from './schema.js'
@@ -17,7 +17,7 @@ import {
   REVIEW_STATUS_RUNNING,
 } from '../constants.js'
 
-const UNANSWERED_FOR_MS = 24 * 60 * 60_000
+const UNANSWERED_FOR = sql.raw(`interval '24 hours'`)
 const NOTICED_STATES = [PR_STATE_OPEN, PR_STATE_MERGED]
 const UNFINISHED_STATUSES = [REVIEW_STATUS_QUEUED, REVIEW_STATUS_RUNNING]
 
@@ -34,49 +34,59 @@ const IS_NOTICED_FINDING = or(
 )
 const NOTICED_ANSWER_STATE = sql`case when ${IS_NOTICED_FINDING} then ${FINDING_ANSWER_STATE} end`
 const HAS_REPLY_BEING_READ = sql`exists (select 1 from ${prReviewFindingReplies} where ${prReviewFindingReplies.findingId} = ${prReviewFindings.id} and ${prReviewFindingReplies.deletedAt} is null and ${prReviewFindingReplies.decision} is null and ${inArray(prReviewFindingReplies.authorAssociation, GITHUB_TRUSTED_ASSOCIATIONS)})`
+const IS_UNANSWERED_FINDING = and(
+  eq(prReviewFindings.placement, REVIEW_FINDING_THREAD),
+  isNotNull(prReviewFindings.githubCommentId),
+  isNotNull(prReviews.finishedAt),
+  inArray(reviewedPullRequests.state, NOTICED_STATES),
+  eq(NOTICED_ANSWER_STATE, REVIEW_ANSWER_UNANSWERED),
+  not(HAS_REPLY_BEING_READ)
+)
+const WAITED_UNTIL = sql`${prReviews.finishedAt} + ${UNANSWERED_FOR}`
+const FINDING_DUE_AT = sql`case when ${reviewedPullRequests.state} = ${PR_STATE_MERGED} and ${reviewedPullRequests.mergedAt} is not null then least(${WAITED_UNTIL}, ${reviewedPullRequests.mergedAt}) else ${WAITED_UNTIL} end`
+
 const IS_AFTER_REVIEW = sql`(${otherReviews.requestedAt} > ${prReviews.requestedAt} or (${otherReviews.requestedAt} = ${prReviews.requestedAt} and ${otherReviews.id} > ${prReviews.id}))`
 const HAS_LATER_OR_UNFINISHED_REVIEW = sql`exists (select 1 from ${prReviews} ${otherReviews} where ${otherReviews.pullRequestId} = ${prReviews.pullRequestId} and ${otherReviews.status} <> ${REVIEW_STATUS_CANCELLED} and (${inArray(otherReviews.status, UNFINISHED_STATUSES)} or ${IS_AFTER_REVIEW}))`
+const IS_LAST_FAILED_REVIEW = and(
+  eq(prReviews.status, REVIEW_STATUS_FAILED),
+  inArray(reviewedPullRequests.state, NOTICED_STATES),
+  or(
+    eq(reviewedPullRequests.state, PR_STATE_OPEN),
+    and(eq(prReviews.recovered, false), isNull(prReviews.textFindings))
+  ),
+  not(HAS_LATER_OR_UNFINISHED_REVIEW)
+)
+const FAILED_AT = sql`coalesce(${prReviews.finishedAt}, ${prReviews.requestedAt})`
 
-function listUnansweredFindings() {
+function listUnansweredFindings(now) {
   return getDb()
     .select({
       pullRequestId: reviewedPullRequests.id,
-      state: reviewedPullRequests.state,
-      mergedAt: reviewedPullRequests.mergedAt,
       findingId: prReviewFindings.id,
       severity: prReviewFindings.finalSeverity,
       publishedAt: prReviews.finishedAt,
+      dueAt: FINDING_DUE_AT.mapWith(prReviews.finishedAt),
     })
     .from(prReviewFindings)
     .innerJoin(prReviews, eq(prReviews.id, prReviewFindings.reviewId))
     .innerJoin(reviewedPullRequests, eq(reviewedPullRequests.id, prReviews.pullRequestId))
-    .where(
-      and(
-        eq(prReviewFindings.placement, REVIEW_FINDING_THREAD),
-        isNotNull(prReviewFindings.githubCommentId),
-        isNotNull(prReviews.finishedAt),
-        inArray(reviewedPullRequests.state, NOTICED_STATES),
-        eq(NOTICED_ANSWER_STATE, REVIEW_ANSWER_UNANSWERED),
-        not(HAS_REPLY_BEING_READ)
-      )
-    )
+    .where(and(IS_UNANSWERED_FINDING, lte(FINDING_DUE_AT, now)))
 }
 
-function listLastFailedReviews() {
+function listLastFailedReviews(now) {
   return getDb()
-    .select({
-      pullRequestId: reviewedPullRequests.id,
-      failedAt: sql`coalesce(${prReviews.finishedAt}, ${prReviews.requestedAt})`.mapWith(prReviews.finishedAt),
-    })
+    .select({ pullRequestId: reviewedPullRequests.id, failedAt: FAILED_AT.mapWith(prReviews.finishedAt) })
     .from(prReviews)
     .innerJoin(reviewedPullRequests, eq(reviewedPullRequests.id, prReviews.pullRequestId))
-    .where(
-      and(
-        eq(prReviews.status, REVIEW_STATUS_FAILED),
-        inArray(reviewedPullRequests.state, NOTICED_STATES),
-        not(HAS_LATER_OR_UNFINISHED_REVIEW)
-      )
-    )
+    .where(and(IS_LAST_FAILED_REVIEW, lte(FAILED_AT, now)))
+}
+
+function lastFindingDueAt(now) {
+  return sql`(select max(${FINDING_DUE_AT}) from ${prReviewFindings} inner join ${prReviews} on ${prReviews.id} = ${prReviewFindings.reviewId} where ${prReviews.pullRequestId} = ${reviewedPullRequests.id} and ${IS_UNANSWERED_FINDING} and ${FINDING_DUE_AT} <= ${now})`
+}
+
+function lastFailedAt(now) {
+  return sql`(select max(${FAILED_AT}) from ${prReviews} where ${prReviews.pullRequestId} = ${reviewedPullRequests.id} and ${IS_LAST_FAILED_REVIEW} and ${FAILED_AT} <= ${now})`
 }
 
 function earliest(dates) {
@@ -85,14 +95,6 @@ function earliest(dates) {
 
 function latest(dates) {
   return dates.reduce((last, date) => (date > last ? date : last))
-}
-
-function dueAt(finding) {
-  const waited = new Date(finding.publishedAt.getTime() + UNANSWERED_FOR_MS)
-
-  if (finding.state !== PR_STATE_MERGED || !finding.mergedAt) return waited
-
-  return earliest([waited, finding.mergedAt])
 }
 
 function severityRank(finding) {
@@ -139,18 +141,21 @@ function entryOf(entries, pullRequestId) {
 }
 
 export async function findNeedsAttention(now) {
-  const [findings, failures] = await Promise.all([listUnansweredFindings(), listLastFailedReviews()])
+  const [findings, failures] = await Promise.all([listUnansweredFindings(now), listLastFailedReviews(now)])
   const entries = new Map()
 
-  for (const finding of findings) {
-    const due = dueAt(finding)
-
-    if (due <= now) entryOf(entries, finding.pullRequestId).findings.push({ ...finding, dueAt: due })
-  }
-
-  for (const failure of failures.filter(({ failedAt }) => failedAt <= now)) {
-    entryOf(entries, failure.pullRequestId).failedAt = failure.failedAt
-  }
+  for (const finding of findings) entryOf(entries, finding.pullRequestId).findings.push(finding)
+  for (const failure of failures) entryOf(entries, failure.pullRequestId).failedAt = failure.failedAt
 
   return new Map([...entries].map(([pullRequestId, entry]) => [pullRequestId, describeAttention(entry)]))
+}
+
+export async function countNeedsAttention(now) {
+  const noticeAt = sql`greatest(${lastFindingDueAt(now)}, ${lastFailedAt(now)})`
+  const [row] = await getDb()
+    .select({ count: sql`count(*)::int`.mapWith(Number) })
+    .from(reviewedPullRequests)
+    .where(and(inArray(reviewedPullRequests.state, NOTICED_STATES), isNotNull(noticeAt)))
+
+  return row.count
 }
